@@ -1,1817 +1,1491 @@
-<!doctype html>
-<html lang="th">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ "All Jobs" if mode == "all" else "Job Monitor" }}</title>
+# -*- coding: utf-8 -*-
+"""Job Dashboard / Resource Monitor - rebuilt clean Flask application."""
+from __future__ import annotations
 
-<style>
-*{
-  box-sizing:border-box
+import collections
+import json
+import os
+import re
+import time
+import threading
+from datetime import datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+from flask import Flask, render_template, request, redirect, jsonify, flash, send_file, g, make_response
+from werkzeug.utils import secure_filename
+
+import network_map as nm
+import accounts as acc
+import team_done as td
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret-key")
+
+# Monthly Report is a separate app; unset = its menu entries stay hidden.
+MONTHLY_REPORT_URL = os.environ.get("MONTHLY_REPORT_URL", "")
+
+
+@app.context_processor
+def inject_links():
+    return {"monthly_report_url": MONTHLY_REPORT_URL, "current_user": getattr(g, "user", None)}
+
+# ---------------------------------------------------------------- sign-in (accounts.py)
+# Every page needs a signed-in user; /login, static files and /health stay open.
+OPEN_PATHS = ("/login", "/logout", "/static/", "/health", "/favicon.ico")
+LOGIN_FAILS = {}
+
+def _https():
+    return request.is_secure or request.headers.get("X-Forwarded-Proto", "") == "https"
+
+def _wants_json():
+    return request.path.startswith(("/api/", "/admin/api/")) or request.method != "GET" or \
+        request.accept_mimetypes.best == "application/json"
+
+@app.before_request
+def require_login():
+    g.user = acc.current_user(request.cookies.get(acc.SESSION_COOKIE))
+    if request.path.startswith(OPEN_PATHS) or g.user:
+        if request.path.startswith("/admin") and (not g.user or g.user["role"] != "admin"):
+            return (jsonify(success=False, message="เฉพาะผู้ดูแลระบบ"), 403) if _wants_json() else redirect("/")
+        return None
+    if _wants_json():
+        return jsonify(success=False, message="กรุณาเข้าสู่ระบบ", login=True), 401
+    nxt = request.full_path if request.query_string else request.path
+    return redirect("/login?next=" + quote(nxt))
+
+def _safe_next(v):
+    v = str(v or "/")
+    return v if v.startswith("/") and not v.startswith("//") else "/"
+
+@app.route("/login", methods=["GET", "POST"])
+def login_page():
+    nxt = _safe_next(request.values.get("next"))
+    if request.method == "GET":
+        if g.user:
+            return redirect(nxt)
+        return render_template("login.html", next=nxt, error=None, other=None, username="")
+    ip, now_ts = client_ip(), time.time()
+    fails = [t for t in LOGIN_FAILS.get(ip, []) if now_ts - t < 900]
+    username = request.form.get("username", "")
+    if len(fails) >= 10:
+        return render_template("login.html", next=nxt, error="ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 15 นาที", other=None, username=username), 429
+    device_id = request.cookies.get(acc.DEVICE_COOKIE) or acc.secrets.token_urlsafe(16)
+    try:
+        token = acc.login(username, request.form.get("password", ""), device_id,
+                          request.headers.get("User-Agent", ""), ip)
+    except acc.LoginError as e:
+        if e.other_device is None:
+            LOGIN_FAILS[ip] = fails + [now_ts]
+        other = None
+        if e.other_device:
+            seen = datetime.fromtimestamp(e.other_device["last_seen"], TZ).strftime("%d/%m/%Y %H:%M")
+            other = {"label": e.other_device["label"], "seen": seen}
+        resp = make_response(render_template("login.html", next=nxt, error=e.message, other=other, username=username), 401)
+        resp.set_cookie(acc.DEVICE_COOKIE, device_id, max_age=3 * 365 * 86400, httponly=True, samesite="Lax", secure=_https())
+        return resp
+    LOGIN_FAILS.pop(ip, None)
+    resp = redirect(nxt)
+    resp.set_cookie(acc.SESSION_COOKIE, token, max_age=365 * 86400, httponly=True, samesite="Lax", secure=_https())
+    resp.set_cookie(acc.DEVICE_COOKIE, device_id, max_age=3 * 365 * 86400, httponly=True, samesite="Lax", secure=_https())
+    return resp
+
+@app.route("/logout", methods=["GET", "POST"])
+def logout_page():
+    acc.logout(request.cookies.get(acc.SESSION_COOKIE))
+    resp = redirect("/login")
+    resp.delete_cookie(acc.SESSION_COOKIE)
+    return resp
+
+@app.route("/api/me")
+def api_me():
+    return jsonify(user=g.user)
+
+# ---- admin: users and companies
+@app.route("/admin/users")
+def admin_users_page():
+    return render_template("admin_users.html")
+
+@app.route("/admin/api/state")
+def admin_state():
+    return jsonify(users=acc.list_users(), companies=acc.list_companies(), me=g.user)
+
+@app.route("/admin/api/<action>", methods=["POST"])
+def admin_action(action):
+    d = request.get_json(silent=True) or {}
+    try:
+        if action == "create_user":
+            acc.create_user(d.get("username"), d.get("password"), d.get("display_name"), d.get("company_id"), d.get("role", "user"))
+        elif action == "update_user":
+            if d.get("role") == "user" and int(d.get("id", 0)) == g.user["id"]:
+                raise ValueError("ลดสิทธิ์บัญชีตัวเองไม่ได้")
+            acc.update_user(d.get("id"), d.get("display_name"), d.get("company_id"), d.get("role"))
+        elif action == "set_password":
+            acc.set_password(d.get("id"), d.get("password"))
+        elif action == "set_active":
+            if int(d.get("id", 0)) == g.user["id"]:
+                raise ValueError("ปิดบัญชีตัวเองไม่ได้")
+            acc.set_active(d.get("id"), bool(d.get("active")))
+        elif action == "release_device":
+            acc.release_device(d.get("id"))
+        elif action == "add_company":
+            acc.add_company(d.get("name"))
+        elif action == "set_company_active":
+            acc.set_company_active(d.get("id"), bool(d.get("active")))
+        else:
+            return jsonify(success=False, message="ไม่รู้จักคำสั่ง"), 404
+    except ValueError as e:
+        return jsonify(success=False, message=str(e)), 400
+    return jsonify(success=True, users=acc.list_users(), companies=acc.list_companies())
+
+BASE_DIR = Path(__file__).resolve().parent
+UPLOAD_FOLDER = BASE_DIR / "uploads"
+UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+TZ = ZoneInfo("Asia/Bangkok")
+
+REMARK_FILE = BASE_DIR / "remarks.json"
+CONTACT_FILE = BASE_DIR / "contacts.json"
+DAILY_OSP_FILE = BASE_DIR / "daily_osp_remain.json"
+RESOURCE_FILE = BASE_DIR / "resource_monitor_history.json"
+DAILY_OSP_SCHEDULE_FILE = BASE_DIR / "daily_osp_schedule.json"
+TEAM_DONE_LEDGER = BASE_DIR / "team_done_ledger.json"   # closures seen between uploads
+DAILY_OSP_DEFAULT_TIMES = ["06:00", "18:00"]
+DAILY_OSP_MAX_RECORDS = 730
+RESOURCE_MONITOR_MAX_RECORDS = 20000
+
+VALID_SUBSYSTEMS = [
+    "EDS-OSP", "ETS-OSP", "FTTB-OSP", "FTTH-OSP", "FTTX-OSP",
+    "Splitter-OSP", "Transmission-OSP", "EDS SW NODE-OSP", "EDS IPLC-OSP",
+]
+
+TEAM_DATA = [
+    {"zone":"DMP","user":f"Dmplocallatkrabang {x}"} for x in "ABC"
+] + [
+    {"zone":"DMP","user":f"Dmplocalpathumthani {x}"} for x in "ABC"
+] + [{"zone":"Origin","user":"Originlocal Center"}] + [
+    {"zone":"Origin","user":f"Originlocalthungkhru {x}"} for x in "ABC"
+] + [
+    {"zone":"Origin","user":f"Originlocalnonthaburi {x}"} for x in "ABC"
+] + [{"zone":"EDS BKK","user":f"Exeds {x}"} for x in "AB"] + [
+    {"zone":"SCT","user":f"Exsct {x}"} for x in "ABC"
+] + [{"zone":"SCT","user":"Extrsct E"}] + [
+    {"zone":"BPL","user":f"Exbpl {x}"} for x in "ABCDE"
+] + [{"zone":"BPL","user":f"Extrbpl {x}"} for x in "FG"] + [
+    {"zone":"TLC","user":f"Extlc {x}"} for x in "ABCDE"
+] + [{"zone":"TLC","user":"Extrtlc F"}] + [
+    {"zone":"CWT","user":f"Excwt {x}"} for x in "ABCDE"
+] + [{"zone":"CWT","user":f"Extrcwt {x}"} for x in "FGH"] + [
+    {"zone":"Team Spare","user":f"Exspare {x}"} for x in "ABCDEFGHI"
+] + [
+    {"zone":"BKK2","user":u} for u in ["Kitsada Wiraphan","Poolsak Saenmee","Chawalit Bunrod"]
+] + [{"zone":"SPK","user":u} for u in ["Sittikorn Pantanoo","Phongsakron Topradit","Preecha Ruamsungneon"]] + [
+    {"zone":"NTB","user":u} for u in ["Piriya Sripoon","Cherdchai Wandee","Piyanut Wattanonda"]
+] + [{"zone":"AIS","user":u} for u in ["Ruj Chalanun","Parinya Khoonkrong","Songwat Sintanarot","Boonsom Duangjun","Nares Vongkasigum"]]
+
+DASHBOARD_EXCLUDED_ZONES = {"BKK2", "SPK", "NTB", "AIS"}
+ASSIGN_ORDER = [t["user"] for t in TEAM_DATA] + ["Workforce BKK Pool"]
+AREA_DATA = {
+    "Dmplocallatkrabang A":"หนองจอก มีนบุรี คลองสามวา คันนายาว บึงกุ่ม",
+    "Dmplocallatkrabang B":"สวนหลวง ลาดกระบัง บางกะปิ",
+    "Dmplocallatkrabang C":"สะพานสูง ประเวศ บางนา",
+    "Dmplocalpathumthani A":"เมืองปทุมธานี สามโคก ลาดหลุมแก้ว",
+    "Dmplocalpathumthani B":"คลองหลวง หนองเสือ",
+    "Dmplocalpathumthani C":"ลำลูกกา ธัญบุรี",
+    "Originlocal Center":"",
+    "Originlocalthungkhru A":"บางขุนเทียน ราษฎร์บูรณะ จอมทอง",
+    "Originlocalthungkhru B":"ทุ่งครุ บางบอน ทวีวัฒนา",
+    "Originlocalthungkhru C":"หนองแขม บางแค ภาษีเจริญ",
+    "Originlocalnonthaburi A":"บางใหญ่ บางบัวทอง ไทรน้อย เมืองนนทบุรี ปากเกร็ด",
+    "Originlocalnonthaburi B":"บางใหญ่ บางบัวทอง ไทรน้อย เมืองนนทบุรี ปากเกร็ด",
+    "Originlocalnonthaburi C":"บางใหญ่ บางบัวทอง ไทรน้อย เมืองนนทบุรี ปากเกร็ด",
+    "Exsct A":"ลาดพร้าว จตุจักร บางซื่อ วังทองหลาง ห้วยขวาง ดินแดง พญาไท",
+    "Exsct B":"ดุสิต ราชเทวี วัฒนา คลองเตย ปทุมวัน ป้อมปราบศัตรูพ่าย พระนคร สัมพันธวงศ์",
+    "Exsct C":"บางรัก สาธร ยานนาวา บางคอแหลม คลองเตย",
+    "Extrsct E":"Around the zone (Night)",
+    "Exbpl A":"สะพานสูง มีนบุรี หนองจอก ลาดกระบัง รามคำแหง",
+    "Exbpl B":"บางพลี(ตอนล่าง) บางเสาธง(ตอนล่าง) บางบ่อ(ตอนล่าง)",
+    "Exbpl C":"บางพลี(ตอนบน) บางเสาธง(ตอนบน) บางบ่อ(ตอนบน)",
+    "Exbpl D":"บางนา พระประแดง เมืองสมุทรปราการ",
+    "Exbpl E":"Around the zone (Night)",
+    "Extrbpl F":"คลองเตย พระโขนง สวนหลวง ประเวศ",
+    "Extrbpl G":"บางกะปิ วังทองหลาง ห้วยขวาง วัฒนา",
+    "Extlc A":"บางขุนเทียน พระสมุทรเจดีย์ พระประแดง ทุ่งครุ ราษฎร์บูรณะ จอมทอง บางบอน",
+    "Extlc B":"บางพลัด บางกรวย บางใหญ่ เมืองนนทบุรี (Zone TLC)",
+    "Extlc C":"ปากเกร็ด บางบัวทอง ไทรน้อย(ตอนล่าง) ไทรน้อย(ตอนบน)",
+    "Extlc D":"Around the zone (Night)",
+    "Extlc E":"หนองแขม บางแค ภาษีเจริญ ธนบุรี คลองสาน บางกอกใหญ่ บางกอกน้อย ตลิ่งชัน ทวีวัฒนา",
+    "Extrtlc F":"Around the zone (Night)",
+    "Excwt A":"Around the zone (Night)",
+    "Excwt B":"สามโคก(ฝั่งตะวันออก) เมืองปทุมธานี(ฝั่งตะวันออก) ธัญบุรี(คลอง1-7) คลองหลวง(คลอง1-7)",
+    "Excwt C":"ลำลูกกา หนองจอก คลองสามวา มีนบุรี รามอินทรา",
+    "Excwt D":"ธัญบุรี(คลอง7 เป็นต้นไป) คลองหลวง(คลอง7 เป็นต้นไป) หนองเสือ",
+    "Excwt E":"บางซื่อ หลักสี่ เมืองนนทบุรี ปากเกร็ด ดอนเมือง",
+    "Extrcwt F":"เมืองปทุม(ฝั่งตะวันตก) สามโคก(ฝั่งตะวันตก) ลาดหลุมแก้ว",
+    "Extrcwt G":"Around the zone (Night)",
+    "Extrcwt H":"คันนายาว บึงกุ่ม ลาดพร้าว บางเขน สายไหม จตุจักร",
+    "Exeds A":"All Zone (เน้น RRU กับงานภายในห้าง ทุกโซน)",
+    "Exeds B":"All Zone",
+    "Exspare A":"ปากเกร็ด บางบัวทอง ไทรน้อย",
 }
-
-html,
-body{
-  width:100%;
-  height:100%;
-  margin:0;
-  font-family:Arial,sans-serif;
-  background:linear-gradient(180deg,#f7fbf3 0%,#eef7e9 100%);
-  color:#20351f
-}
-
-body{
-  display:flex;
-  flex-direction:column;
-  overflow:hidden
-}
-
-/* =========================
-   HEADER (same look as Job Map: green app bar + page menu, KPI tiles, tool row)
-========================= */
-.jh{font-family:"IBM Plex Sans Thai",Tahoma,sans-serif;color:#1F3322;box-shadow:0 3px 14px rgba(73,128,37,.10);position:relative;z-index:30}
-.jh .i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.jh-grow{flex:1}
-
-.jh-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.6fr);gap:1px;background:#D6E6CE;border-bottom:1px solid #D6E6CE}
-/* All Jobs: Sub System picker (tick boxes + presets) */
-.ss-pick{position:relative}
-.ss-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid #CFE0C5;border-radius:9px;background:#F7FBF5;color:#315A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.ss-btn b{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#1F3322}
-.ss-btn[aria-expanded="true"]{background:#E3F1D6;border-color:#A9CF8A}
-.ss-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:50;width:min(520px,92vw);background:#fff;border:1px solid #D6E6CE;border-radius:12px;box-shadow:0 14px 36px rgba(30,60,20,.18);padding:12px}
-.ss-panel[hidden]{display:none}
-.ss-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.ss-presets button{height:30px;padding:0 11px;border:1px solid #CFE0C5;border-radius:999px;background:#fff;color:#315A28;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
-.ss-presets button.on{background:#4F8F18;border-color:#4F8F18;color:#fff}
-.ss-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;max-height:46vh;overflow:auto;border-top:1px solid #EEF2EC;padding-top:8px}
-.ss-list label{display:flex;align-items:center;gap:7px;padding:4px 4px;border-radius:6px;font-size:12.5px;color:#1F3322;cursor:pointer}
-.ss-list label:hover{background:#F7FBF5}
-.ss-list label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ss-list label em{font-style:normal;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px;color:#637361}
-.ss-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:#637361}
-.ss-foot button{border:0;background:none;color:#4F8F18;font:inherit;font-weight:600;cursor:pointer;padding:2px 4px}
-.jh-kpi{all:unset;box-sizing:border-box;background:#fff;padding:9px 16px;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-width:0}
-.jh-kpi:hover{background:#FAFDF8}
-.jh-kpi.active{box-shadow:inset 0 -3px 0 var(--c);background:#FAFDF8}
-.jh-kpi:focus-visible{outline:2px solid #4F8F18;outline-offset:-2px}
-.jh-kpi .t{font-size:12px;color:#637361;display:flex;align-items:center;gap:6px}
-.jh-kpi .v{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:26px;font-weight:600;color:var(--c);line-height:1}
-.jh-kpi .v small{font-family:"IBM Plex Sans Thai",sans-serif;font-size:12px;color:#637361;font-weight:500;margin-left:6px}
-.jh-meter{height:4px;border-radius:2px;background:#EEF2EC;overflow:hidden}
-.jh-meter i{display:block;height:100%;width:0;background:var(--c);transition:width .25s}
-.jh-tri{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #DC2626}
-.jh-dia{width:8px;height:8px;background:#EA580C;transform:rotate(45deg)}
-.jh-cir{width:9px;height:9px;border-radius:50%;background:#CA8A04}
-.jh-zones{background:#fff;padding:9px 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:center}
-.jh-zone{all:unset;box-sizing:border-box;border:1px solid #D6E6CE;border-radius:9px;padding:5px 10px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
-.jh-zone:hover{background:#FAFDF8}
-.jh-zone.active{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:#FAFDF8}
-.jh-zone:focus-visible{outline:2px solid #4F8F18;outline-offset:1px}
-.jh-zone .t{font-size:11.5px;color:#637361;display:flex;align-items:center;gap:5px}
-.jh-zone .t i{width:8px;height:8px;border-radius:2px;background:var(--c)}
-.jh-zone .v{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:17px;font-weight:600;color:#1F3322}
-
-.jh-tools{display:flex;align-items:center;gap:10px;padding:8px 18px;background:#fff;border-bottom:1px solid #D6E6CE;flex-wrap:wrap}
-.jh-search{display:flex;align-items:center;gap:8px;height:36px;padding:0 11px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;color:#637361;flex:0 1 320px;min-width:220px}
-.jh-search:focus-within{border-color:#79BD2D;box-shadow:0 0 0 3px rgba(121,189,45,.18)}
-.jh-search input{flex:1;border:0;outline:none;background:transparent;font:inherit;font-size:13px;color:#1F3322;min-width:0}
-.jh-seg{display:flex;gap:2px;padding:3px;background:#F7FBF5;border:1px solid #CFE0C5;border-radius:10px;align-items:center}
-.jh-seg .lbl{font-size:11px;letter-spacing:.06em;color:#637361;padding:0 6px 0 5px}
-.jh-seg button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;
-  color:#315A28;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
-.jh-seg button:hover{background:#EDF7E8}
-.jh-seg button.active{background:#fff;color:#1F3322;box-shadow:0 1px 2px rgba(30,60,20,.18),inset 0 0 0 1px #A9CF8A}
-.jh-seg .n{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:#637361}
-.jh-active{font-size:12px;color:#637361;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
-.jh-tool{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;
-  color:#315A28;font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;text-decoration:none;cursor:pointer}
-.jh-tool:hover{background:#F7FBF5}
-.jh-tool.primary{background:#4F8F18;border-color:#4F8F18;color:#fff}
-.jh-tool.primary:hover{background:#467F15}
-.jh-refresh{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;font-size:12px;color:#637361;white-space:nowrap}
-.jh-refresh b{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#1F3322;font-size:12.5px;min-width:38px}
-.jh-refresh button{width:26px;height:26px;border:0;border-radius:6px;background:#F7FBF5;color:#315A28;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.jh-refresh button.paused{background:#4F8F18;color:#fff}
-
-.table-container{
-  flex:1;
-  overflow:auto;
-  border-top:1px solid #ccc
-}
-
-table{
-  border-collapse:collapse;
-  width:max-content;
-  min-width:100%;
-  font-size:11px
-}
-
-thead th{
-  position:sticky;
-  top:0;
-  z-index:10;
-  background:linear-gradient(180deg,#8fca32 0%,#5f9f20 100%);
-  box-shadow:inset 0 -1px rgba(0,0,0,.08)
-  color:#fff;
-  border:1px solid #ccc;
-  padding:5px;
-  white-space:nowrap
-}
-
-td{
-  border:1px solid #d7e6d0;
-  padding:5px 6px;
-  white-space:nowrap
-}
-
-tbody tr:nth-child(even){
-  background:#fcfefb
-}
-
-tbody tr:hover{
-  background:#edf8e5!important
-}
-
-.col-age{
-  min-width:110px;
-  text-align:center
-}
-
-.col-assign{
-  min-width:165px;
-  text-align:center
-}
-
-.col-status{
-  min-width:105px;
-  text-align:center
-}
-
-.col-jobid{
-  min-width:125px;
-  text-align:center
-}
-
-.col-subsystem{
-  min-width:125px;
-  text-align:center
-}
-.subsystem-badge{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-width:110px;
-  padding:3px 8px;
-  border-radius:999px;
-  background:#edf8df;
-  color:#47751e;
-  border:1px solid #cfe5b8;
-  font-weight:800;
-}
-
-
-.col-priority{
-  min-width:90px;
-  text-align:center
-}
-
-.col-district{
-  min-width:110px;
-  text-align:center
-}
-
-.col-zone{
-  min-width:160px;
-  text-align:center
-}
-
-.col-title{
-  min-width:300px
-}
-
-.col-createtime{
-  min-width:150px
-}
-
-
-/* =========================
-   ZONE COLORS
-========================= */
-
-.zone-dmp{
-  background:#ead7cc
-}
-
-.zone-origin{
-  background:#c7cfde
-}
-
-.zone-sct{
-  background:#ebc5a7
-}
-
-.zone-bpl{
-  background:#a9c98e
-}
-
-.zone-tlc{
-  background:#eedb95
-}
-
-.zone-cwt{
-  background:#aab9d8
-}
-
-.zone-eds{
-  background:#ecd991
-}
-
-.zone-spare{
-  background:#d984dc
-}
-
-.zone-bkk2{
-  background:#e9c4a9
-}
-
-.zone-spk{
-  background:#aab9d8
-}
-
-.zone-ntb{
-  background:#ffc000
-}
-
-.zone-ais{
-  background:#92d050
-}
-
-.zone-workforce{
-  background:#ffff00
-}
-
-
-/* =========================
-   STATUS COLORS
-========================= */
-
-.status-onsite{
-  background:#c6efce
-}
-
-.status-accepted,
-.status-assigned{
-  background:#ffc7ce
-}
-
-.status-departed{
-  background:#ffe699
-}
-
-.status-held{
-  background:#9fd5ff
-}
-
-
-/* =========================
-   PRIORITY COLORS
-========================= */
-
-.priority-critical{
-  background:#f36c60;
-  color:#fff
-}
-
-.priority-major{
-  background:#ffca28
-}
-
-.priority-minor{
-  background:#ffff00
-}
-
-
-/* =========================
-   AREA COLORS
-========================= */
-
-.area-st2{
-  background:#ffc7ce
-}
-
-.area-cwt{
-  background:#9fd5ff
-}
-
-.area-ont{
-  background:#fff2cc
-}
-
-.area-tlc{
-  background:#d9ead3
-}
-
-
-/* =========================
-   STATUS BLINK
-========================= */
-
-.status-created,
-.status-transfered{
-  background:#f00!important;
-  color:#fff!important;
-  font-weight:700!important;
-  animation:blink 1s infinite!important
-}
-
-@keyframes blink{
-  0%,100%{
-    opacity:1
-  }
-
-  50%{
-    opacity:.25
-  }
-}
-
-
-/* =========================
-   AGE BLINK
-========================= */
-
-.blink-red{
-  animation:blinkAge 1s infinite!important
-}
-
-@keyframes blinkAge{
-  0%,100%{
-    opacity:1
-  }
-
-  50%{
-    opacity:.25
-  }
-}
-
-
-/* =========================
-   TITLE COLORS
-========================= */
-
-.title-site-down,
-.title-down,
-.title-los{
-  background:#ffc7ce!important
-}
-
-.title-bbu,
-.title-rru{
-  background:#d9ead3!important
-}
-
-
-/* =========================
-   REASON TOOLTIP
-========================= */
-
-.reason-cell{
-  position:relative;
-  cursor:pointer
-}
-
-.reason-tooltip{
-  display:none;
-  position:absolute;
-  left:0;
-  top:100%;
-  background:#222;
-  color:#fff;
-  padding:9px;
-  border-radius:7px;
-  min-width:320px;
-  max-width:600px;
-  white-space:normal;
-  text-align:left;
-  z-index:1000;
-  box-shadow:0 4px 12px rgba(0,0,0,.3)
-}
-
-.reason-cell:hover .reason-tooltip{
-  display:block
-}
-
-/* =========================
-   SMARTPHONE VIEW
-   Keep the original job table; keep header/menu controls out of the way.
-========================= */
-@media(max-width:700px){
-  body{overflow:hidden;}
-  /* phones: keep the brand + page menu, hide counters and tools so the table gets the space */
-  .jh-kpis,.jh-tools{display:none}
-  .table-container{
-    display:block!important;
-    flex:1 1 auto!important;
-    width:100%!important;
-    min-height:0!important;
-    overflow:auto!important;
-    -webkit-overflow-scrolling:touch;
-  }
-  .table-container table{
-    display:table!important;
-    width:max-content!important;
-    min-width:100%!important;
-  }
-  .table-container thead th{
-    position:sticky!important;
-    top:0!important;
-    z-index:20!important;
-  }
-}
-
-.st-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;margin-bottom:0;background:#fff;border-bottom:1px solid #D6E6CE;
-  font-family:"IBM Plex Sans Thai",Tahoma,sans-serif;color:#315A28;font-size:13px}
-.st-tools svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.st-upload{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
-.st-upload label{font-weight:600}
-.st-upload input[type=file]{height:34px;padding:4px 6px;border:1px solid #CFE0C5;border-radius:9px;background:#F7FBF5;color:#637361;font:inherit;font-size:12.5px;max-width:260px}
-.st-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;color:#315A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.st-btn.primary{background:#4F8F18;border-color:#4F8F18;color:#fff}
-.st-btn.primary:hover{background:#467F15}
-
-.st-upload{min-width:0;max-width:100%}
-.st-upload input[type=file]{min-width:0;box-sizing:border-box}
-.job-msg{color:#276218;overflow-wrap:anywhere}
-.job-msg.error{color:#ae2817}
-@media(max-width:700px){.st-tools{padding:6px 10px}.st-upload{width:100%}.st-upload input[type=file]{flex:1 1 130px}}
-</style>
-</head>
-
-<body>
-
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></symbol>
-  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></symbol>
-  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></symbol>
-  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 20c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M12 3s-4 4.5-4 7a4 4 0 0 0 8 0c0-2.5-4-7-4-7Z"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
-  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></symbol>
-</svg>
-
-<div class="jh">
-  {% if mode == 'all' %}{% set ab_page = 'all' %}{% set ab_title = 'All Jobs' %}{% set ab_icon = 'list' %}{% set ab_sub = 'งานค้างทุก Sub System · เลือกได้หลายอัน' %}
-  {% else %}{% set ab_page = 'jobs' %}{% set ab_title = 'Job Monitor' %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
-  {% include "_app_bar.html" %}
-{% if mode != 'all' %}
-<div class="st-tools">
-  <form class="st-upload" action="/job_monitor" method="post" enctype="multipart/form-data">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
-    <label for="excelFile">อัปโหลด Excel</label>
-    <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
-    <button class="st-btn primary" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Upload / Update</button>
-  </form>
-  {% for category, message in get_flashed_messages(with_categories=true) %}
-  <span role="status" class="job-msg {{ category }}">{{ message|e }}</span>
-  {% endfor %}
-</div>
-{% endif %}
-
-  <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
-    <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
-      <span class="t">งานทั้งหมด</span><span class="v"><span id="totalJobsCount">{{ total_jobs }}</span><small>งาน</small></span>
-      <span class="jh-meter"><i style="width:100%"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="critical" style="--c:#DC2626">
-      <span class="t"><i class="jh-tri"></i>Critical</span><span class="v"><span id="criticalCount">{{ total_critical }}</span><small id="criticalPct"></small></span>
-      <span class="jh-meter"><i id="criticalBar"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="major" style="--c:#EA580C">
-      <span class="t"><i class="jh-dia"></i>Major</span><span class="v"><span id="majorCount">{{ total_major }}</span><small id="majorPct"></small></span>
-      <span class="jh-meter"><i id="majorBar"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="minor" style="--c:#CA8A04">
-      <span class="t"><i class="jh-cir"></i>Minor</span><span class="v"><span id="minorCount">{{ total_minor }}</span><small id="minorPct"></small></span>
-      <span class="jh-meter"><i id="minorBar"></i></span>
-    </button>
-    <div class="jh-zones" role="group" aria-label="โซน">
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v">{{ total_sct }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v">{{ total_ont }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v">{{ total_tlc }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v">{{ total_cwt }}</span></button>
-    </div>
-  </section>
-
-  <div class="jh-tools">
-    <label class="jh-search">
-      <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
-      <input id="searchInput" type="search" name="job-monitor-search" autocomplete="off" placeholder="ค้นหา Job ID, ทีม, สถานะ, เขต, โซน" aria-label="ค้นหางาน">
-    </label>
-    {% if mode == 'all' %}
-    <div class="ss-pick">
-      <button type="button" class="ss-btn" id="ssBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ssPanel">Sub System <b id="ssLabel">ทั้งหมด</b>
-        <svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-      <div class="ss-panel" id="ssPanel" hidden>
-        <div class="ss-presets" id="ssPresets">
-          {% for pr in presets %}<button type="button" data-preset="{{ pr.key }}">{{ pr.label }}</button>{% endfor %}
-        </div>
-        <div class="ss-list" id="ssList">
-          {% for s in subsystem_counts %}<label><input type="checkbox" value="{{ s.name }}"><span title="{{ s.name }}">{{ s.name }}</span><em>{{ s.count }}</em></label>{% endfor %}
-        </div>
-        <div class="ss-foot"><span id="ssSummary"></span><span><button type="button" id="ssAll">เลือกทั้งหมด</button><button type="button" id="ssNone">ล้าง</button></span></div>
-      </div>
-    </div>
-    {% else %}
-    <div class="jh-seg" role="group" aria-label="Sub System">
-      <span class="lbl">SUB SYSTEM</span>
-      <button type="button" class="subsystem-filter" data-subsystem-group="mbb" title="Transmission-OSP">MBB <span class="n" id="mbbCount">0</span></button>
-      <button type="button" class="subsystem-filter" data-subsystem-group="eds" title="EDS 4 Sub Systems">EDS <span class="n" id="edsCount">0</span></button>
-      <button type="button" class="subsystem-filter" data-subsystem-group="fbb" title="FTTB · FTTH · FTTX">FBB <span class="n" id="fbbCount">0</span></button>
-      <button type="button" class="subsystem-filter" data-subsystem-group="splitter" title="Splitter-OSP">Splitter <span class="n" id="splitterCount">0</span></button>
-    </div>
-    {% endif %}
-    <span id="activeFilterText" class="jh-active">แสดงทั้งหมด</span>
-    <button type="button" class="jh-tool" id="showAllBtn"><svg class="i" aria-hidden="true"><use href="#i-reset"/></svg>ล้างตัวกรอง</button>
-    <span class="jh-grow"></span>
-    <span class="jh-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
-      <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
-    </span>
-    <a class="jh-tool" href="https://script.google.com/macros/s/AKfycbxrLAv4qHBnri9y48ClB08sXiYdQ81-zF63TMkozR2norOQcxR3xHpB0YgRfrlBJAym/exec" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg>เช็กน้ำท่วม</a>
-    <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
-  </div>
-</div>
-
-
-<div class="table-container">
-
-<table>
-
-<thead>
-
-<tr>
-
-<th class="col-age">
-  Age (Hrs)
-</th>
-
-<th class="col-assign">
-  Assign To
-</th>
-
-<th class="col-status">
-  Status
-</th>
-
-<th class="col-jobid">
-  Job ID
-</th>
-
-<th class="col-subsystem">
-  Sub System
-</th>
-
-<th class="col-priority">
-  Priority
-</th>
-
-<th class="col-district">
-  District Name
-</th>
-
-<th class="col-zone">
-  Zone
-</th>
-
-<th class="col-title">
-  Job Title
-</th>
-
-<th class="col-createtime">
-  Create Time
-</th>
-
-</tr>
-
-</thead>
-
-
-<tbody>
-
-{% for row in jobs %}
-
-{% set assign=row.get('Assign to','') %}
-
-{% set status=row.get('Status','')|string %}
-
-{% set priority=row.get('Priority','')|string %}
-
-{% set zone=row.get('Zone','')|string %}
-
-{% set title=row.get(
-  'Job Title',
-  row.get(
-    'Title',
-    row.get(
-      'JOB TITLE',
-      row.get(
-        'Issue Title',
-        row.get(
-          'Description',
-          ''
+for _u in [f"Exspare {x}" for x in "BCDEFGHI"]:
+    AREA_DATA[_u] = "Team Spare"
+
+def now_local():
+    return datetime.now(TZ)
+
+def clean_text(value):
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return ""
+    return str(value).strip()
+
+def load_json_file(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, (dict, list)) else default
+    except (OSError, json.JSONDecodeError, TypeError):
+        return default.copy() if isinstance(default, (dict, list)) else default
+
+def atomic_save_json(path, data):
+    tmp = str(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+REMARKS = load_json_file(REMARK_FILE, {})
+CONTACTS = load_json_file(CONTACT_FILE, {})
+def load_history(path):
+    data = load_json_file(path, {})
+    if isinstance(data, dict):
+        data = data.get("records", [])
+    return data if isinstance(data, list) else []
+
+def save_history(path, records):
+    atomic_save_json(path, {"version": 1, "updated_at": now_local().isoformat(), "records": records})
+
+DAILY_OSP_HISTORY = load_history(DAILY_OSP_FILE)
+
+# Daily OSP Remain auto-snapshot times ("HH:MM", Asia/Bangkok), set from the page.
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+def normalize_times(values):
+    return sorted({str(v).strip() for v in values if TIME_RE.match(str(v).strip())})
+
+def load_daily_osp_times():
+    data = load_json_file(DAILY_OSP_SCHEDULE_FILE, {})
+    if isinstance(data, dict) and isinstance(data.get("times"), list):
+        return normalize_times(data["times"])   # may be empty = auto snapshot off
+    return list(DAILY_OSP_DEFAULT_TIMES)
+
+DAILY_OSP_TIMES = load_daily_osp_times()
+
+# Password for changing the schedule. Set on the server (deploy compose), never in this public repo.
+# Unset = no password (local dev).
+SCHEDULE_PASSWORD = os.environ.get("SCHEDULE_PASSWORD", "")
+SCHEDULE_FAILS = {}   # client ip -> [timestamps of wrong passwords]
+
+def client_ip():
+    return request.headers.get("CF-Connecting-IP") or request.remote_addr or "-"
+RESOURCE_HISTORY = load_history(RESOURCE_FILE)
+DATA, RAW_DATA, ORIGINAL_DATA = [], [], []
+LAST_UPDATE = "-"
+TOTAL_JOBS = TOTAL_CRITICAL = TOTAL_MAJOR = TOTAL_MINOR = 0
+TOTAL_SCT = TOTAL_CWT = TOTAL_ONT = TOTAL_TLC = 0
+DATA_LOCK = threading.RLock()
+
+def dashboard_teams():
+    return [dict(t) for t in TEAM_DATA if t["zone"] not in DASHBOARD_EXCLUDED_ZONES]
+
+def get_status_color(status_text):
+    s = clean_text(status_text).lower()
+    if "on-site" in s or "onsite" in s: return "#c6efce"
+    if "departed" in s: return "#ffe699"
+    if "assigned" in s or "accepted" in s: return "#ffc7ce"
+    if "held" in s: return "#9fd5ff"
+    return "#ffffff"
+
+def normalize_status_series(df):
+    return df["Status"].fillna("").astype(str).str.strip().str.lower() if "Status" in df else pd.Series("", index=df.index)
+
+def normalize_priority_series(df):
+    return df["Priority"].fillna("").astype(str).str.strip().str.lower() if "Priority" in df else pd.Series("", index=df.index)
+
+def prepare_job_dataframe(df):
+    required = ["Sub System", "Status", "Priority", "Assign to"]
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        raise ValueError("ไม่พบคอลัมน์ที่จำเป็น: " + ", ".join(missing))
+    out = df.copy()
+    subsystem = out["Sub System"].fillna("").astype(str).str.strip()
+    status = normalize_status_series(out)
+    priority = normalize_priority_series(out)
+    out = out[subsystem.isin(VALID_SUBSYSTEMS)].copy()
+    status = normalize_status_series(out)
+    priority = normalize_priority_series(out)
+    keep = ~status.str.contains("done(not leave)", regex=False) & priority.ne("") & priority.ne("none")
+    out = out.loc[keep].copy()
+    return sort_by_team(out)
+
+def sort_by_team(out):
+    # known teams in table order, then anyone else, and Workforce BKK Pool (not dispatched yet) always last
+    order = {name.casefold(): i for i, name in enumerate(ASSIGN_ORDER)}
+    order["workforce bkk pool"] = len(ASSIGN_ORDER) + 1
+    out = out.copy()
+    out["_sort"] = out["Assign to"].fillna("").astype(str).str.strip().str.casefold().map(order).fillna(len(ASSIGN_ORDER))
+    return out.sort_values(["_sort", "Assign to"], kind="stable").drop(columns="_sort")
+
+def prepare_all_jobs(df):
+    """All Jobs page: every Sub System; Done(Not Leave) and jobs with no Priority dropped, like Job Monitor."""
+    if df is None or df.empty or "Status" not in df.columns or "Assign to" not in df.columns:
+        return pd.DataFrame()
+    out = df[~normalize_status_series(df).str.contains("done(not leave)", regex=False)]
+    p = normalize_priority_series(out)
+    return sort_by_team(out[p.ne("") & p.ne("none")])
+
+def calculate_totals(df):
+    p = normalize_priority_series(df)
+    zone = df["Zone"].fillna("").astype(str) if "Zone" in df else pd.Series("", index=df.index)
+    return dict(jobs=len(df), critical=int((p=="critical").sum()), major=int((p=="major").sum()),
+                minor=int((p=="minor").sum()), sct=int(zone.str.contains("Bangkok-ST2",case=False,na=False).sum()),
+                cwt=int(zone.str.contains("Bangkok-CWT",case=False,na=False).sum()),
+                ont=int(zone.str.contains("Bangkok-ONT",case=False,na=False).sum()),
+                tlc=int(zone.str.contains("Bangkok-TLC",case=False,na=False).sum()))
+
+def build_dashboard_data(df):
+    rows = []
+    for team in dashboard_teams():
+        user = team["user"]
+        assigned = df[df["Assign to"].fillna("").astype(str).str.strip().str.casefold() == user.casefold()] if "Assign to" in df else df.iloc[0:0]
+        statuses = [clean_text(v) for v in assigned.get("Status", []) if clean_text(v)]
+        joined = ", ".join(dict.fromkeys(statuses))
+        low = joined.lower()
+        work = "On-site" if ("on-site" in low or "onsite" in low) else ("Departed" if "departed" in low else ("Working" if len(assigned) else "ว่าง"))
+        rows.append({"zone":team["zone"], "user":user, "area":AREA_DATA.get(user,"Team Spare" if team["zone"]=="Team Spare" else ""),
+                     "work_status":work, "job_count":len(assigned), "status_text":joined,
+                     "status_color":get_status_color(joined), "contact":CONTACTS.get(user,""), "remark":REMARKS.get(user,"")})
+    return rows
+
+def empty_dashboard_data():
+    return [{"zone":t["zone"],"user":t["user"],"area":AREA_DATA.get(t["user"],""),
+             "work_status":"ว่าง","job_count":0,"status_text":"","status_color":"#ffffff",
+             "contact":CONTACTS.get(t["user"],""),"remark":REMARKS.get(t["user"],"")} for t in dashboard_teams()]
+
+def apply_group_rowspans(rows):
+    out = [dict(r) for r in rows]
+    counts = {}
+    for r in out: counts[r["zone"]] = counts.get(r["zone"],0)+1
+    seen = set()
+    for r in out:
+        r["show_zone"] = r["zone"] not in seen
+        r["rowspan"] = counts[r["zone"]] if r["show_zone"] else 0
+        seen.add(r["zone"])
+    return out
+
+def update_global_data(df):
+    global DATA, RAW_DATA, ORIGINAL_DATA, LAST_UPDATE, TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR
+    global TOTAL_SCT, TOTAL_CWT, TOTAL_ONT, TOTAL_TLC
+    prepared = prepare_job_dataframe(df)
+    totals = calculate_totals(prepared)
+    with DATA_LOCK:
+        ORIGINAL_DATA = df.fillna("").to_dict(orient="records")
+        RAW_DATA = prepared.fillna("").to_dict(orient="records")
+        DATA = build_dashboard_data(prepared)
+        TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR = totals["jobs"], totals["critical"], totals["major"], totals["minor"]
+        TOTAL_SCT, TOTAL_CWT, TOTAL_ONT, TOTAL_TLC = totals["sct"], totals["cwt"], totals["ont"], totals["tlc"]
+        LAST_UPDATE = now_local().strftime("%Y-%m-%d %H:%M:%S")
+
+def get_latest_upload_path():
+    files = [p for p in UPLOAD_FOLDER.iterdir() if p.is_file() and p.suffix.lower() in (".xlsx",".xls")]
+    return max(files, key=lambda p:p.stat().st_mtime) if files else None
+
+def load_latest_excel_into_memory():
+    path = get_latest_upload_path()
+    if path is None: return False
+    try:
+        update_global_data(pd.read_excel(path))
+        return True
+    except Exception as exc:
+        app.logger.exception("Cannot load Excel %s: %s", path, exc)
+        return False
+
+def load_daily_osp_history():
+    global DAILY_OSP_HISTORY
+    DAILY_OSP_HISTORY = load_history(DAILY_OSP_FILE)
+    return DAILY_OSP_HISTORY
+
+def save_daily_osp_snapshot(slot="Manual", allow_duplicate=False):
+    global DAILY_OSP_HISTORY
+    if not RAW_DATA: load_latest_excel_into_memory()
+    if not RAW_DATA: raise ValueError("ยังไม่มีข้อมูล กรุณา Upload Excel ก่อน")
+    prepared = pd.DataFrame(RAW_DATA)
+    now = now_local()
+    sub = prepared["Sub System"].fillna("").astype(str).str.strip()
+    pri = normalize_priority_series(prepared)
+    rows = []
+    for name in VALID_SUBSYSTEMS:
+        m = sub.eq(name)
+        rows.append({"subsystem": name, "critical": int((m & pri.eq("critical")).sum()),
+                     "major": int((m & pri.eq("major")).sum()), "minor": int((m & pri.eq("minor")).sum()),
+                     "total": int(m.sum())})
+    record = {"timestamp": now.strftime("%d/%m/%Y %H:%M:%S"), "iso_timestamp": now.isoformat(),
+              "date": now.strftime("%Y-%m-%d"), "slot": slot, "last_update": LAST_UPDATE,
+              "totals": {"critical": sum(r["critical"] for r in rows), "major": sum(r["major"] for r in rows),
+                         "minor": sum(r["minor"] for r in rows), "grand_total": sum(r["total"] for r in rows)},
+              "subsystems": rows}
+    if not allow_duplicate and any(r.get("date")==record["date"] and r.get("slot")==slot for r in DAILY_OSP_HISTORY):
+        return DAILY_OSP_HISTORY[-1], False
+    DAILY_OSP_HISTORY.append(record)
+    DAILY_OSP_HISTORY = DAILY_OSP_HISTORY[-DAILY_OSP_MAX_RECORDS:]
+    save_history(DAILY_OSP_FILE, DAILY_OSP_HISTORY)
+    return record, True
+
+def load_resource_history():
+    global RESOURCE_HISTORY
+    RESOURCE_HISTORY = load_history(RESOURCE_FILE)
+    return RESOURCE_HISTORY
+
+# A team can hold several jobs at once. The one it is working on is the most advanced:
+# On-Site > Departed > Accepted > Assigned > Held.
+STATUS_RANK = (("on-site", 5), ("onsite", 5), ("departed", 4), ("accepted", 3), ("assigned", 2), ("held", 1))
+
+def status_rank(status):
+    low = clean_text(status).lower()
+    return max((r for k, r in STATUS_RANK if k in low), default=0)
+
+# The JobMonitor export has no SITE_CODE column, but every Job Title starts with it:
+# "[Important] PADUM-[1605]SitePriority=..." -> PADUM (matches SITE_CODE of the
+# "Data Job done" export for 99.6% of jobs; the rest carry a sub-site suffix like LWSWB_RM).
+TITLE_TAGS_RE = re.compile(r"^(\s*\[[^\]]*\]\s*)+")
+SITE_CODE_RE = re.compile(r"[A-Za-z0-9_./]{2,40}")
+
+def site_code_from_title(title):
+    t = TITLE_TAGS_RE.sub("", clean_text(title))
+    if "-" not in t: return ""
+    code = t.split("-", 1)[0].strip()
+    return code if SITE_CODE_RE.fullmatch(code) else ""
+
+# Resource Monitor company filter: zone -> company.
+ZONE_COMPANY = {"DMP": "DMP", "Origin": "Origin"}
+
+def zone_company(zone):
+    return ZONE_COMPANY.get(zone, "Ex-Press")
+
+def save_resource_snapshot():
+    global RESOURCE_HISTORY
+    stamp = now_local()
+    rows = []
+    df = pd.DataFrame(RAW_DATA) if RAW_DATA else pd.DataFrame()
+    for t in dashboard_teams():
+        user=t["user"]
+        jobs = df[df["Assign to"].fillna("").astype(str).str.strip().str.casefold()==user.casefold()] if "Assign to" in df else df.iloc[0:0]
+        job_list = [{"job_id":clean_text(j.get("Job ID",j.get("JobID",""))),"status":clean_text(j.get("Status","")),
+                     "priority":clean_text(j.get("Priority","")),"create_time":clean_text(j.get("Create Time","")),
+                     "site":site_code_from_title(j.get("Job Title",""))}
+                    for j in jobs.to_dict("records")]
+        # Each cell used to show the first job with every job's status joined ("Accepted, On-Site"),
+        # so the status often belonged to another job. Show the team's current job with its own status.
+        main = max(job_list, key=lambda j: status_rank(j["status"])) if job_list else {}
+        rows.append({"zone":t["zone"],"user":user,"status":main.get("status",""),"job_id":main.get("job_id",""),
+                     "priority":main.get("priority",""),"create_time":main.get("create_time",""),"site":main.get("site",""),
+                     "due_status":resource_due_status(main.get("priority",""),main.get("create_time",""),stamp),
+                     "job_count":len(job_list),
+                     "others":[{"job_id":j["job_id"],"status":j["status"],"site":j["site"]} for j in job_list if j is not main]})
+    # The page shows 30-minute slots, so file the snapshot under its slot (23:17 -> 23:00).
+    # An upload mid-slot replaces that slot's earlier snapshot, so a slot shows its latest state.
+    slot=f"{stamp.hour:02d}:{0 if stamp.minute < 30 else 30:02d}"
+    rec={"date":stamp.strftime("%Y-%m-%d"),"time":slot,"timestamp":stamp.isoformat(),"rows":rows}
+    RESOURCE_HISTORY=[r for r in RESOURCE_HISTORY if not (r.get("date")==rec["date"] and r.get("time")==slot)]
+    RESOURCE_HISTORY.append(rec)
+    RESOURCE_HISTORY=RESOURCE_HISTORY[-RESOURCE_MONITOR_MAX_RECORDS:]
+    save_history(RESOURCE_FILE,RESOURCE_HISTORY)
+    return rec
+
+def resource_due_status(priority, create_time, now=None):
+    p=clean_text(priority).lower()
+    if not create_time: return ""
+    try:
+        dt=pd.to_datetime(create_time, errors="coerce")
+        if pd.isna(dt): return ""
+        if getattr(dt,"tzinfo",None) is None: dt=dt.tz_localize(TZ)
+        else: dt=dt.tz_convert(TZ)
+        hours=((now or now_local())-dt.to_pydatetime()).total_seconds()/3600
+        if p=="critical":
+            return "Indue" if hours < 3 else "Outdue"
+        if p=="major":
+            return "Indue" if hours < 10 else "Outdue"
+    except Exception:
+        return ""
+    return ""
+
+def background_scheduler():
+    last_minute = None
+    while True:
+        now=now_local()
+        minute = now.strftime("%Y-%m-%d %H:%M")
+        if minute != last_minute:
+            last_minute = minute
+            try:
+                if now.minute in (0,30):
+                    save_resource_snapshot()
+                hhmm = now.strftime("%H:%M")
+                if hhmm in DAILY_OSP_TIMES:
+                    save_daily_osp_snapshot(hhmm)
+                if hhmm == "03:20":   # consistent copy of the sign-in database for the nightly file backup
+                    try: acc.backup(acc.AUTH_DB.with_name("auth-backup.db"))
+                    except Exception: app.logger.exception("Auth DB backup failed")
+                if hhmm == "03:15":   # Job Map: refresh the site position table once a day
+                    threading.Thread(target=rebuild_site_table, name="site-table", daemon=True).start()
+            except Exception:
+                app.logger.exception("Scheduled snapshot failed")
+        time.sleep(15)
+
+def get_request_value(name):
+    payload=request.get_json(silent=True) or {}
+    return payload.get(name, request.form.get(name,""))
+
+AREA_FILE = BASE_DIR / "areas.json"
+AREA_LOCK = threading.Lock()
+
+def dashboard_area_rows():
+    edits = load_json_file(AREA_FILE, {})
+    return [dict(row, area=edits.get(row["user"], row.get("area", "")))
+            for row in (DATA or empty_dashboard_data())]
+
+@app.route("/save_area", methods=["POST"])
+def save_area():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get("area"), str):
+        return jsonify(success=False), 400
+    user = clean_text(payload.get("user"))
+    if user not in {t["user"] for t in dashboard_teams()}:
+        return jsonify(success=False), 400
+    area = payload["area"].strip()
+    with AREA_LOCK:
+        edits = load_json_file(AREA_FILE, {})
+        edits[user] = area
+        atomic_save_json(AREA_FILE, edits)
+    return jsonify(success=True, area=area)
+
+@app.route("/save_remark", methods=["POST"])
+def save_remark():
+    user=clean_text(get_request_value("user")); remark=clean_text(get_request_value("remark"))
+    if not user: return jsonify(success=False,message="ไม่พบ User"),400
+    REMARKS[user]=remark; atomic_save_json(REMARK_FILE,REMARKS)
+    return jsonify(success=True,user=user,remark=remark)
+
+@app.route("/save_contact", methods=["POST"])
+def save_contact():
+    user=clean_text(get_request_value("user")); contact=clean_text(get_request_value("contact"))
+    if not user: return jsonify(success=False,message="ไม่พบ User"),400
+    CONTACTS[user]=contact; atomic_save_json(CONTACT_FILE,CONTACTS)
+    return jsonify(success=True,user=user,contact=contact)
+
+def parse_available_on(remark, now=None):
+    """Return the datetime when a team becomes available from Remark.
+
+    Supported examples:
+      - Available on 22:00
+      - Available on 22.00
+      - Available on 03/10/2026 22:00
+      - Available on 03-10-2026 22:00
+      - Available on 03/10/26 22:00
+
+    If no date is supplied, today's date in Asia/Bangkok is used.
+    Returns None when the remark does not contain a usable Available on time.
+    """
+    text = clean_text(remark)
+    if not text:
+        return None
+
+    now = now or datetime.now(ZoneInfo("Asia/Bangkok"))
+
+    m = re.search(
+        r"available\s+on\s+"
+        r"(?:(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\s+)?"
+        r"(\d{1,2})[:.](\d{2})",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if not m:
+        return None
+
+    day, month, year, hour, minute = m.groups()
+    hour = int(hour)
+    minute = int(minute)
+    if hour > 23 or minute > 59:
+        return None
+
+    if day and month and year:
+        year = int(year)
+        if year < 100:
+            year += 2000
+        try:
+            return datetime(
+                year, int(month), int(day), hour, minute,
+                tzinfo=ZoneInfo("Asia/Bangkok")
+            )
+        except ValueError:
+            return None
+
+    return datetime(
+        now.year, now.month, now.day, hour, minute,
+        tzinfo=ZoneInfo("Asia/Bangkok")
+    )
+
+
+# -----------------------------------------------------------------------------
+# OSP Job Aging Summary
+# -----------------------------------------------------------------------------
+# Order requested for Dashboard OSP BKK.  FTTX / EDS IPLC are intentionally
+# excluded from this summary because they are not part of the requested groups.
+OSP_AGING_GROUPS = [
+    ("EDS", [
+    "EDS-OSP",
+    "ETS-OSP",
+    "EDS SW NODE-OSP",
+    "EDS IPLC-OSP",
+]),
+    ("FBB", ["FTTB-OSP", "FTTH-OSP", "Splitter-OSP"]),
+    ("MBB", ["Transmission-OSP"]),
+]
+
+# The Excel export may use one of these names for the Job title.  Create Time
+# is handled separately below.
+TITLE_COLUMN_CANDIDATES = [
+    "Title", "Job Title", "Job title", "Job_Title", "TITLE",
+    "ชื่อ Job", "Job Name", "Description", "รายละเอียด",
+]
+CREATE_TIME_COLUMN_CANDIDATES = [
+    "Create Time", "Created Time", "CreateTime", "CreatedTime",
+    "Create Date", "Created Date", "วันที่สร้าง", "เวลาสร้าง",
+]
+
+
+def _find_column(df, candidates):
+    if df.empty:
+        return None
+    exact = {str(c).strip().casefold(): c for c in df.columns}
+    for candidate in candidates:
+        found = exact.get(candidate.casefold())
+        if found is not None:
+            return found
+    # Small fallback for exports with extra spaces / punctuation.
+    normalized = {}
+    for c in df.columns:
+        key = re.sub(r"[^a-z0-9ก-๙]+", "", str(c).strip().casefold())
+        normalized[key] = c
+    for candidate in candidates:
+        key = re.sub(r"[^a-z0-9ก-๙]+", "", candidate.casefold())
+        if key in normalized:
+            return normalized[key]
+    return None
+
+
+def _parse_aging_datetime(value):
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    try:
+        if isinstance(value, datetime):
+            dt = value
+        else:
+            dt = pd.to_datetime(value, dayfirst=True, errors="coerce")
+            if pd.isna(dt):
+                return None
+            if hasattr(dt, "to_pydatetime"):
+                dt = dt.to_pydatetime()
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=ZoneInfo("Asia/Bangkok"))
+        return dt.astimezone(ZoneInfo("Asia/Bangkok"))
+    except Exception:
+        return None
+
+
+def _transmission_type(title):
+    """Classify Transmission-OSP by keywords in the Job title."""
+    text = clean_text(title).casefold()
+    if "node b down" in text:
+        return "BBU"
+    if "rru" in text:
+        return "RRU"
+    if "highloss" in text or "high loss" in text:
+        return "High loss"
+    if "ร้องเรียน" in text:
+        return "ร้องเรียน"
+    return "Optic LOS"
+
+
+# Age buckets: (key, upper bound in hours, exclusive; None = no upper bound), in display order.
+# Mutually exclusive: a job lands in the first bucket whose bound is above its age.
+AGING_DAY_BUCKETS = [("today", 24), ("lt3", 72), ("lt7", 168), ("lt15", 360), ("over15", None)]
+AGING_HOUR_BUCKETS = [("h3", 3), ("h10", 10), ("h24", 24), ("over24", None)]
+
+
+def _empty_aging_counts(buckets=AGING_DAY_BUCKETS):
+    return {**{key: 0 for key, _ in buckets}, "total": 0}
+
+
+def _add_aging_bucket(counts, age_hours, buckets=AGING_DAY_BUCKETS):
+    key = next(k for k, upper in buckets if upper is None or age_hours < upper)
+    counts[key] += 1
+    counts["total"] += 1
+
+
+def build_osp_aging_summary(job_df, buckets=AGING_DAY_BUCKETS):
+    """Build the requested grouped OSP aging table from Create Time.
+    buckets picks the age columns: days (OSP Job Aging Summary) or hours (the hour table)."""
+    rows = []
+    if job_df is None or job_df.empty:
+        return rows
+
+    subsystem_col = "Sub System" if "Sub System" in job_df.columns else None
+    if subsystem_col is None:
+        return rows
+
+    title_col = _find_column(job_df, TITLE_COLUMN_CANDIDATES)
+    create_col = _find_column(job_df, CREATE_TIME_COLUMN_CANDIDATES)
+    if create_col is None:
+        # Keep the table structure valid when an old Excel file has no Create Time.
+        create_col = None
+
+    now = datetime.now(ZoneInfo("Asia/Bangkok"))
+    subsystem_series = job_df[subsystem_col].fillna("").astype(str).str.strip()
+    priority_series = normalize_priority_series(job_df)
+
+    # Filter exactly like the main Job Monitor before aging the jobs.
+    status_series = normalize_status_series(job_df)
+    valid_mask = subsystem_series.isin({s for _, subs in OSP_AGING_GROUPS for s in subs})
+    valid_mask &= ~status_series.str.contains("done(not leave)", regex=False)
+    valid_mask &= priority_series.ne("") & priority_series.ne("none")
+    filtered = job_df.loc[valid_mask].copy()
+    filtered_subsystems = subsystem_series.loc[filtered.index]
+    filtered_priority = priority_series.loc[filtered.index]
+
+    # Build one accumulator per requested display row.
+    accumulators = {}
+    for group_name, subsystems in OSP_AGING_GROUPS:
+        for subsystem in subsystems:
+            if subsystem == "Transmission-OSP":
+                for kind in ("Optic LOS", "BBU", "RRU", "High loss", "ร้องเรียน"):
+                    accumulators[(group_name, subsystem, kind)] = {
+                        p: _empty_aging_counts(buckets) for p in ("critical", "major", "minor")}
+            else:
+                accumulators[(group_name, subsystem, None)] = {
+                    p: _empty_aging_counts(buckets) for p in ("critical", "major", "minor")}
+
+    for idx, row in filtered.iterrows():
+        subsystem = str(filtered_subsystems.loc[idx]).strip()
+        priority = str(filtered_priority.loc[idx]).strip().casefold()
+        if priority not in ("critical", "major", "minor"):
+            continue
+
+        create_dt = _parse_aging_datetime(row[create_col]) if create_col else None
+        # A Job without a usable Create Time cannot be assigned an age bucket.
+        if create_dt is None:
+            continue
+        age_hours = max((now - create_dt).total_seconds() / 3600.0, 0.0)
+
+        kind = _transmission_type(row[title_col]) if subsystem == "Transmission-OSP" and title_col else (
+            "Optic LOS" if subsystem == "Transmission-OSP" else None
         )
-      )
-    )
-  )
-)|string %}
-
-
-<tr
-  class="job-row"
-  data-priority="{{ (priority|lower|trim) or 'none' }}"
-  data-zone="{{ zone|e }}"
-  data-subsystem="{{ row.get('Sub System','')|e }}"
->
-
-
-<td
-  class="col-age age-cell"
-  data-priority="{{ priority|e }}"
-  data-time="{{ row.get(
-    'Create Time',
-    row.get(
-      'Created Time',
-      row.get(
-        'Create Date',
-        ''
-      )
-    )
-  )|e }}"
->
-  -
-</td>
-
-
-<td
-  class="col-assign
-  {% if assign in [
-    'Dmplocallatkrabang A',
-    'Dmplocallatkrabang B',
-    'Dmplocallatkrabang C',
-    'Dmplocalpathumthani A',
-    'Dmplocalpathumthani B',
-    'Dmplocalpathumthani C'
-  ] %}
-    zone-dmp
-
-  {% elif assign in [
-    'Originlocal Center',
-    'Originlocalthungkhru A',
-    'Originlocalthungkhru B',
-    'Originlocalthungkhru C',
-    'Originlocalnonthaburi A',
-    'Originlocalnonthaburi B',
-    'Originlocalnonthaburi C'
-  ] %}
-    zone-origin
-
-  {% elif assign in [
-    'Exeds A',
-    'Exeds B'
-  ] %}
-    zone-eds
-
-  {% elif assign in [
-    'Exsct A',
-    'Exsct B',
-    'Exsct C',
-    'Extrsct E'
-  ] %}
-    zone-sct
-
-  {% elif assign in [
-    'Exbpl A',
-    'Exbpl B',
-    'Exbpl C',
-    'Exbpl D',
-    'Exbpl E',
-    'Extrbpl F',
-    'Extrbpl G'
-  ] %}
-    zone-bpl
-
-  {% elif assign in [
-    'Extlc A',
-    'Extlc B',
-    'Extlc C',
-    'Extlc D',
-    'Extlc E',
-    'Extrtlc F'
-  ] %}
-    zone-tlc
-
-  {% elif assign in [
-    'Excwt A',
-    'Excwt B',
-    'Excwt C',
-    'Excwt D',
-    'Excwt E',
-    'Extrcwt F',
-    'Extrcwt G',
-    'Extrcwt H'
-  ] %}
-    zone-cwt
-
-  {% elif assign == 'Exspare A' %}
-    zone-spare
-
-  {% elif assign in [
-    'Kitsada Wiraphan',
-    'Poolsak Saenmee',
-    'Chawalit Bunrod'
-  ] %}
-    zone-bkk2
-
-  {% elif assign in [
-    'Sittikorn Pantanoo',
-    'Phongsakron Topradit',
-    'Preecha Ruamsungneon'
-  ] %}
-    zone-spk
-
-  {% elif assign in [
-    'Piriya Sripoon',
-    'Cherdchai Wandee',
-    'Piyanut Wattanonda'
-  ] %}
-    zone-ntb
-
-  {% elif assign in [
-    'Ruj Chalanun',
-    'Parinya Khoonkrong',
-    'Songwat Sintanarot',
-    'Boonsom Duangjun',
-    'Nares Vongkasigum'
-  ] %}
-    zone-ais
-
-  {% elif assign == 'Workforce BKK Pool' %}
-    zone-workforce
-
-  {% endif %}
-"
->
-  {{ assign }}
-</td>
-
-
-<td
-  class="col-status
-  {% if 'created' in status|lower %}
-    status-created
-
-  {% elif 'transfered' in status|lower %}
-    status-transfered
-
-  {% elif 'on-site' in status|lower or 'onsite' in status|lower %}
-    status-onsite
-
-  {% elif 'departed' in status|lower %}
-    status-departed
-
-  {% elif 'accepted' in status|lower %}
-    status-accepted
-
-  {% elif 'assigned' in status|lower %}
-    status-assigned
-
-  {% elif 'held' in status|lower %}
-    status-held
-
-  {% endif %}
-"
-  title="{{ row.get('Reason by WF','')|e }}"
->
-  {{ status }}
-</td>
-
-
-<td class="col-jobid reason-cell">
-
-  {{ row.get(
-    'Job ID',
-    row.get(
-      'Job No',
-      row.get(
-        'JB No',
-        ''
-      )
-    )
-  ) }}
-
-  <div class="reason-tooltip">
-    {{ row.get('Reason by WF','') }}
-  </div>
-
-</td>
-
-
-<td class="col-subsystem">
-  {% set ss = row.get('Sub System','')|string %}
-  <span class="subsystem-badge">{{ ss }}</span>
-</td>
-
-
-<td
-  class="col-priority
-  {% if priority|lower == 'critical' %}
-    priority-critical
-
-  {% elif priority|lower == 'major' %}
-    priority-major
-
-  {% elif priority|lower == 'minor' %}
-    priority-minor
-
-  {% endif %}
-"
->
-  {{ priority }}
-</td>
-
-
-<td class="col-district">
-  {{ row.get(
-    'District Name',
-    row.get(
-      'District',
-      row.get(
-        'DistrictName',
-        ''
-      )
-    )
-  ) }}
-</td>
-
-
-<td
-  class="col-zone
-  {% if 'Bangkok-ST2' in zone %}
-    area-st2
-
-  {% elif 'Bangkok-CWT' in zone %}
-    area-cwt
-
-  {% elif 'Bangkok-ONT' in zone %}
-    area-ont
-
-  {% elif 'Bangkok-TLC' in zone %}
-    area-tlc
-
-  {% endif %}
-"
->
-  {{ zone }}
-</td>
-
-
-<td
-  class="col-title
-  {% if 'site down' in title|lower %}
-    title-site-down
-
-  {% elif 'optic los' in title|lower %}
-    title-los
-
-  {% elif 'down' in title|lower %}
-    title-down
-
-  {% elif 'bbu' in title|lower %}
-    title-bbu
-
-  {% elif 'rru' in title|lower %}
-    title-rru
-
-  {% endif %}
-"
->
-  {{ title }}
-</td>
-
-
-<td class="col-createtime">
-
-  {{ row.get(
-    'Create Time',
-    row.get(
-      'Created Time',
-      row.get(
-        'Create Date',
-        ''
-      )
-    )
-  ) }}
-
-</td>
-
-
-</tr>
-
-{% endfor %}
-
-</tbody>
-
-</table>
-
-</div>
-
-
-<script>
-
-/* ==========================================
-   AUTO REFRESH
-========================================== */
-
-const REFRESH_SECONDS = 300;
-
-let refreshRemaining =
-  REFRESH_SECONDS;
-
-let refreshPaused =
-  localStorage.getItem(
-    'jobRefreshPaused'
-  ) === '1';
-
-
-const countdown =
-  document.getElementById(
-    'refreshCountdown'
-  );
-
-const toggle =
-  document.getElementById(
-    'refreshToggle'
-  );
-
-
-function renderRefresh(){
-
-  const m =
-    String(
-      Math.floor(
-        refreshRemaining / 60
-      )
-    ).padStart(2,'0');
-
-
-  const s =
-    String(
-      refreshRemaining % 60
-    ).padStart(2,'0');
-
-
-  countdown.textContent =
-    refreshPaused
-      ? 'หยุด'
-      : `${m}:${s}`;
-
-
-  toggle.innerHTML =
-    `<svg class="i" aria-hidden="true"><use href="#i-${refreshPaused ? 'play' : 'pause'}"/></svg>`;
-  toggle.setAttribute('aria-label', refreshPaused ? 'เริ่มรีเฟรชอัตโนมัติ' : 'หยุดรีเฟรชอัตโนมัติ');
-
-
-  toggle.classList.toggle(
-    'paused',
-    refreshPaused
-  );
-
-}
-
-
-toggle.addEventListener(
-  'click',
-  () => {
-
-    refreshPaused =
-      !refreshPaused;
-
-
-    localStorage.setItem(
-      'jobRefreshPaused',
-      refreshPaused
-        ? '1'
-        : '0'
-    );
-
-
-    if(
-      !refreshPaused &&
-      refreshRemaining <= 0
-    ){
-
-      refreshRemaining =
-        REFRESH_SECONDS;
-
-    }
-
-
-    renderRefresh();
-
-  }
-);
-
-
-renderRefresh();
-
-
-setInterval(
-  () => {
-
-    if(refreshPaused || document.getElementById('excelFile')?.files.length){
-      return;
-    }
-
-
-    refreshRemaining--;
-
-
-    if(refreshRemaining <= 0){
-
-      location.reload();
-
-      return;
-
-    }
-
-
-    renderRefresh();
-
-  },
-  1000
-);
-
-
-/* ==========================================
-   DATE / AGE
-========================================== */
-
-function parseDateTime(raw){
-
-  if(!raw){
-    return null;
-  }
-
-
-  let s =
-    String(raw).trim();
-
-
-  let d =
-    new Date(s);
-
-
-  if(!isNaN(d.getTime())){
-    return d;
-  }
-
-
-  let m =
-    s.match(
-      /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/
-    );
-
-
-  if(m){
-
-    let day =
-      +m[1];
-
-    let mon =
-      +m[2] - 1;
-
-    let year =
-      +m[3];
-
-    let hh =
-      +(m[4] || 0);
-
-    let mm =
-      +(m[5] || 0);
-
-    let ss =
-      +(m[6] || 0);
-
-
-    return new Date(
-      year,
-      mon,
-      day,
-      hh,
-      mm,
-      ss
-    );
-
-  }
-
-
-  return null;
-
-}
-
-
-/* ==========================================
-   UPDATE AGE
-========================================== */
-
-function updateAge(){
-
-  const now =
-    new Date();
-
-
-  document
-    .querySelectorAll('.age-cell')
-    .forEach(
-      cell => {
-
-        const dt =
-          parseDateTime(
-            cell.dataset.time
-          );
-
-
-        const p =
-          (
-            cell.dataset.priority ||
-            ''
-          )
-          .toLowerCase()
-          .trim();
-
-
-        cell.classList.remove(
-          'blink-red'
-        );
-
-
-        if(!dt){
-
-          cell.textContent =
-            '-';
-
-          return;
-
-        }
-
-
-        const h =
-          (
-            now - dt
-          ) / 3600000;
-
-
-        if(h < 0){
-
-          cell.textContent =
-            '0H 00m';
-
-          return;
-
-        }
-
-
-        const mins =
-          Math.floor(
-            h * 60
-          );
-
-
-        const days =
-          Math.floor(
-            mins / 1440
-          );
-
-
-        const hours =
-          Math.floor(
-            (mins % 1440) / 60
-          );
-
-
-        const minutes =
-          mins % 60;
-
-
-        cell.textContent =
-          days
-            ? `${days}D ${hours}H ${String(minutes).padStart(2,'0')}m`
-            : `${hours}H ${String(minutes).padStart(2,'0')}m`;
-
-
-        cell.style.background =
-          '';
-
-        cell.style.color =
-          '#000';
-
-
-        /* =========================
-           CRITICAL
-           เกิน 24 ชั่วโมง = กระพริบ
-        ========================= */
-
-        if(p === 'critical'){
-
-          if(h > 24){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-            cell.classList.add(
-              'blink-red'
-            );
-
-          }
-
-          else if(h >= 6){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-          }
-
-          else if(h >= 3){
-
-            cell.style.background =
-              '#ffc7ce';
-
-          }
-
-        }
-
-
-        /* =========================
-           MAJOR
-           เกิน 24 ชั่วโมง = กระพริบ
-        ========================= */
-
-        else if(p === 'major'){
-
-          if(h > 24){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-            cell.classList.add(
-              'blink-red'
-            );
-
-          }
-
-          else if(h >= 18){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-          }
-
-          else if(h >= 10){
-
-            cell.style.background =
-              '#ffc7ce';
-
-          }
-
-        }
-
-      }
-    );
-
-}
-
-
-updateAge();
-
-
-setInterval(
-  updateAge,
-  60000
-);
-
-
-/* ==========================================
-   FILTER
-========================================== */
-
-const ALL_MODE = {{ (mode == 'all')|tojson }};
-const PRESETS = {{ (presets or [])|tojson }};
-const filterState = {
-  zone:'',
-  priority:'',
-  subsystem:'',
-  subsystems:null,   // All Jobs: Set of ticked Sub Systems
-  search:''
-};
-
-// รับตัวกรอง Zone จาก Dashboard OSP BKK
-const zoneHash = window.location.hash.match(/^#zone=(.*)$/);
-if(zoneHash){
-  try { filterState.zone = decodeURIComponent(zoneHash[1]); }
-  catch(e) { filterState.zone = zoneHash[1]; }
-}
-
-/* ==========================================
-   SUB SYSTEM GROUPS
-   MBB = Transmission-OSP
-   EDS = EDS-OSP, ETS-OSP, EDS SW NODE-OSP, EDS IPLC-OSP
-   FBB = FTTB-OSP, FTTH-OSP, FTTX-OSP, Splitter-OSP
-========================================== */
-
-const subsystemGroups = {
-  mbb: [
-    'transmission-osp'
-  ],
-  eds: [
-    'eds-osp',
-    'ets-osp',
-    'eds sw node-osp',
-    'eds iplc-osp'
-  ],
-  fbb: [
-    'fttb-osp',
-    'ftth-osp',
-    'fttx-osp'
-  ],
-  splitter: [
-    'splitter-osp'
-  ]
-};
-
-function normalizeSubsystem(value){
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g,' ');
-}
-
-function getSubsystemGroup(value){
-  const normalized = normalizeSubsystem(value);
-
-  for(const [group, values] of Object.entries(subsystemGroups)){
-    if(values.includes(normalized)){
-      return group;
-    }
-  }
-
-  return '';
-}
-
-
-function applyFilters(){
-
-  document
-    .querySelectorAll('.job-row')
-    .forEach(
-      row => {
-
-        const okZone =
-          !filterState.zone ||
-          (
-            row.dataset.zone || ''
-          )
-          .toLowerCase()
-          .includes(
-            filterState.zone
-              .toLowerCase()
-          );
-
-
-        const okPriority =
-          !filterState.priority ||
-          row.dataset.priority ===
-            filterState.priority;
-
-        const okSubsystem = ALL_MODE
-          ? (filterState.subsystems || new Set()).has(row.dataset.subsystem || '(ไม่ระบุ)')
-          : (!filterState.subsystem ||
-             getSubsystemGroup(row.dataset.subsystem) === filterState.subsystem);
-
-
-        const okSearch =
-          !filterState.search ||
-          row.innerText
-            .toLowerCase()
-            .includes(
-              filterState.search
-            );
-
-
-        // All Jobs: zone tiles count what the other filters leave
-        row.dataset.nz = (okPriority && okSubsystem && okSearch) ? '1' : '';
-
-        row.style.display =
-          (
-            okZone &&
-            okPriority &&
-            okSubsystem &&
-            okSearch
-          )
-            ? ''
-            : 'none';
-
-      }
-    );
-
-
-  updateSummary();
-
-}
-
-
-/* ==========================================
-   SUMMARY
-========================================== */
-
-function updateSummary(){
-
-  let c = 0;
-  let m = 0;
-  let n = 0;
-  let t = 0;
-
-
-  document
-    .querySelectorAll('.job-row')
-    .forEach(
-      r => {
-
-        if(
-          r.style.display === 'none'
-        ){
-          return;
-        }
-
-
-        t++;
-
-
-        if(
-          r.dataset.priority ===
-          'critical'
-        ){
-
-          c++;
-
-        }
-
-        else if(
-          r.dataset.priority ===
-          'major'
-        ){
-
-          m++;
-
-        }
-
-        else if(
-          r.dataset.priority ===
-          'minor'
-        ){
-
-          n++;
-
-        }
-
-      }
-    );
-
-
-  const set = (key, n) => {
-    document.getElementById(key + 'Count').textContent = n;
-    const pct = t ? Math.round(n / t * 100) : 0;
-    document.getElementById(key + 'Pct').textContent = pct + '%';
-    document.getElementById(key + 'Bar').style.width = pct + '%';
-  };
-  set('critical', c);
-  set('major', m);
-  set('minor', n);
-  if(ALL_MODE){
-    document.querySelectorAll('.zone-filter').forEach(z => {
-      const token = (z.dataset.zone || '').toLowerCase();
-      z.querySelector('.v').textContent = [...document.querySelectorAll('.job-row[data-nz="1"]')]
-        .filter(r => (r.dataset.zone || '').toLowerCase().includes(token)).length;
-    });
-  }
-  document.getElementById('totalJobsCount').textContent = t;
-
-}
-
-
-function updateSubsystemCounts(){
-  const counts = {mbb:0, eds:0, fbb:0, splitter:0};
-
-  document.querySelectorAll('.job-row').forEach(row => {
-    const group = getSubsystemGroup(row.dataset.subsystem);
-    if(group){
-      counts[group]++;
-    }
-  });
-
-  Object.keys(counts).forEach(group => {
-    const el = document.getElementById(group + 'Count');
-    if(el) el.textContent = counts[group];
-  });
-}
-
-
-/* ==========================================
-   FILTER BUTTONS
-========================================== */
-
-document
-  .querySelectorAll('.subsystem-filter')
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-          filterState.subsystem =
-            filterState.subsystem === b.dataset.subsystemGroup
-              ? ''
-              : b.dataset.subsystemGroup;
-
-          applyFilters();
-        }
-      )
-  );
-
-document
-  .querySelectorAll(
-    '.zone-filter'
-  )
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-
-          filterState.zone =
-            filterState.zone ===
-            b.dataset.zone
-              ? ''
-              : b.dataset.zone;
-
-
-          applyFilters();
-
-        }
-      )
-  );
-
-
-document
-  .querySelectorAll(
-    '.priority-filter'
-  )
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-
-          filterState.priority =
-            filterState.priority ===
-            b.dataset.priority
-              ? ''
-              : b.dataset.priority;
-
-
-          applyFilters();
-
-        }
-      )
-  );
-
-
-document
-  .getElementById(
-    'showAllBtn'
-  )
-  .addEventListener(
-    'click',
-    () => {
-
-      filterState.zone = '';
-      filterState.priority = '';
-      filterState.subsystem = '';
-      filterState.search = '';
-      if(ALL_MODE) setSubsystems(allSubsystems());
-
-
-      document.getElementById(
-        'searchInput'
-      ).value = '';
-
-
-      applyFilters();
-
-    }
-  );
-
-
-document
-  .getElementById(
-    'searchInput'
-  )
-  .addEventListener(
-    'input',
-    e => {
-
-      filterState.search =
-        e.target.value
-          .toLowerCase()
-          .trim();
-
-
-      applyFilters();
-
-    }
-  );
-
-
-/* ==========================================
-   ACTIVE FILTER
-========================================== */
-
-function updateActiveFilters(){
-
-  const activeText = document.getElementById('activeFilterText');
-  if(activeText){
-    const parts = [];
-    if(filterState.subsystem){
-      const names = {mbb:'MBB', eds:'EDS', fbb:'FBB', splitter:'Splitter'};
-      parts.push('Sub System: ' + (names[filterState.subsystem] || filterState.subsystem));
-    }
-    if(ALL_MODE) parts.push('Sub System: ' + subsystemLabel());
-    if(filterState.priority) parts.push('Priority: ' + filterState.priority.toUpperCase());
-    if(filterState.zone) parts.push('Zone: ' + filterState.zone);
-    if(filterState.search) parts.push('ค้นหา: ' + filterState.search);
-    activeText.textContent = parts.length ? 'กรอง: ' + parts.join(' • ') : 'แสดงทั้งหมด';
-  }
-
-  document
-    .querySelectorAll(
-      '.priority-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.priority ===
-            filterState.priority
+        key = ("MBB", subsystem, kind) if subsystem == "Transmission-OSP" else next(
+            (k for k in accumulators if k[1] == subsystem and k[2] is None), None
         )
-    );
+        if key is None:
+            continue
+        _add_aging_bucket(accumulators[key][priority], age_hours, buckets)
+
+    for group_name, subsystems in OSP_AGING_GROUPS:
+        for subsystem in subsystems:
+            if subsystem == "Transmission-OSP":
+                for kind in ("Optic LOS", "BBU", "RRU", "High loss", "ร้องเรียน"):
+                    a = accumulators[(group_name, subsystem, kind)]
+                    rows.append(_make_aging_row(group_name, kind, a, subsystem=subsystem, transmission=True))
+            else:
+                a = accumulators[(group_name, subsystem, None)]
+                rows.append(_make_aging_row(group_name, subsystem, a, subsystem=subsystem, transmission=False))
+    return rows
 
 
-  document
-    .querySelectorAll(
-      '.subsystem-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.subsystemGroup ===
-            filterState.subsystem
-        )
-    );
+def _make_aging_row(group_name, label, a, subsystem="", transmission=False):
+    row = {
+        "group": group_name,
+        "subsystem": subsystem,
+        "label": label,
+        "transmission": transmission,
+    }
+    grand = 0
+    for priority in ("critical", "major", "minor"):
+        counts = a[priority]
+        for key, value in counts.items():
+            row[f"{priority}_{key}"] = value
+        grand += counts["total"]
+    row["total"] = grand
+    return row
 
 
-  document
-    .querySelectorAll(
-      '.zone-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.zone ===
-            filterState.zone
-        )
-    );
-
+DONE_SUBSYSTEM_GROUPS = {
+    "all": [
+        "EDS-OSP", "ETS-OSP", "EDS SW NODE-OSP", "EDS IPLC-OSP",
+        "FTTB-OSP", "FTTH-OSP", "FTTX-OSP", "Splitter-OSP",
+        "Transmission-OSP",
+    ],
+    "mbb": ["Transmission-OSP"],
+    "eds": ["EDS-OSP", "ETS-OSP", "EDS SW NODE-OSP", "EDS IPLC-OSP"],
+    "fbb": ["FTTB-OSP", "FTTH-OSP", "FTTX-OSP", "Splitter-OSP"],
 }
 
 
-const oldApplyFilters =
-  applyFilters;
+def build_done_not_leave_by_group(source_df):
+    """Return JSON-safe Done(Not Leave) totals grouped by the selected OSP subsystem group."""
+    result = {}
+    if source_df is None or source_df.empty or "Sub System" not in source_df.columns:
+        for key in DONE_SUBSYSTEM_GROUPS:
+            result[key] = {"total": 0, "rows": []}
+        return result
+
+    subsystem = source_df["Sub System"].fillna("").astype(str).str.strip()
+    status = (source_df["Status"].fillna("").astype(str).str.strip().str.casefold()
+              if "Status" in source_df.columns else pd.Series("", index=source_df.index))
+    user = (source_df["Assign to"].fillna("").astype(str).str.strip()
+            if "Assign to" in source_df.columns else pd.Series("", index=source_df.index))
+
+    done_mask = status.eq("done(not leave)")
+
+    for group_key, allowed in DONE_SUBSYSTEM_GROUPS.items():
+        mask = done_mask & subsystem.isin(allowed)
+        counts = user.loc[mask].replace("", "(ไม่ระบุ User)").value_counts()
+        rows = [
+            {"user": str(name), "count": int(count)}
+            for name, count in counts.items()
+        ]
+        result[group_key] = {
+            "total": int(mask.sum()),
+            "rows": rows,
+        }
+
+    return result
 
 
-applyFilters =
-  function(){
+# Zone columns of the home page; a job's Zone looks like "MNM-AREA1 (Bangkok-ST2)".
+HOME_ZONE_RULES = [("SCT", "Bangkok-ST2"), ("CWT", "Bangkok-CWT"), ("ONT", "Bangkok-ONT"), ("TLC", "Bangkok-TLC")]
 
-    oldApplyFilters();
+def build_zone_group_summary(job_df):
+    """Pivot like the team's Excel: rows = EDS / FBB / MBB with Critical / Major / Minor
+    underneath, columns = zones. Counts the same jobs as OSP Job Aging Summary."""
+    zones = [name for name, _ in HOME_ZONE_RULES]
+    priorities = ["Critical", "Major", "Minor"]
+    empty = lambda: {**{z: 0 for z in zones}, "อื่นๆ": 0, "total": 0}
+    groups = [{"group": g, "totals": empty(), "rows": [{"priority": p, **empty()} for p in priorities]}
+              for g, _ in OSP_AGING_GROUPS]
+    grand = empty()
+    if job_df is not None and not job_df.empty and "Sub System" in job_df.columns:
+        sub = job_df["Sub System"].fillna("").astype(str).str.strip()
+        pri = normalize_priority_series(job_df)
+        status = normalize_status_series(job_df)
+        zone_text = job_df["Zone"].fillna("").astype(str) if "Zone" in job_df.columns else pd.Series("", index=job_df.index)
+        group_of = {s: i for i, (_, subs) in enumerate(OSP_AGING_GROUPS) for s in subs}
+        for idx in job_df.index:
+            gi = group_of.get(sub.loc[idx])
+            p = pri.loc[idx]
+            if gi is None or p not in ("critical", "major", "minor") or "done(not leave)" in status.loc[idx]:
+                continue
+            z = next((name for name, token in HOME_ZONE_RULES if token.lower() in zone_text.loc[idx].lower()), "อื่นๆ")
+            g = groups[gi]
+            row = g["rows"][["critical", "major", "minor"].index(p)]
+            for bucket in (row, g["totals"], grand):
+                bucket[z] += 1
+                bucket["total"] += 1
+    for g in groups:
+        g["rows"] = [r for r in g["rows"] if r["total"]]
+    cols = zones + (["อื่นๆ"] if grand["อื่นๆ"] else [])
+    return {"zones": cols, "groups": groups, "grand": grand}
 
-    updateActiveFilters();
+def build_home_summary():
+    """Build the summary tables/cards used by Dashboard OSP BKK."""
+    job_df = pd.DataFrame(RAW_DATA) if RAW_DATA else pd.DataFrame()
 
-  };
+    # Existing subsystem summary is kept for the chart above the aging table.
+    priority_names = ["Critical", "Major", "Minor"]
+    subsystem_summary = []
+    if not job_df.empty and "Sub System" in job_df.columns:
+        subsystem_series = job_df["Sub System"].fillna("").astype(str).str.strip()
+        priority_series = normalize_priority_series(job_df)
+        for subsystem in VALID_SUBSYSTEMS:
+            counts = {name: int(((subsystem_series.eq(subsystem)) & (priority_series.eq(name.lower()))).sum()) for name in priority_names}
+            counts["total"] = sum(counts.values())
+            subsystem_summary.append({"subsystem": subsystem, **{k.lower(): v for k, v in counts.items()}})
+    else:
+        subsystem_summary = [{"subsystem": name, "critical": 0, "major": 0, "minor": 0, "total": 0} for name in VALID_SUBSYSTEMS]
+
+    osp_aging_summary = build_osp_aging_summary(job_df)
+    osp_aging_hours = build_osp_aging_summary(job_df, AGING_HOUR_BUCKETS)
+    zone_group_summary = build_zone_group_summary(job_df)
+    # Done(Not Leave) must be counted from the original upload because
+    # prepare_job_dataframe() intentionally removes those rows.
+    done_source_df = pd.DataFrame(ORIGINAL_DATA) if ORIGINAL_DATA else pd.DataFrame()
+    done_not_leave_by_group = build_done_not_leave_by_group(done_source_df)
+    done_not_leave_total = int(done_not_leave_by_group.get("all", {}).get("total", 0))
+
+    zone_rules = [
+        ("SCT", "Bangkok-ST2"),
+        ("CWT", "Bangkok-CWT"),
+        ("ONT", "Bangkok-ONT"),
+        ("TLC", "Bangkok-TLC"),
+    ]
+    zone_summary = []
+    if not job_df.empty and "Zone" in job_df.columns:
+        zone_series = job_df["Zone"].fillna("").astype(str)
+        for name, token in zone_rules:
+            zone_summary.append({"zone": name, "jobs": int(zone_series.str.contains(token, case=False, na=False).sum())})
+    else:
+        zone_summary = [{"zone": name, "jobs": 0} for name, _ in zone_rules]
+    zone_summary.append({"zone": "Total", "jobs": sum(x["jobs"] for x in zone_summary)})
+
+    team_rows = build_dashboard_data(job_df) if not job_df.empty else empty_dashboard_data()
+    missing_keywords = ("ลา", "ไม่มีทีม", "รถเสีย")
+    working = onsite = departed = free = missing = late = other = 0
+    team_status_rows = []
+    now = datetime.now(ZoneInfo("Asia/Bangkok"))
+
+    for row in team_rows:
+        remark = clean_text(row.get("remark", ""))
+        remark_cf = remark.casefold()
+        if any(word in remark_cf for word in missing_keywords):
+            status = "ทีมขาด"
+            missing += 1
+        else:
+            available_at = parse_available_on(remark, now)
+            if available_at is not None and available_at > now:
+                status = "ทีมเลิกดึก"
+                late += 1
+            elif row.get("work_status") == "On-site":
+                status = "On-site"
+                onsite += 1
+            elif row.get("work_status") == "Departed":
+                status = "Departed"
+                departed += 1
+            elif row.get("work_status") == "Working":
+                # the Working card counts teams holding an Assigned or Accepted job; a team holding
+                # only Held / Transfered / Created / Interupted jobs is not in it, but is still ready
+                st = row.get("status_text", "").lower()
+                if "assigned" in st or "accepted" in st:
+                    status = "Working"
+                    working += 1
+                else:
+                    status = "งานอื่น"
+                    other += 1
+            else:
+                status = "ว่าง"
+                free += 1
+        team_status_rows.append({"zone": row.get("zone", ""), "user": row.get("user", ""), "status": status})
+
+    total_teams = len(team_status_rows)
+    return {
+        "subsystem_summary": subsystem_summary,
+        "osp_aging_summary": osp_aging_summary,
+        "osp_aging_hours": osp_aging_hours,
+        "zone_group_summary": zone_group_summary,
+        "done_not_leave_by_group": done_not_leave_by_group,
+        "done_not_leave_total": done_not_leave_total,
+        "zone_summary": zone_summary,
+        "team_summary": {
+            "working": working, "onsite": onsite, "departed": departed,
+            "free": free, "missing": missing,
+            "late": late, "ready": working + onsite + departed + free + other, "total": total_teams,
+        },
+    }
 
 
-/* ==========================================
-   ALL JOBS: Sub System picker
-   Selection lives in the URL (?subs=a|b or ?preset=radio, &pri=critical) so a link
-   shows the same view, and in localStorage as the default for the next visit.
-========================================== */
-function allSubsystems(){
-  return [...document.querySelectorAll('#ssList input')].map(i => i.value);
-}
-function subsystemLabel(){
-  const sel = filterState.subsystems || new Set(), all = allSubsystems();
-  const pr = PRESETS.find(p => p.subs.length === sel.size && p.subs.every(s => sel.has(s)));
-  if(pr) return pr.label;
-  if(sel.size === 1) return [...sel][0];
-  return sel.size + ' รายการ';
-}
-function setSubsystems(list){
-  filterState.subsystems = new Set(list);
-  document.querySelectorAll('#ssList input').forEach(i => i.checked = filterState.subsystems.has(i.value));
-  const label = subsystemLabel(), sel = filterState.subsystems;
-  document.getElementById('ssLabel').textContent = label;
-  document.querySelectorAll('#ssPresets button').forEach(b => {
-    const p = PRESETS.find(x => x.key === b.dataset.preset);
-    b.classList.toggle('on', !!p && p.subs.length === sel.size && p.subs.every(s => sel.has(s)));
-  });
-  const jobs = [...document.querySelectorAll('#ssList label')].filter(l => l.querySelector('input').checked)
-    .reduce((a, l) => a + (+l.querySelector('em').textContent || 0), 0);
-  document.getElementById('ssSummary').textContent = `เลือก ${sel.size} จาก ${allSubsystems().length} · ${jobs} งาน`;
-  saveSelection();
-}
-function saveSelection(){
-  const sel = [...(filterState.subsystems || [])];
-  const pr = PRESETS.find(p => p.subs.length === sel.length && p.subs.every(s => sel.includes(s)));
-  const q = new URLSearchParams();
-  if(pr && pr.key !== 'all') q.set('preset', pr.key);
-  else if(!pr) q.set('subs', sel.join('|'));
-  if(filterState.priority) q.set('pri', filterState.priority);
-  history.replaceState(null, '', '/all_jobs' + (q.toString() ? '?' + q : '') + location.hash);
-  try { localStorage.setItem('allJobsSubs', JSON.stringify(sel)); } catch(e) {}
-  const ex = new URLSearchParams({mode: 'all', subs: sel.join('|')});
-  if(filterState.priority) ex.set('pri', filterState.priority);
-  document.getElementById('exportLink').href = '/export_excel?' + ex;
-}
-if(ALL_MODE){
-  const q = new URLSearchParams(location.search), all = allSubsystems();
-  let start = all;
-  if(q.get('preset')) start = (PRESETS.find(p => p.key === q.get('preset')) || {subs: all}).subs;
-  else if(q.get('subs')) start = q.get('subs').split('|').filter(s => all.includes(s));
-  else { try { const saved = JSON.parse(localStorage.getItem('allJobsSubs') || 'null'); if(Array.isArray(saved)) start = saved.filter(s => all.includes(s)); } catch(e) {} }
-  if(['critical','major','minor'].includes(q.get('pri'))) filterState.priority = q.get('pri');
-  setSubsystems(start);
+@app.route("/", methods=["GET"])
+def index():
+    latest=DAILY_OSP_HISTORY[-1] if DAILY_OSP_HISTORY else None
+    return render_template("home.html",total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,
+        total_minor=TOTAL_MINOR,last_update=LAST_UPDATE,latest_osp=latest,**build_home_summary())
 
-  const btn = document.getElementById('ssBtn'), panel = document.getElementById('ssPanel');
-  const show = (open) => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
-  btn.addEventListener('click', e => { e.stopPropagation(); show(panel.hidden); });
-  panel.addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', () => show(false));
-  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !panel.hidden){ show(false); btn.focus(); } });
-  document.getElementById('ssList').addEventListener('change', () => {
-    setSubsystems([...document.querySelectorAll('#ssList input:checked')].map(i => i.value)); applyFilters();
-  });
-  document.getElementById('ssPresets').addEventListener('click', e => {
-    const b = e.target.closest('[data-preset]'); if(!b) return;
-    setSubsystems((PRESETS.find(p => p.key === b.dataset.preset) || {subs: []}).subs); applyFilters();
-  });
-  document.getElementById('ssAll').addEventListener('click', () => { setSubsystems(allSubsystems()); applyFilters(); });
-  document.getElementById('ssNone').addEventListener('click', () => { setSubsystems([]); applyFilters(); });
-  // priority tiles also update the link / export
-  document.querySelectorAll('.priority-filter').forEach(b => b.addEventListener('click', () => setTimeout(saveSelection)));
-}
+def upload_job_excel():
+    file=request.files.get("file")
+    if not file or not file.filename:
+        flash("กรุณาเลือกไฟล์ Excel ก่อน Upload","error"); return redirect(request.path)
+    suffix=Path(file.filename).suffix.lower()
+    filename=(secure_filename(Path(file.filename).stem) or "JobMonitor") + suffix
+    if suffix not in (".xlsx",".xls"):
+        flash("รองรับเฉพาะไฟล์ .xlsx และ .xls","error"); return redirect(request.path)
+    path=UPLOAD_FOLDER/filename
+    try:
+        frame = pd.read_excel(file.stream)
+        missing = [key for key in ("Sub System","Status","Priority","Assign to") if key not in frame.columns]
+        if missing:
+            flash("ไม่พบคอลัมน์ " + ", ".join(missing), "error")
+            return redirect(request.path)
+        from tempfile import NamedTemporaryFile
+        with NamedTemporaryFile(dir=UPLOAD_FOLDER, delete=False) as tmp:
+            pending = Path(tmp.name)
+        try:
+            file.stream.seek(0)
+            file.save(pending)
+            update_global_data(frame)
+            os.replace(pending, path)
+        finally:
+            pending.unlink(missing_ok=True)
+        flash(f"Upload สำเร็จ: {filename} | Jobs {TOTAL_JOBS}","success")
+        # Resource Monitor follows every upload: refresh the current 30-minute slot now
+        # instead of waiting for the next :00 / :30 snapshot.
+        try: save_resource_snapshot()
+        except Exception: app.logger.exception("Resource snapshot after upload failed")
+        try: record_team_closures()
+        except Exception: app.logger.exception("Team Done closures after upload failed")
+    except Exception as exc:
+        flash(f"อ่านไฟล์ไม่สำเร็จ: {exc}","error")
+    return redirect(request.path)
 
-updateSubsystemCounts();
-updateSummary();
-if(filterState.zone || ALL_MODE){
-  applyFilters();
-}
+@app.route("/dashboard", methods=["GET","POST"])
+def dashboard():
+    if request.method=="POST":
+        return upload_job_excel()
+    if not DATA: load_latest_excel_into_memory()
+    return render_template("index.html",data=apply_group_rowspans(dashboard_area_rows()),
+        total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,last_update=LAST_UPDATE)
 
-</script>
+@app.route("/job_monitor", methods=["GET","POST"])
+def job_monitor():
+    if request.method == "POST":
+        return upload_job_excel()
+    if not RAW_DATA: load_latest_excel_into_memory()
+    return render_template("job_monitor.html",jobs=RAW_DATA,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,
+        total_minor=TOTAL_MINOR,total_jobs=TOTAL_JOBS,total_sct=TOTAL_SCT,total_cwt=TOTAL_CWT,
+        total_ont=TOTAL_ONT,total_tlc=TOTAL_TLC,last_update=LAST_UPDATE)
 
-</body>
-</html>
+# ---------------------------------------------------------------- All Jobs
+# Job Monitor for any Sub System: pick several with tick boxes, or a preset.
+def is_isp_subsystem(name):
+    return re.search(r"(^|[\s-])isp$", name.strip(), re.I) is not None
+
+def all_jobs_presets(subsystems):
+    return [
+        {"key": "all", "label": "ทั้งหมด", "subs": subsystems},
+        {"key": "osp", "label": "OSP (ชุดเดิม)", "subs": [s for s in subsystems if s in VALID_SUBSYSTEMS]},
+        {"key": "radio", "label": "Radio-OSP", "subs": [s for s in subsystems if s == "Radio-OSP"]},
+        {"key": "isp", "label": "ISP + Power + Facility BS",
+         "subs": [s for s in subsystems if is_isp_subsystem(s) or s in ("Power System", "Facility-Base Station")]},
+    ]
+
+def all_jobs_frame():
+    return prepare_all_jobs(pd.DataFrame(ORIGINAL_DATA)) if ORIGINAL_DATA else pd.DataFrame()
+
+@app.route("/all_jobs")
+def all_jobs():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    df = all_jobs_frame()
+    jobs = df.fillna("").to_dict(orient="records") if not df.empty else []
+    t = calculate_totals(df) if not df.empty else dict(jobs=0, critical=0, major=0, minor=0, sct=0, cwt=0, ont=0, tlc=0)
+    sub = df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)") if not df.empty else pd.Series(dtype=str)
+    counts = [{"name": n, "count": int(c)} for n, c in sub.value_counts().items()]
+    return render_template("job_monitor.html", mode="all", jobs=jobs, total_jobs=t["jobs"], total_critical=t["critical"],
+        total_major=t["major"], total_minor=t["minor"], total_sct=t["sct"], total_cwt=t["cwt"],
+        total_ont=t["ont"], total_tlc=t["tlc"], last_update=LAST_UPDATE,
+        subsystem_counts=counts, presets=all_jobs_presets([c["name"] for c in counts]))
+
+@app.route("/resource_monitor")
+def resource_monitor():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    dates=sorted({r.get("date") for r in RESOURCE_HISTORY if r.get("date")},reverse=True)
+    selected=request.args.get("date","")
+    if selected not in dates: selected=dates[0] if dates else now_local().strftime("%Y-%m-%d")
+    day_records=sorted([r for r in RESOURCE_HISTORY if r.get("date")==selected],key=lambda r:r.get("time",""))
+    slots=[f"{h:02d}:{m:02d}" for h in range(24) for m in (0,30)]
+    users=dashboard_teams(); matrix={u["user"]:{} for u in users}
+    for rec in day_records:
+        for row in rec.get("rows",[]):
+            if row.get("user") in matrix:
+                cell={k:clean_text(row.get(k,"")) for k in ("job_id","status","priority","create_time","due_status","site")}
+                cell["other_jobs"]=[o for o in (row.get("others") or []) if isinstance(o,dict)]
+                cell["others"]=max(int(row.get("job_count") or 0)-1,len(cell["other_jobs"]),0)
+                matrix[row["user"]][rec.get("time","")]=cell
+    def cell_at(user, slot):
+        c=matrix[user].get(slot,{})
+        return {"job_id":"","status":c} if isinstance(c,str) else c
+    display_rows=[]
+    for u in users:
+        cells=[]; pos=0
+        while pos<len(slots):
+            cur=cell_at(u["user"],slots[pos])
+            jid=clean_text(cur.get("job_id","")); st=clean_text(cur.get("status","")); span=1
+            if jid:
+                # Same job AND same status merge; a status change (Departed -> On-Site) starts a new cell.
+                while pos+span<len(slots):
+                    nxt=cell_at(u["user"],slots[pos+span])
+                    if clean_text(nxt.get("job_id",""))!=jid or clean_text(nxt.get("status",""))!=st: break
+                    span+=1
+            last=cell_at(u["user"],slots[pos+span-1])   # latest snapshot of the span: Indue may have become Outdue
+            cells.append({"job_id":jid,"status":st,"priority":clean_text(cur.get("priority","")),"site":clean_text(cur.get("site","") or last.get("site","")),
+                "create_time":clean_text(cur.get("create_time","")),"due_status":clean_text(last.get("due_status","")),
+                "others":last.get("others",0) if jid else 0,"other_jobs":last.get("other_jobs",[]) if jid else [],
+                "span":span,"time":slots[pos]})
+            pos+=span
+        display_rows.append({"zone":u["zone"],"user":u["user"],"company":zone_company(u["zone"]),"cells":cells})
+    companies=list(dict.fromkeys(r["company"] for r in display_rows))
+    zones=[{"zone":z,"company":zone_company(z)} for z in dict.fromkeys(r["zone"] for r in display_rows)]
+    return render_template("resource_monitor.html",records=day_records,selected_date=selected,available_dates=dates,
+        last_update=LAST_UPDATE,slots=slots,users=users,matrix=matrix,display_rows=display_rows,
+        companies=companies,zones=zones,version=(RESOURCE_HISTORY[-1].get("timestamp","") if RESOURCE_HISTORY else ""))
+
+@app.route("/resource_version")
+def resource_version():
+    # Polled by an open Resource Monitor page; it reloads when this changes.
+    last=RESOURCE_HISTORY[-1] if RESOURCE_HISTORY else {}
+    return jsonify(date=last.get("date",""),time=last.get("time",""),stamp=last.get("timestamp",""))
+
+# ---------------------------------------------------------------- Job Map
+
+# The network drawings are AIS internal data: opening them needs this password
+# (set in the server's compose file, never in this public repo). Unset = open (local dev).
+MAP_PASSWORD = os.environ.get("NETWORK_PASSWORD", "")
+MAP_FAILS = {}
+TEAM_ZONE = {t["user"].casefold(): t["zone"] for t in TEAM_DATA}
+AREA_NAMES = {"1": "SCT", "2": "ONT", "3": "TLC", "4": "CWT"}
+# Sub System -> MBB / FBB / EDS, same grouping as the home page and Job Monitor
+SUB_GROUP = {sub.casefold(): g for g, subs in OSP_AGING_GROUPS for sub in subs}
+SUB_GROUP.setdefault("fttx-osp", "FBB")   # Job Monitor files FTTX under FBB too
+
+def map_password_error():
+    """None when the X-Map-Key header is right, else a (json, status) response."""
+    if not MAP_PASSWORD:
+        return None
+    ip, now_ts = client_ip(), time.time()
+    fails = [t for t in MAP_FAILS.get(ip, []) if now_ts - t < 600]
+    if len(fails) >= 5:
+        return jsonify(success=False, message="ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที"), 429
+    if request.headers.get("X-Map-Key", "") != MAP_PASSWORD:
+        MAP_FAILS[ip] = fails + [now_ts]
+        return jsonify(success=False, message="รหัสไม่ถูกต้อง"), 401
+    MAP_FAILS.pop(ip, None)
+    return None
+
+def rebuild_site_table():
+    try:
+        sites, from_kmz, hist = nm.build_site_table()
+        app.logger.info("Site table rebuilt: %s sites (%s from KMZ OLT, %s from job history, rest SITE_MASTER)", sites, from_kmz, hist)
+    except Exception:
+        app.logger.exception("Site table rebuild failed")
+
+def map_company(team_zone):
+    """Company of the team a job is assigned to — the Job Map's first filter row."""
+    if not team_zone:
+        return "Workforce"     # Workforce BKK Pool: not dispatched to a team yet
+    if team_zone in DASHBOARD_EXCLUDED_ZONES:
+        return "AIS"
+    return zone_company(team_zone)
+
+def map_jobs():
+    now = now_local()
+    rows = [dict(r, _done=False) for r in RAW_DATA]
+    # Done(Not Leave) jobs are dropped from RAW_DATA (Job Monitor hides them); the map lists
+    # them under its "Done" status filter, taken from the original upload.
+    if ORIGINAL_DATA:
+        odf = pd.DataFrame(ORIGINAL_DATA)
+        if {"Sub System", "Status", "Priority"} <= set(odf.columns):
+            sub = odf["Sub System"].fillna("").astype(str).str.strip()
+            st = normalize_status_series(odf)
+            pri = normalize_priority_series(odf)
+            done = odf[sub.isin(VALID_SUBSYSTEMS) & st.str.contains("done(not leave)", regex=False)
+                       & pri.ne("") & pri.ne("none")]
+            rows += [dict(r, _done=True) for r in done.to_dict("records")]
+    # Positions written in titles teach us where those sites are, for jobs that have none.
+    nm.learn_sites([(site_code_from_title(r.get("Job Title", "")), nm.title_coords(r.get("Job Title", "")))
+                    for r in rows if nm.title_coords(r.get("Job Title", ""))])
+    kmz = nm.kmz_index()
+    out = []
+    for r in rows:
+        title = clean_text(r.get("Job Title", ""))
+        site = site_code_from_title(title)
+        lat, lon, precision = nm.locate(title, site, r.get("District Name", ""))
+        faults = nm.fault_refs(title)
+        if site in kmz:
+            nm.locate_faults(site, faults)
+        if precision != "job":   # a splitter found in the drawing beats the site / district centre
+            hit = next((f for f in faults if f["lat"] is not None), None)
+            if hit:
+                lat, lon, precision = hit["lat"], hit["lon"], "kmz"
+        priority = clean_text(r.get("Priority", ""))
+        create = clean_text(r.get("Create Time", ""))
+        age = None
+        try:
+            dt = pd.to_datetime(create, errors="coerce")
+            if not pd.isna(dt):
+                dt = dt.tz_localize(TZ) if getattr(dt, "tzinfo", None) is None else dt.tz_convert(TZ)
+                age = round((now - dt.to_pydatetime()).total_seconds() / 3600, 1)
+        except Exception:
+            pass
+        area = re.search(r"AREA\s*(\d)", clean_text(r.get("Zone", "")), re.I)
+        assign = clean_text(r.get("Assign to", ""))
+        team_zone = TEAM_ZONE.get(assign.casefold(), "")
+        out.append({
+            "id": clean_text(r.get("Job ID", r.get("JobID", ""))), "priority": priority,
+            "status": clean_text(r.get("Status", "")), "due": "" if r["_done"] else resource_due_status(priority, create, now),
+            "create": create, "age_h": age, "sub": clean_text(r.get("Sub System", "")),
+            "grp": SUB_GROUP.get(clean_text(r.get("Sub System", "")).casefold(), ""),
+            "assign": assign, "team_zone": team_zone, "company": map_company(team_zone), "done": r["_done"],
+            "area": f"A{area.group(1)}" if area else "", "area_name": AREA_NAMES.get(area.group(1), "") if area else "",
+            "district": clean_text(r.get("District Name", "")), "province": clean_text(r.get("Province Name", "")),
+            "site": site, "site_name": clean_text(r.get("Site Name", "")), "title": title[:400],
+            "lat": lat, "lon": lon, "precision": precision, "kmz": bool(site and site in kmz), "faults": faults,
+        })
+    return out
+
+@app.route("/map")
+def job_map():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    return render_template("job_map.html", last_update=LAST_UPDATE, map_locked=bool(MAP_PASSWORD))
+
+@app.route("/api/map/jobs")
+def api_map_jobs():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    return jsonify(updated=LAST_UPDATE, jobs=map_jobs())
+
+@app.route("/api/map/unlock", methods=["POST"])
+def api_map_unlock():
+    err = map_password_error()
+    return err if err else jsonify(success=True)
+
+@app.route("/api/map/kmz/<site>")
+def api_map_kmz_versions(site):
+    err = map_password_error()
+    if err: return err
+    versions = nm.kmz_versions(site)
+    return jsonify(site=site.upper(), versions=[{"i": i, "title": v["title"], "date": v["date"], "size": v["size"]}
+                                                for i, v in enumerate(versions)])
+
+@app.route("/api/map/kmz/<site>/<int:i>")
+def api_map_kmz(site, i):
+    err = map_password_error()
+    if err: return err
+    versions = nm.kmz_versions(site)
+    if not 0 <= i < len(versions):
+        return jsonify(success=False, message="ไม่พบไฟล์ KMZ ของไซต์นี้"), 404
+    try:
+        gj = nm.kmz_geojson(versions[i]["file"])
+    except Exception as exc:
+        app.logger.exception("KMZ %s", versions[i]["file"])
+        return jsonify(success=False, message=f"เปิดไฟล์ไม่สำเร็จ: {exc}"), 500
+    return jsonify(site=site.upper(), title=versions[i]["title"], date=versions[i]["date"], **gj)
+
+@app.route("/api/map/icon")
+def api_map_icon():
+    got = nm.remote_icon(request.args.get("u", ""))
+    if not got:
+        return "", 404
+    resp = app.response_class(got[0], mimetype=got[1])
+    resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
+
+@app.route("/api/map/kmz/<site>/<int:i>/res")
+def api_map_kmz_res(site, i):
+    # images packed inside a drawing (its own icons) — not the drawing itself
+    versions = nm.kmz_versions(site)
+    if not 0 <= i < len(versions):
+        return "", 404
+    got = nm.kmz_resource(versions[i]["file"], request.args.get("p", ""))
+    if not got:
+        return "", 404
+    resp = app.response_class(got[0], mimetype=got[1])
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+@app.route("/daily_osp_remain")
+def daily_osp_remain():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    return render_template("daily_osp_remain.html",records=list(reversed(DAILY_OSP_HISTORY)),
+        latest=DAILY_OSP_HISTORY[-1] if DAILY_OSP_HISTORY else None,subsystem_names=VALID_SUBSYSTEMS,
+        current_jobs=TOTAL_JOBS,last_update=LAST_UPDATE,schedule_times=DAILY_OSP_TIMES,
+        schedule_locked=bool(SCHEDULE_PASSWORD))
+
+@app.route("/daily_osp_schedule",methods=["GET","POST"])
+def daily_osp_schedule():
+    global DAILY_OSP_TIMES
+    if request.method == "GET":
+        return jsonify(success=True,times=DAILY_OSP_TIMES)
+    body = request.get_json(silent=True) or {}
+    if SCHEDULE_PASSWORD:
+        ip, now_ts = client_ip(), time.time()
+        fails = [t for t in SCHEDULE_FAILS.get(ip, []) if now_ts - t < 600]
+        if len(fails) >= 5:
+            return jsonify(success=False,message="ใส่รหัสผิดหลายครั้ง ลองใหม่ใน 10 นาที"),429
+        if str(body.get("password", "")) != SCHEDULE_PASSWORD:
+            SCHEDULE_FAILS[ip] = fails + [now_ts]
+            return jsonify(success=False,message="รหัสไม่ถูกต้อง"),401
+        SCHEDULE_FAILS.pop(ip, None)
+    raw = body.get("times")
+    if not isinstance(raw, list):
+        return jsonify(success=False,message="รูปแบบข้อมูลไม่ถูกต้อง"),400
+    bad = [str(t) for t in raw if not TIME_RE.match(str(t).strip())]
+    if bad:
+        return jsonify(success=False,message="เวลาไม่ถูกต้อง: "+", ".join(bad)+" (ใช้รูปแบบ HH:MM)"),400
+    times = normalize_times(raw)
+    if len(times) > 24:
+        return jsonify(success=False,message="ตั้งได้สูงสุด 24 รอบต่อวัน"),400
+    atomic_save_json(DAILY_OSP_SCHEDULE_FILE, {"times": times, "updated_at": now_local().isoformat()})
+    DAILY_OSP_TIMES = times
+    return jsonify(success=True,times=times,message="บันทึกรอบสรุปแล้ว")
+
+@app.route("/daily_osp_snapshot",methods=["POST"])
+def daily_osp_snapshot():
+    try:
+        record,created=save_daily_osp_snapshot("Manual",True)
+        return jsonify(success=True,created=created,message="บันทึก Snapshot สำเร็จ",record=record)
+    except Exception as exc:
+        return jsonify(success=False,message=str(exc)),400
+
+def excel_response(frame, sheet, prefix):
+    output=BytesIO()
+    with pd.ExcelWriter(output,engine="openpyxl") as writer:
+        frame.to_excel(writer,index=False,sheet_name=sheet)
+        ws=writer.book[sheet]; ws.freeze_panes="A2"; ws.auto_filter.ref=ws.dimensions
+        for cells in ws.columns:
+            width=max(len(str(c.value or "")) for c in cells)
+            ws.column_dimensions[cells[0].column_letter].width=min(max(width+2,10),45)
+    output.seek(0)
+    filename=now_local().strftime(prefix+"_%Y%m%d_%H%M%S.xlsx")
+    return send_file(output,as_attachment=True,download_name=filename,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+@app.route("/export_excel")
+def export_excel():
+    if not RAW_DATA: return "ยังไม่มีข้อมูล Job สำหรับ Export กรุณา Upload Excel ก่อน",400
+    df=pd.DataFrame(RAW_DATA)
+    if request.args.get("mode") == "all":
+        # All Jobs page: export what is ticked (Sub System list, optional priority)
+        df = all_jobs_frame()
+        subs = [s for s in request.args.get("subs", "").split("|") if s]
+        if subs:
+            df = df[df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)").isin(subs)]
+        pri = request.args.get("pri", "").strip().lower()
+        if pri:
+            df = df[normalize_priority_series(df).eq(pri)]
+    if "Assign to" in df:
+        df.insert(0,"Remark",[REMARKS.get(clean_text(u),"") for u in df["Assign to"]])
+        df.insert(0,"Contact",[CONTACTS.get(clean_text(u),"") for u in df["Assign to"]])
+    all_mode = request.args.get("mode") == "all"
+    return excel_response(df,"All Jobs" if all_mode else "Job Monitor","all_jobs" if all_mode else "job_monitor")
+
+@app.route("/export_dashboard_excel")
+def export_dashboard_excel():
+    rows=dashboard_area_rows()
+    df=pd.DataFrame([{"Zone":r["zone"],"User":r["user"],"Contact":r.get("contact",""),"Area":r.get("area",""),
+        "Work Status":r.get("work_status",""),"Job Count":r.get("job_count",0),"Status":r.get("status_text",""),"Remark":r.get("remark","")} for r in rows])
+    return excel_response(df,"Dashboard","dashboard")
+
+# ---------------------------------------------------------------- Team Done
+# Closed jobs per team (Monthly Report's "Data Job done" workbook) next to what each team
+# still holds now (latest JobMonitor upload).
+
+def upload_osp_jobs():
+    """Every OSP job in the current upload (open and Done(Not Leave)) for the closure ledger."""
+    jobs = {}
+    for r in ORIGINAL_DATA:
+        if clean_text(r.get("Sub System", "")) not in VALID_SUBSYSTEMS:
+            continue
+        p = td.PRIORITY_KEY.get(clean_text(r.get("Priority", "")).lower())
+        jid = clean_text(r.get("Job ID", ""))
+        if p and jid:
+            jobs[jid] = [clean_text(r.get("Assign to", "")), p,
+                         SUB_GROUP.get(clean_text(r.get("Sub System", "")).casefold(), ""), clean_text(r.get("Status", ""))]
+    return jobs
+
+def record_team_closures():
+    stamp = now_local().strftime("%Y-%m-%d %H:%M")
+    td.mark_since(TEAM_DONE_LEDGER, stamp)
+    return td.record_upload(TEAM_DONE_LEDGER, upload_osp_jobs(), stamp)
+
+def team_done_sources():
+    """Monthly Report counts (exact, but uploaded now and then) and upload-ledger counts,
+    plus the day after which the ledger takes over."""
+    data, status = td.snapshot(SUB_GROUP)
+    upload_rows, up = td.upload_closures(TEAM_DONE_LEDGER)
+    monthly_last = data["last"][:10] if data and data["last"] else ""
+    return data, status, upload_rows, up, monthly_last
+
+def team_done_payload(day_from, day_to):
+    """Done counts in [day_from, day_to] per dashboard team, plus jobs closed by names
+    outside the team list (shown as a note, not in the table). Days up to the workbook's
+    last close date use the workbook; later days use closures seen between uploads."""
+    data, status, upload_rows, up, monthly_last = team_done_sources()
+    index = {t["user"].casefold(): i for i, t in enumerate(dashboard_teams())}
+    done, other = collections.Counter(), collections.Counter()
+    def add(rows, keep):
+        for (name, day, p, g), n in rows.items():
+            if day_from <= day <= day_to and keep(day):
+                i = index.get(name)
+                if i is None:
+                    other[(day, p, g)] += n
+                else:
+                    done[(i, day, p, g)] += n
+    if data:
+        add(data["rows"], lambda day: True)
+    add(upload_rows, lambda day: day > monthly_last)
+    latest_upload = up["latest"][:10]
+    return {
+        "done": [[*k, n] for k, n in done.items()], "other": [[*k, n] for k, n in other.items()],
+        "first": data["first"] if data else (up["since"][:10] if up["since"] else ""),
+        "last": max(monthly_last, latest_upload), "monthly_last": data["last"] if data else "",
+        "upload_since": up["since"], "upload_latest": up["latest"],
+        "file": data["file"] if data else "", "loading": status["loading"] and not data,
+        "error": status["error"] if not up["latest"] else "",
+    }
+
+def team_remain():
+    index = {t["user"].casefold(): i for i, t in enumerate(dashboard_teams())}
+    remain = collections.Counter()
+    for r in RAW_DATA:
+        i = index.get(clean_text(r.get("Assign to", "")).casefold())
+        p = td.PRIORITY_KEY.get(clean_text(r.get("Priority", "")).lower())
+        if i is not None and p:
+            remain[(i, p, SUB_GROUP.get(clean_text(r.get("Sub System", "")).casefold(), ""))] += 1
+    return [[*k, n] for k, n in remain.items()]
+
+def default_done_range():
+    """This month up to the newest day with closures (the page's default view)."""
+    data, _, _, up, monthly_last = team_done_sources()
+    last = max(monthly_last, up["latest"][:10]) or now_local().strftime("%Y-%m-%d")
+    return last[:8] + "01", last
+
+@app.route("/team_done")
+def team_done():
+    if not RAW_DATA: load_latest_excel_into_memory()
+    day_from, day_to = default_done_range()
+    payload = team_done_payload(day_from, day_to)
+    payload.update(teams=[[t["user"], t["zone"], zone_company(t["zone"])] for t in dashboard_teams()],
+                   remain=team_remain(), updated=LAST_UPDATE or "", range=[day_from, day_to])
+    return render_template("team_done.html", payload=payload, last_update=LAST_UPDATE)
+
+@app.route("/api/team_done")
+def api_team_done():
+    day_from, day_to = request.args.get("from", ""), request.args.get("to", "")
+    if not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_from) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_to)):
+        day_from, day_to = default_done_range()
+    return jsonify(team_done_payload(min(day_from, day_to), max(day_from, day_to)))
+
+@app.route("/health")
+def health():
+    return jsonify(ok=True, loaded_jobs=len(RAW_DATA), teams=len(dashboard_teams()), last_update=LAST_UPDATE)
+
+if __name__ == "__main__":
+    load_latest_excel_into_memory()
+    if not RESOURCE_HISTORY and RAW_DATA:
+        try: save_resource_snapshot()
+        except Exception: app.logger.exception("Initial resource snapshot failed")
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true" or os.environ.get("FLASK_DEBUG") != "1":
+        threading.Thread(target=background_scheduler,name="dashboard-scheduler",daemon=True).start()
+        # first start, or a newer site list / drawing set dropped in: rebuild the table now
+        if nm.KMZ_DIR.is_dir() and (not nm.SITE_TABLE_FILE.exists() or
+                (nm.SITE_MASTER_FILE.exists() and nm.SITE_MASTER_FILE.stat().st_mtime > nm.SITE_TABLE_FILE.stat().st_mtime)):
+            threading.Thread(target=rebuild_site_table, name="site-table", daemon=True).start()
+        td.snapshot(SUB_GROUP)   # start reading the done workbook now, not on the first page view
+        if RAW_DATA and not td.upload_closures(TEAM_DONE_LEDGER)[1]["latest"]:
+            try: record_team_closures()   # first run: today's upload is the baseline to compare against
+            except Exception: app.logger.exception("Team Done baseline failed")
+    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)),debug=os.environ.get("FLASK_DEBUG")=="1")
