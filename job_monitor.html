@@ -3,1203 +3,709 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job Monitor</title>
+<title>Job Dashboard</title>
 
 <style>
-*{
-  box-sizing:border-box
-}
-
-html,
-body{
-  width:100%;
-  height:100%;
+*{box-sizing:border-box}
+html,body{
   margin:0;
-  font-family:Arial,sans-serif;
-  background:linear-gradient(180deg,#f7fbf3 0%,#eef7e9 100%);
-  color:#20351f
+  min-height:100%;
+  font-family:"Segoe UI",Tahoma,Arial,sans-serif;
+  background:#f4f8f5;
+  color:#24384d;
 }
+body{padding:0}
 
-body{
+/* =========================
+   HEADER / REFERENCE WAVE
+========================= */
+.top{
+  position:relative;
+  overflow:hidden;
+  min-height:0;
+  padding:8px 14px 0;
+  border:0;
+  border-radius:0;
+  background:
+    linear-gradient(155deg,#ffffff 0%,#ffffff 34%,#f5faee 35%,#c7e994 54%,#eaf7dd 68%,#ffffff 84%,#f8fbf5 100%);
+}
+.top:before{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  top:0;
+  height:82px;
+  background:
+    linear-gradient(158deg,transparent 0 30%,rgba(174,222,99,.58) 30.2% 46%,rgba(204,236,154,.55) 46.2% 61%,rgba(117,187,50,.18) 61.2% 73%,transparent 73.2%),
+    linear-gradient(164deg,transparent 0 47%,rgba(232,247,215,.82) 47.2% 63%,rgba(178,222,102,.24) 63.2% 77%,transparent 77.2%);
+  pointer-events:none;
+}
+.top:after{
+  content:"";
+  position:absolute;
+  right:-120px;
+  top:-40px;
+  width:72%;
+  height:112px;
+  transform:rotate(-7deg);
+  background:linear-gradient(160deg,transparent 12%,rgba(176,225,96,.28) 13% 42%,rgba(117,185,48,.16) 43% 55%,transparent 56%);
+  pointer-events:none;
+}
+.header-main{
   display:flex;
   flex-direction:column;
-  overflow:hidden
+  align-items:stretch;
+  justify-content:flex-start;
+  gap:0;
+  position:relative;
+  z-index:2;
 }
-
-.header{
-  padding:10px 14px;
-  background:linear-gradient(180deg,#ffffff 0%,#f5faf3 100%);
-  border-bottom:1px solid #cfe3bf;
-  box-shadow:0 3px 14px rgba(73,128,37,.10)
-}
-
-.header-row{
+.brand{
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  flex-wrap:wrap
+  gap:0;
+  height:46px;
+  position:relative;
+  z-index:3;
 }
-
-.left{
-  display:flex;
-  align-items:center;
-  gap:12px
+.brand-mark{
+  position:relative;
+  width:145px;
+  height:54px;
+  flex:none;
 }
-
+.brand-mark:before{
+  content:"";
+  position:absolute;
+  left:12px;
+  top:6px;
+  width:125px;
+  height:41px;
+  background:linear-gradient(160deg,#b8df31 0%,#72b720 58%,#56a51b 100%);
+  border-radius:100% 10% 100% 10%;
+  transform:skewX(-23deg) rotate(-7deg);
+  clip-path:polygon(0 46%,100% 0,77% 49%,55% 73%,22% 95%);
+}
+.brand-mark:after{
+  content:"";
+  position:absolute;
+  left:28px;
+  top:31px;
+  width:91px;
+  height:8px;
+  background:#fff;
+  border-radius:100%;
+  transform:rotate(-8deg);
+  opacity:.98;
+}
 .title{
-  margin:0;
-  color:#4f8f18;
-  font-size:22px;
+  font-size:36px;
+  line-height:38px;
   font-weight:800;
-  letter-spacing:.2px
+  letter-spacing:-1.1px;
+  color:#303b45;
+  white-space:nowrap;
 }
-
+.title::first-letter{color:#58a81d}
+.subtitle{
+  margin-top:2px;
+  color:#7e8b95;
+  font-size:16px;
+  line-height:19px;
+  white-space:nowrap;
+}
+.top-meta{
+  display:flex;
+  align-items:stretch;
+  gap:8px;
+  flex-wrap:nowrap;
+  margin:0;
+  width:100%;
+}
+.meta-box{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  height:44px;
+  padding:4px 10px;
+  border:1px solid #dfe9e3;
+  border-radius:12px;
+  background:rgba(255,255,255,.95);
+  color:#167b40;
+  font-size:13px;
+  line-height:16px;
+  white-space:nowrap;
+  box-shadow:0 3px 11px rgba(49,100,67,.10);
+}
+.meta-box:first-child{width:200px}
+.meta-box:first-child>span:first-child{
+  font-size:25px;
+  line-height:1;
+  color:#16934f;
+}
+.meta-box b{color:#078441;font-size:13px}
+.upload-inline{
+  display:flex;
+  align-items:center;
+  margin:0;
+  width:500px;
+}
+.upload-inline .meta-box{
+  width:100%;
+  padding-left:10px;
+}
+.upload-inline .meta-box>span:first-child{
+  font-size:24px;
+  color:#168d4b;
+}
+.upload-inline input[type=file]{
+  width:170px;
+  max-width:170px;
+  height:30px;
+  padding:4px 6px;
+  border:1px solid #d5dfe4;
+  border-radius:8px;
+  background:#f8fafb;
+  color:#77838d;
+  font-size:13px;
+}
 .actions{
   display:flex;
-  gap:7px;
-  align-items:center;
-  flex-wrap:wrap
+  align-items:stretch;
+  gap:8px;
+  flex:1;
+  flex-wrap:nowrap;
+  position:relative;
+  z-index:3;
 }
-
 .btn{
   border:0;
   border-radius:9px;
-  padding:8px 13px;
-  font-weight:700;
+  padding:0 13px;
+  min-height:44px;
+  height:44px;
+  font-size:13px;
+  font-weight:800;
   cursor:pointer;
-  text-decoration:none
-}
-
-.blue{
-  background:linear-gradient(135deg,#6fae24,#5b9819);
-  color:#fff
-}
-
-.green{
-  background:linear-gradient(135deg,#8fca32,#6aa91f);
-  color:#fff
-}
-
-.dark{
-  background:#343a40;
-  color:#fff
-}
-
-.paused{
-  background:#6c757d!important
-}
-
-.box{
-  padding:7px 11px;
-  border-radius:6px;
-  color:#fff;
-  font-weight:700;
-  font-size:12px
-}
-
-.refresh{
-  background:#fff;
-  border:1px solid #ddd;
-  color:#222
-}
-
-.search{
-  margin-top:7px;
-  width:340px;
-  padding:9px 12px;
-  border:2px solid #9dca61;
-  border-radius:10px;
-  outline:none;
-  background:#fff;
-  box-shadow:0 2px 8px rgba(73,128,37,.08)
-}
-
-.summary{
-  display:flex;
-  gap:7px;
-  flex-wrap:wrap;
-  margin-top:7px
-}
-
-.zone-filter,
-.priority-filter,
-.subsystem-filter{
-  cursor:pointer;
-  transition:.15s;
-  user-select:none
-}
-
-.zone-filter:hover,
-.priority-filter:hover,
-.subsystem-filter:hover{
-  transform:translateY(-1px);
-  filter:brightness(1.04);
-  box-shadow:0 4px 10px rgba(73,128,37,.16)
-}
-
-.priority-filter.active,
-.subsystem-filter.active,
-.zone-filter.active{
-  outline:3px solid #4d8f18;
-  outline-offset:2px;
-  box-shadow:0 0 0 2px #fff inset,0 4px 10px rgba(73,128,37,.18)
-}
-
-.subsystem-filter{
-  min-width:112px;
-  text-align:center;
-  border:1px solid rgba(77,143,24,.18);
-  color:#24451f!important
-}
-
-.subsystem-filter .filter-count{
-  opacity:.72;
-  font-size:11px;
-  margin-left:4px
-}
-
-.table-container{
-  flex:1;
-  overflow:auto;
-  border-top:1px solid #ccc
-}
-
-table{
-  border-collapse:collapse;
-  width:max-content;
-  min-width:100%;
-  font-size:11px
-}
-
-thead th{
-  position:sticky;
-  top:0;
-  z-index:10;
-  background:linear-gradient(180deg,#8fca32 0%,#5f9f20 100%);
-  box-shadow:inset 0 -1px rgba(0,0,0,.08)
-  color:#fff;
-  border:1px solid #ccc;
-  padding:5px;
-  white-space:nowrap
-}
-
-td{
-  border:1px solid #d7e6d0;
-  padding:5px 6px;
-  white-space:nowrap
-}
-
-tbody tr:nth-child(even){
-  background:#fcfefb
-}
-
-tbody tr:hover{
-  background:#edf8e5!important
-}
-
-.col-age{
-  min-width:110px;
-  text-align:center
-}
-
-.col-assign{
-  min-width:165px;
-  text-align:center
-}
-
-.col-status{
-  min-width:105px;
-  text-align:center
-}
-
-.col-jobid{
-  min-width:125px;
-  text-align:center
-}
-
-.col-subsystem{
-  min-width:125px;
-  text-align:center
-}
-.subsystem-badge{
+  text-decoration:none;
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-width:110px;
-  padding:3px 8px;
-  border-radius:999px;
-  background:#edf8df;
-  color:#47751e;
-  border:1px solid #cfe5b8;
-  font-weight:800;
+  white-space:nowrap;
+  box-shadow:0 3px 8px rgba(44,101,54,.13);
 }
-
-
-.col-priority{
-  min-width:90px;
-  text-align:center
-}
-
-.col-district{
-  min-width:110px;
-  text-align:center
-}
-
-.col-zone{
-  min-width:160px;
-  text-align:center
-}
-
-.col-title{
-  min-width:300px
-}
-
-.col-createtime{
-  min-width:150px
-}
-
-
-/* =========================
-   ZONE COLORS
-========================= */
-
-.zone-dmp{
-  background:#ead7cc
-}
-
-.zone-origin{
-  background:#c7cfde
-}
-
-.zone-sct{
-  background:#ebc5a7
-}
-
-.zone-bpl{
-  background:#a9c98e
-}
-
-.zone-tlc{
-  background:#eedb95
-}
-
-.zone-cwt{
-  background:#aab9d8
-}
-
-.zone-eds{
-  background:#ecd991
-}
-
-.zone-spare{
-  background:#d984dc
-}
-
-.zone-bkk2{
-  background:#e9c4a9
-}
-
-.zone-spk{
-  background:#aab9d8
-}
-
-.zone-ntb{
-  background:#ffc000
-}
-
-.zone-ais{
-  background:#92d050
-}
-
-.zone-workforce{
-  background:#ffff00
-}
-
-
-/* =========================
-   STATUS COLORS
-========================= */
-
-.status-onsite{
-  background:#c6efce
-}
-
-.status-accepted,
-.status-assigned{
-  background:#ffc7ce
-}
-
-.status-departed{
-  background:#ffe699
-}
-
-.status-held{
-  background:#9fd5ff
-}
-
-
-/* =========================
-   PRIORITY COLORS
-========================= */
-
-.priority-critical{
-  background:#f36c60;
-  color:#fff
-}
-
-.priority-major{
-  background:#ffca28
-}
-
-.priority-minor{
-  background:#ffff00
-}
-
-
-/* =========================
-   AREA COLORS
-========================= */
-
-.area-st2{
-  background:#ffc7ce
-}
-
-.area-cwt{
-  background:#9fd5ff
-}
-
-.area-ont{
-  background:#fff2cc
-}
-
-.area-tlc{
-  background:#d9ead3
-}
-
-
-/* =========================
-   STATUS BLINK
-========================= */
-
-.status-created,
-.status-transfered{
-  background:#f00!important;
-  color:#fff!important;
-  font-weight:700!important;
-  animation:blink 1s infinite!important
-}
-
-@keyframes blink{
-  0%,100%{
-    opacity:1
-  }
-
-  50%{
-    opacity:.25
-  }
-}
-
-
-/* =========================
-   AGE BLINK
-========================= */
-
-.blink-red{
-  animation:blinkAge 1s infinite!important
-}
-
-@keyframes blinkAge{
-  0%,100%{
-    opacity:1
-  }
-
-  50%{
-    opacity:.25
-  }
-}
-
-
-/* =========================
-   TITLE COLORS
-========================= */
-
-.title-site-down,
-.title-down,
-.title-los{
-  background:#ffc7ce!important
-}
-
-.title-bbu,
-.title-rru{
-  background:#d9ead3!important
-}
-
-
-/* =========================
-   REASON TOOLTIP
-========================= */
-
-.reason-cell{
-  position:relative;
-  cursor:pointer
-}
-
-.reason-tooltip{
-  display:none;
-  position:absolute;
-  left:0;
-  top:100%;
-  background:#222;
+.btn-blue,.btn-green{
+  background:linear-gradient(180deg,#28a153 0%,#087a3e 100%);
   color:#fff;
-  padding:9px;
-  border-radius:7px;
-  min-width:320px;
-  max-width:600px;
-  white-space:normal;
-  text-align:left;
-  z-index:1000;
-  box-shadow:0 4px 12px rgba(0,0,0,.3)
 }
-
-.reason-cell:hover .reason-tooltip{
-  display:block
-}
-
-.muted{
-  font-size:11px;
-  color:#666
-}
-
-
-/* =========================
-   BRAND / FILTER UX
-========================= */
-.brand-logo{
-  width:78px;
-  height:40px;
-  object-fit:contain;
-  object-position:left center;
-  border-radius:8px;
-  background:#fff;
-  padding:2px 4px;
-  border:1px solid #dcebd4;
-}
-.filter-help{
-  font-size:11px;
-  color:#6a8064;
-  margin-left:2px;
-}
-.subsystem-filter{
-  position:relative;
-  min-height:38px;
-  padding:6px 13px;
+.btn-blue{min-height:34px;height:34px;padding:0 14px;border-radius:7px}
+.btn-dark{background:#243541;color:#fff}
+.dashboard-actions .btn{min-width:118px}
+.refreshbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  width:138px;
+  min-width:138px;
+  max-width:138px;
+  flex:0 0 138px;
+  margin-left:auto;
+  padding:3px 4px 3px 9px;
+  border:2px solid #b8df88;
   border-radius:10px;
-  border:1px solid #cfe4bd;
-  box-shadow:0 1px 4px rgba(73,128,37,.08);
+  background:rgba(255,255,255,.96);
+  color:#188043;
+  font-size:9px;
+  line-height:10px;
+  box-shadow:0 3px 10px rgba(67,118,49,.08);
 }
-.subsystem-filter .filter-name{
-  font-size:13px;
-  font-weight:900;
-}
-.subsystem-filter .filter-desc{
-  display:block;
-  font-size:10px;
-  font-weight:600;
-  opacity:.72;
-  margin-top:1px;
-}
-.subsystem-filter.active{
-  background:#5f9f20!important;
-  color:#fff!important;
-  border-color:#4d8f18;
-}
-.active-filter{
-  display:inline-flex;
-  align-items:center;
-  min-height:28px;
-  padding:5px 9px;
+.refreshbar b{font-variant-numeric:tabular-nums;color:#087a3e;font-size:10px}
+.refreshbar .btn{min-width:50px;min-height:28px;height:28px;padding:0 7px;border-radius:7px;font-size:9px}
+.paused{background:#66727a!important}
+
+/* flash */
+.flash{
+  padding:8px 12px;
   border-radius:8px;
-  background:#eef8e7;
-  color:#4d7d31;
-  font-size:11px;
-  font-weight:800;
-  border:1px solid #d7e8ca;
-}
-
-/* =========================
-   HEADER CONTROLS
-========================= */
-
-.header-controls{
-  display:flex;
-  align-items:center;
-  gap:7px;
-  flex-wrap:wrap;
-  margin-top:7px
-}
-
-.header-controls .search{
-  margin-top:0;
-  flex:0 1 340px
-}
-
-.header-controls .summary{
-  margin-top:0;
-  display:flex;
-  align-items:center;
-  gap:7px;
-  flex-wrap:wrap
-}
-
-.header-controls .summary .muted{
-  display:none
-}
-
-.filter-label{
-  display:inline-flex!important;
-  align-items:center;
+  margin:6px 16px;
   font-weight:700;
-  color:#55724d
+  font-size:13px;
+}
+.flash.success{background:#e6f5e9;color:#317b3e}
+.flash.error{background:#f8d7da;color:#842029}
+
+/* =========================
+   TABLE - 1:1 REFERENCE
+========================= */
+.mobile-dashboard{display:none}
+
+.table-wrap{
+  margin:0 16px;
+  height:calc(100vh - 136px);
+  max-height:none;
+  min-height:0;
+  background:rgba(255,255,255,.98);
+  border:1px solid #dce8e2;
+  border-radius:14px;
+  overflow:auto;
+  box-shadow:0 3px 14px rgba(40,90,50,.08);
+}
+table{
+  border-collapse:separate;
+  border-spacing:0;
+  width:100%;
+  min-width:1690px;
+  table-layout:fixed;
+  font-size:14px;
+}
+th{
+  position:sticky;
+  top:0;
+  z-index:5;
+  height:43px;
+  background:linear-gradient(180deg,#2e9c35 0%,#08723f 100%);
+  color:#fff;
+  padding:8px 12px;
+  border-right:1px solid rgba(255,255,255,.18);
+  white-space:nowrap;
+  line-height:18px;
+  font-size:14px;
+  font-weight:800;
+  text-align:left;
+}
+th:first-child{border-radius:12px 0 0 0}
+th:last-child{border-radius:0 12px 0 0}
+td{
+  border-right:1px solid #e0e8e4;
+  border-bottom:1px solid #e1e9e5;
+  padding:4px 16px;
+  vertical-align:middle;
+  white-space:nowrap;
+  line-height:20px;
+  height:29px;
+  color:#29405a;
+  background:rgba(255,255,255,.72);
+}
+tbody tr:nth-child(even) td{background:#f8fbfc}
+tbody tr:hover td{background:#f0f8f2}
+
+/* exact-ish column proportions */
+th:nth-child(1),td:nth-child(1){width:127px}
+th:nth-child(2),td:nth-child(2){width:180px}
+th:nth-child(3),td:nth-child(3){width:190px}
+th:nth-child(4),td:nth-child(4){width:145px}
+th:nth-child(5),td:nth-child(5){width:125px}
+th:nth-child(6),td:nth-child(6){width:187px}
+th:nth-child(7),td:nth-child(7){width:300px}
+th:nth-child(8),td:nth-child(8){width:460px}
+
+.zone{
+  font-weight:800;
+  text-align:center;
+  color:#193149;
+  font-size:16px;
+  padding:4px 8px;
+}
+.user{
+  font-weight:500;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.contact{font-weight:500}
+.count{
+  text-align:center;
+  font-weight:700;
+}
+.status{
+  text-align:center!important;
+  vertical-align:middle!important;
+  font-weight:700;
+  white-space:nowrap;
+  border-radius:7px;
+  padding-left:9px!important;
+  padding-right:9px!important;
+  background-clip:padding-box;
+}
+.work-status{
+  text-align:center!important;
+  vertical-align:middle!important;
+  font-weight:800;
+  border-radius:7px;
+  padding-left:8px!important;
+  padding-right:8px!important;
+}
+.working{
+  color:#9b2027;
+  background:#ffc9cf!important;
+}
+.free{
+  color:#16743d;
+  background:#c7efd2!important;
+}
+.status-empty{
+  background:transparent!important;
+  color:#51606c!important;
 }
 
-.filter-divider{
-  width:1px;
-  height:28px;
-  background:#d5e4cf;
-  margin:0 2px
+/* inputs */
+.input{
+  width:100%;
+  height:25px;
+  border:1px solid #d7e0e5;
+  border-radius:5px;
+  padding:2px 7px;
+  font-size:13px;
+  line-height:18px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  background:#fff;
 }
+.contact .input,.remark .input{
+  font-family:Arial,sans-serif;
+  font-size:13px;
+  font-weight:500;
+  color:#29405a;
+}
+.remark{min-width:235px;width:235px}
+.area{
+  min-width:460px;
+  width:460px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  color:#40556a;
+}
+.save-state{
+  display:block;
+  position:relative;
+  z-index:2;
+  height:0;
+  min-height:0;
+  margin:0;
+  overflow:visible;
+  font-size:9px;
+  line-height:0;
+  color:#198754;
+}
+.save-error{color:#dc3545!important}
 
-.subsystem-summary{
-  padding:4px 6px;
-  border:1px solid #d7e8ca;
-  border-radius:11px;
-  background:#f8fcf5
-}
-
-.priority-filter{
-  min-width:82px;
-  text-align:center
-}
-
-.export-btn{
-  min-width:82px;
-  text-align:center
-}
+/* zone palette from reference */
+.zone-DMP{background:#f7dfc7!important}
+.zone-Origin{background:#d4eafa!important}
+.zone-EDS{background:#ffed91!important}
+.zone-SCT{background:#f8cbb3!important}
+.zone-BPL{background:#bfe7bd!important}
+.zone-TLC{background:#f5e7a5!important}
+.zone-CWT{background:#d4e2f4!important}
+.zone-Team{background:#ead5ec!important}
+.zone-BKK2{background:#f2d7c3!important}
+.zone-SPK{background:#d8e1f3!important}
+.zone-NTB{background:#f5df83!important}
+.zone-AIS{background:#d7efbd!important}
 
 
 /* =========================
-   FLOOD CHECK BUTTON
+   MOBILE RESPONSIVE
 ========================= */
+@media(max-width:700px){
+  .table-wrap{display:none!important}
+  .mobile-dashboard{display:block;margin:0 8px 10px}
+  .mobile-card{background:#fff;border:1px solid #dce8e2;border-radius:12px;margin:0 0 8px;overflow:hidden;box-shadow:0 2px 8px rgba(40,90,50,.07)}
+  .mobile-card-head{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 12px;background:#f3f8f1;border-bottom:1px solid #dce8e2}
+  .mobile-card-user{font-size:15px;font-weight:800;color:#203a52;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mobile-card-zone{font-size:11px;font-weight:800;padding:5px 8px;border-radius:7px;color:#193149}
+  .mobile-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:9px 10px}
+  .mobile-field{min-width:0}
+  .mobile-field.full{grid-column:1/-1}
+  .mobile-label{font-size:10px;color:#7a8790;font-weight:700;margin-bottom:3px}
+  .mobile-value{font-size:12px;color:#29405a;line-height:17px;word-break:break-word}
+  .mobile-count{font-size:16px;font-weight:800;color:#167b40}
+  .mobile-status{display:inline-block;padding:4px 7px;border-radius:6px;font-weight:800;font-size:11px;max-width:100%;white-space:normal}
+  .mobile-card .input{height:32px;font-size:12px}
+  .mobile-card textarea.input{height:52px;resize:vertical;white-space:normal}
+  .mobile-card .save-state{height:auto;line-height:12px;margin-top:2px}
 
-.flood-btn{
-  background:#0dcaf0;
-  color:#000;
-  min-width:95px;
-  text-align:center
+  html,body{width:100%;min-width:0;overflow-x:hidden}
+  .top{padding:7px 8px 6px}
+  .brand{height:auto;min-height:52px}
+  .title{font-size:25px;line-height:28px;letter-spacing:-.5px}
+  .subtitle{font-size:12px;line-height:15px;white-space:normal}
+  .top-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible;padding:0}
+  .meta-box:first-child{width:auto;min-width:0}
+  .meta-box{width:auto!important;min-width:0;height:40px;min-height:40px;padding:4px 7px;border-radius:8px;font-size:10px;line-height:12px;overflow:hidden}
+  .meta-box:first-child>span:first-child,.upload-inline .meta-box>span:first-child{font-size:19px}
+  .upload-inline{grid-column:1 / -1;width:100%;min-width:0}
+  .upload-inline .meta-box{display:grid;grid-template-columns:22px 1fr;gap:2px 5px;height:auto;min-height:58px}
+  .upload-inline .meta-box>span:nth-child(2){font-size:10px}
+  .upload-inline input[type=file]{grid-column:2;width:100%;max-width:none;height:28px;font-size:11px}
+  .upload-inline .btn{grid-column:2;min-height:28px;height:28px;font-size:10px;padding:0 8px}
+  .actions{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+  .dashboard-actions .btn{min-width:0;width:100%;min-height:38px;height:38px;font-size:11px;padding:0 6px}
+  .refreshbar{grid-column:1 / -1;width:100%;min-width:0;max-width:none;flex:none;height:38px;min-height:38px;padding:3px 5px 3px 8px}
+  .refreshbar .btn{min-width:58px;height:30px;min-height:30px;font-size:10px}
+  .flash{margin:5px 8px;padding:7px 9px;font-size:11px}
+
+  .table-wrap{margin:0 6px 8px;height:calc(100vh - 250px);min-height:300px;border-radius:10px;overflow:auto;-webkit-overflow-scrolling:touch}
+  table{min-width:900px;width:900px;font-size:12px}
+  th{height:38px;padding:7px 8px;font-size:11px;position:sticky;top:0}
+  td{height:38px;line-height:18px;padding:5px 8px;font-size:12px}
+  th:nth-child(1),td:nth-child(1){width:88px}
+  th:nth-child(2),td:nth-child(2){width:150px}
+  th:nth-child(3),td:nth-child(3){width:145px}
+  th:nth-child(4),td:nth-child(4){width:100px}
+  th:nth-child(5),td:nth-child(5){width:80px}
+  th:nth-child(6),td:nth-child(6){width:130px}
+  th:nth-child(7),td:nth-child(7){width:190px}
+  th:nth-child(8),td:nth-child(8){width:250px}
+  .zone{font-size:13px}
+  .input{height:29px;font-size:12px;padding:3px 6px}
+  .remark{min-width:190px;width:190px}
+  .area{min-width:250px;width:250px}
+  .table-wrap table th:first-child,.table-wrap table td:first-child{position:sticky;left:0;z-index:6}
+  .table-wrap table td:first-child{z-index:4}
+  .table-wrap table th:nth-child(2),.table-wrap table td:nth-child(2){position:sticky;left:88px;z-index:6}
+  .table-wrap table th:first-child,.table-wrap table th:nth-child(2){background:linear-gradient(180deg,#2e9c35 0%,#08723f 100%);color:#fff}
+  .table-wrap table td:first-child{box-shadow:2px 0 3px rgba(0,0,0,.05)}
+  .table-wrap table td:nth-child(2){box-shadow:2px 0 3px rgba(0,0,0,.04)}
 }
 
-.flood-btn:hover{
-  filter:brightness(1.05)
-}
-
+/* mobile */
 /* =========================
-   POLISHED AIS UI OVERRIDES
+   SMARTPHONE VIEW
+   Keep the original table; reduce/hide controls so they do not obstruct data.
 ========================= */
-:root{--ais-dark:#174d16;--ais:#68ad22;--ais-mid:#86c63a;--ais-light:#eaf7dc;--ais-pale:#f6fbf1;--ais-border:#d9ebca;}
-html,body{background:linear-gradient(180deg,#f8fcf5 0%,#edf7e8 100%);color:#234023;}
-.header{background:rgba(255,255,255,.92);border-bottom:1px solid var(--ais-border);box-shadow:0 5px 18px rgba(65,112,30,.09);position:relative;overflow:hidden;}
-.header::after{content:"";position:absolute;right:-80px;top:-80px;width:430px;height:150px;background:linear-gradient(135deg,rgba(190,238,79,.04),rgba(104,173,34,.23));border-radius:50%;transform:rotate(-8deg);pointer-events:none;}
-.title{color:var(--ais-dark);}
-.btn{border-radius:9px;box-shadow:0 2px 7px rgba(65,112,30,.08);transition:.15s;}
-.btn:hover{transform:translateY(-1px);box-shadow:0 5px 13px rgba(65,112,30,.16);}
-.blue,.green{background:linear-gradient(135deg,#8dce35,#61a91e);}
-.search{border-color:#b9d99b;box-shadow:0 2px 8px rgba(73,128,37,.07);}
-.search:focus{border-color:#75b52d;box-shadow:0 0 0 3px rgba(117,181,45,.15);}
-.subsystem-summary{background:#fbfef9;border-color:var(--ais-border);box-shadow:0 2px 8px rgba(65,112,30,.05);}
-.subsystem-filter{background:#eff8e8!important;border-color:#cfe5bd;}
-.subsystem-filter.active{outline-color:#65a923;box-shadow:0 0 0 2px #fff inset,0 5px 13px rgba(73,128,37,.16);background:#dff2ca!important;}
-.table-container{border-top-color:var(--ais-border);}
-thead th{background:linear-gradient(180deg,#86c63a 0%,#5e9e20 100%);border-color:#79ad35;padding:7px;}
-td{border-color:#e0eadb;padding:6px 7px;}
-tbody tr:nth-child(even){background:#fbfdf9;}tbody tr:hover{background:#eef8e6!important;}
-.zone-dmp{background:#e8f3df}.zone-origin{background:#edf4e8}.zone-sct{background:#f0f2df}.zone-bpl{background:#dcefd0}.zone-tlc{background:#edf4d8}.zone-cwt{background:#e1f0dc}.zone-eds{background:#e9f4d8}.zone-spare{background:#e6f1dc}.zone-bkk2{background:#e9f2dd}.zone-spk{background:#e1f0dc}.zone-ntb{background:#dff0c9}.zone-ais{background:#cfeab0}.zone-workforce{background:#e8f4d7}
-@media(max-width:768px){.header{padding:8px;border-radius:10px}.header-controls{gap:6px}.search{width:100%;flex-basis:100%}}
+@media(max-width:700px){
+  body{padding:4px 4px 0!important;}
+  .top{min-height:0!important;padding:4px 6px!important;margin:0!important;}
+  .header-main{width:100%;}
+  .brand{height:auto!important;min-height:38px!important;padding:4px 2px!important;}
+  .title{font-size:20px!important;line-height:24px!important;}
+  .subtitle{font-size:10px!important;line-height:14px!important;}
 
+  /* Hide dashboard menus, upload, status boxes and refresh controls on phones. */
+  .top-meta{display:none!important;}
+  .actions,.dashboard-actions,.upload-inline,.refreshbar{display:none!important;}
+
+  /* Preserve the original table and make it the main mobile viewport. */
+  .table-wrap{
+    display:block!important;
+    width:100%!important;
+    height:calc(100vh - 48px)!important;
+    max-height:none!important;
+    margin:0!important;
+    border-radius:6px!important;
+    overflow:auto!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  .table-wrap table{
+    display:table!important;
+    width:max-content!important;
+    min-width:100%!important;
+  }
+}
+
+@media(max-width:1100px){
+  .top{min-height:auto}
+  .brand{height:62px}
+  .title{font-size:34px;line-height:36px}
+  .subtitle{font-size:15px}
+  .refreshbar{flex:0 0 138px;min-width:138px;max-width:138px}
+  .top-meta{overflow-x:auto;padding-bottom:3px}
+  .table-wrap{height:calc(100vh - 136px);max-height:none}
+}
+/* Smartphone: keep the real table. Do not replace it with cards.
+   The user can swipe/zoom the full table as needed. */
+@media(max-width:700px){
+  body{overflow:hidden!important;padding:4px!important}
+  .top{padding:5px 7px!important;gap:4px!important}
+  .top > div:first-child{min-width:0!important}
+  .title{font-size:18px!important;line-height:22px!important}
+  .top-meta{display:none!important}
+  .actions{display:none!important}
+  .table-wrap{display:block!important;width:100%!important;max-height:calc(100vh - 44px)!important;overflow:auto!important;-webkit-overflow-scrolling:touch!important}
+  .table-wrap table{display:table!important;width:max-content!important;min-width:1100px!important}
+  .table-wrap th,.table-wrap td{white-space:nowrap!important}
+  .mobile-dashboard{display:none!important}
+}
+
+/* header tools row (upload + refresh) under the shared app bar */
+.st-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;margin-bottom:10px;background:#fff;border-bottom:1px solid #D6E6CE;
+  font-family:"IBM Plex Sans Thai",Tahoma,sans-serif;color:#315A28;font-size:13px}
+.st-tools svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st-upload{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.st-upload label{font-weight:600}
+.st-upload input[type=file]{height:34px;padding:4px 6px;border:1px solid #CFE0C5;border-radius:9px;background:#F7FBF5;color:#637361;font:inherit;font-size:12.5px;max-width:260px}
+.st-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;color:#315A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.st-btn.primary{background:#4F8F18;border-color:#4F8F18;color:#fff}
+.st-btn.primary:hover{background:#467F15}
+.st-grow{flex:1}
+.st-refresh{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;font-size:12px;color:#637361;white-space:nowrap}
+.st-refresh b{font-family:"IBM Plex Mono",ui-monospace,monospace;color:#1F3322;font-size:12.5px;min-width:38px}
+.st-refresh button{width:26px;height:26px;border:0;border-radius:6px;background:#F7FBF5;color:#315A28;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.st-refresh button.paused{background:#4F8F18;color:#fff}
+@media(max-width:700px){.st-tools{display:none}}
 </style>
 </head>
 
 <body>
 
-<div class="header">
-
-  <div class="header-row">
-
-    <div class="left">
-
-      <img class="brand-logo" src="{{ url_for('static', filename='ais_logo.png') }}" alt="AIS">
-
-      <a
-        class="btn blue"
-        href="/"
-      >
-        🏠 Dashboard
-      </a>
-
-      <div>
-        <h2 class="title">📋 Job Monitor</h2>
-        <div class="filter-help">ติดตามงานและกรอง Sub System ได้จากปุ่มด้านล่าง</div>
-      </div>
-
-    </div>
-
-
-    <div class="actions">
-
-      <span class="box green">
-        Last Update: {{ last_update }}
-      </span>
-
-
-      <span
-        class="box priority-filter"
-        style="background:#dc3545"
-        id="criticalCount"
-        data-priority="critical"
-      >
-        Critical: {{ total_critical }}
-      </span>
-
-
-      <span
-        class="box priority-filter"
-        style="background:#fd7e14"
-        id="majorCount"
-        data-priority="major"
-      >
-        Major: {{ total_major }}
-      </span>
-
-
-      <span
-        class="box priority-filter"
-        style="background:#ffff00;color:#000"
-        id="minorCount"
-        data-priority="minor"
-      >
-        Minor: {{ total_minor }}
-      </span>
-
-
-      <span
-        class="box blue"
-        id="totalJobsCount"
-      >
-        Total Jobs: {{ total_jobs }}
-      </span>
-
-
-      <!-- =========================
-           FLOOD CHECK
-      ========================= -->
-
-      <a
-        class="btn flood-btn"
-        href="https://script.google.com/macros/s/AKfycbxrLAv4qHBnri9y48ClB08sXiYdQ81-zF63TMkozR2norOQcxR3xHpB0YgRfrlBJAym/exec"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        🌊 เช็กน้ำท่วม
-      </a>
-
-
-      <a
-        class="btn green export-btn"
-        href="/export_excel"
-      >
-        ⬇ Export Excel
-      </a>
-
-
-      <span class="box refresh">
-
-        Refresh:
-        <b id="refreshCountdown">
-          05:00
-        </b>
-
-        <button
-          id="refreshToggle"
-          class="btn dark"
-          type="button"
-        >
-          ⏸ หยุด
-        </button>
-
-      </span>
-
-    </div>
-
-  </div>
-
-
-  <div class="header-controls">
-
-    <input
-      id="searchInput"
-      class="search"
-      type="text"
-      placeholder="🔍 ค้นหา Job ID, User, Status, District, Zone..."
-    >
-
-
-    <div class="summary subsystem-summary">
-
-      <span class="muted filter-label">Sub System:</span>
-
-      <button type="button" class="box subsystem-filter" data-subsystem-group="mbb">
-        <span class="filter-name">MBB <span class="filter-count" id="mbbCount">0</span></span>
-        <span class="filter-desc">Transmission-OSP</span>
-      </button>
-
-      <button type="button" class="box subsystem-filter" data-subsystem-group="eds">
-        <span class="filter-name">EDS <span class="filter-count" id="edsCount">0</span></span>
-        <span class="filter-desc">4 Sub Systems</span>
-      </button>
-
-      <button type="button" class="box subsystem-filter" data-subsystem-group="fbb">
-        <span class="filter-name">FBB <span class="filter-count" id="fbbCount">0</span></span>
-        <span class="filter-desc">4 Sub Systems</span>
-      </button>
-
-      <span class="filter-divider"></span>
-
-      <span
-        class="box zone-filter"
-        data-zone="Bangkok-ST2"
-        style="background:#ffc7ce;color:#000"
-      >
-        SCT: {{ total_sct }}
-      </span>
-
-
-      <span
-        class="box zone-filter"
-        data-zone="Bangkok-CWT"
-        style="background:#9fd5ff;color:#000"
-      >
-        CWT: {{ total_cwt }}
-      </span>
-
-
-      <span
-        class="box zone-filter"
-        data-zone="Bangkok-ONT"
-        style="background:#fff2cc;color:#000"
-      >
-        ONT: {{ total_ont }}
-      </span>
-
-
-      <span
-        class="box zone-filter"
-        data-zone="Bangkok-TLC"
-        style="background:#d9ead3;color:#000"
-      >
-        TLC: {{ total_tlc }}
-      </span>
-
-
-      <span id="activeFilterText" class="active-filter">แสดงทั้งหมด</span>
-
-      <button
-        class="box blue"
-        id="showAllBtn"
-        type="button"
-      >
-        ↺ ล้างตัวกรอง
-      </button>
-
-    </div>
-
-  </div>
-
+<!-- =========================
+     HEADER (shared app bar + upload / refresh row)
+========================= -->
+{% set ab_page = 'team' %}{% set ab_title = 'Status Team' %}{% set ab_icon = 'team' %}
+{% set ab_sub = 'ภาพรวมการปฏิบัติงานภาคสนาม' %}{% set ab_updated = last_update or '-' %}
+{% include "_app_bar.html" %}
+<div class="st-tools">
+  <form class="st-upload" method="post" enctype="multipart/form-data">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+    <label for="excelFile">อัปโหลด Excel</label>
+    <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
+    <button class="st-btn primary" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Upload / Update</button>
+  </form>
+  <span class="st-grow"></span>
+  <span class="st-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
+    <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+  </span>
 </div>
 
 
-<div class="table-container">
+<!-- =========================
+     FLASH MESSAGE
+========================= -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+
+  {% for category, message in messages %}
+
+    <div class="flash {{ category }}">
+      {{ message }}
+    </div>
+
+  {% endfor %}
+
+{% endwith %}
+
+
+<!-- =========================
+     DASHBOARD TABLE
+========================= -->
+<div class="table-wrap">
 
 <table>
 
 <thead>
-
 <tr>
-
-<th class="col-age">
-  Age (Hrs)
-</th>
-
-<th class="col-assign">
-  Assign To
-</th>
-
-<th class="col-status">
-  Status
-</th>
-
-<th class="col-jobid">
-  Job ID
-</th>
-
-<th class="col-subsystem">
-  Sub System
-</th>
-
-<th class="col-priority">
-  Priority
-</th>
-
-<th class="col-district">
-  District Name
-</th>
-
-<th class="col-zone">
-  Zone
-</th>
-
-<th class="col-title">
-  Job Title
-</th>
-
-<th class="col-createtime">
-  Create Time
-</th>
-
+  <th>Zone</th>
+  <th>User</th>
+  <th>Contact / เบอร์ติดต่อ</th>
+  <th>Status</th>
+  <th>Job Count</th>
+  <th>Current Status</th>
+  <th>Remark</th>
+  <th>Area</th>
 </tr>
-
 </thead>
-
 
 <tbody>
 
-{% for row in jobs %}
+{% for row in data %}
+{% if row.zone not in ['BKK2','SPK','NTB','AIS'] %}
+<tr>
 
-{% set assign=row.get('Assign to','') %}
+  {% if row.show_zone %}
 
-{% set status=row.get('Status','')|string %}
-
-{% set priority=row.get('Priority','')|string %}
-
-{% set zone=row.get('Zone','')|string %}
-
-{% set title=row.get(
-  'Job Title',
-  row.get(
-    'Title',
-    row.get(
-      'JOB TITLE',
-      row.get(
-        'Issue Title',
-        row.get(
-          'Description',
-          ''
-        )
-      )
-    )
-  )
-)|string %}
-
-
-<tr
-  class="job-row"
-  data-priority="{{ priority|lower|trim }}"
-  data-zone="{{ zone|e }}"
-  data-subsystem="{{ row.get('Sub System','')|e }}"
->
-
-
-<td
-  class="col-age age-cell"
-  data-priority="{{ priority|e }}"
-  data-time="{{ row.get(
-    'Create Time',
-    row.get(
-      'Created Time',
-      row.get(
-        'Create Date',
-        ''
-      )
-    )
-  )|e }}"
->
-  -
-</td>
-
-
-<td
-  class="col-assign
-  {% if assign in [
-    'Dmplocallatkrabang A',
-    'Dmplocallatkrabang B',
-    'Dmplocallatkrabang C',
-    'Dmplocalpathumthani A',
-    'Dmplocalpathumthani B',
-    'Dmplocalpathumthani C'
-  ] %}
-    zone-dmp
-
-  {% elif assign in [
-    'Originlocal Center',
-    'Originlocalthungkhru A',
-    'Originlocalthungkhru B',
-    'Originlocalthungkhru C',
-    'Originlocalnonthaburi A',
-    'Originlocalnonthaburi B',
-    'Originlocalnonthaburi C'
-  ] %}
-    zone-origin
-
-  {% elif assign in [
-    'Exeds A',
-    'Exeds B'
-  ] %}
-    zone-eds
-
-  {% elif assign in [
-    'Exsct A',
-    'Exsct B',
-    'Exsct C',
-    'Extrsct E'
-  ] %}
-    zone-sct
-
-  {% elif assign in [
-    'Exbpl A',
-    'Exbpl B',
-    'Exbpl C',
-    'Exbpl D',
-    'Exbpl E',
-    'Extrbpl F',
-    'Extrbpl G'
-  ] %}
-    zone-bpl
-
-  {% elif assign in [
-    'Extlc A',
-    'Extlc B',
-    'Extlc C',
-    'Extlc D',
-    'Extlc E',
-    'Extrtlc F'
-  ] %}
-    zone-tlc
-
-  {% elif assign in [
-    'Excwt A',
-    'Excwt B',
-    'Excwt C',
-    'Excwt D',
-    'Excwt E',
-    'Extrcwt F',
-    'Extrcwt G',
-    'Extrcwt H'
-  ] %}
-    zone-cwt
-
-  {% elif assign == 'Exspare A' %}
-    zone-spare
-
-  {% elif assign in [
-    'Kitsada Wiraphan',
-    'Poolsak Saenmee',
-    'Chawalit Bunrod'
-  ] %}
-    zone-bkk2
-
-  {% elif assign in [
-    'Sittikorn Pantanoo',
-    'Phongsakron Topradit',
-    'Preecha Ruamsungneon'
-  ] %}
-    zone-spk
-
-  {% elif assign in [
-    'Piriya Sripoon',
-    'Cherdchai Wandee',
-    'Piyanut Wattanonda'
-  ] %}
-    zone-ntb
-
-  {% elif assign in [
-    'Ruj Chalanun',
-    'Parinya Khoonkrong',
-    'Songwat Sintanarot',
-    'Boonsom Duangjun',
-    'Nares Vongkasigum'
-  ] %}
-    zone-ais
-
-  {% elif assign == 'Workforce BKK Pool' %}
-    zone-workforce
+  <td
+    class="zone zone-{{ row.zone|replace(' ','-') }}"
+    rowspan="{{ row.rowspan }}"
+  >
+    {{ row.zone }}
+  </td>
 
   {% endif %}
-"
->
-  {{ assign }}
-</td>
 
 
+  <!-- USER -->
+  <td class="user zone-user zone-{{ row.zone|replace(' ','-') }}">
+    {{ row.user }}
+  </td>
+
+
+  <!-- CONTACT -->
+  <td class="contact zone-contact zone-{{ row.zone|replace(' ','-') }}">
+
+    <input
+      class="input contact-input"
+      value="{{ row.contact|e }}"
+      data-user="{{ row.user|e }}"
+      placeholder="ชื่อ / เบอร์โทร"
+      readonly
+      title="คลิกเพื่อใส่รหัสก่อนแก้ไข Contact"
+    >
+
+    <span
+      class="save-state"
+      id="contact-state-{{ loop.index }}"
+    ></span>
+
+  </td>
+
+
+  <!-- STATUS: Job Count = 0 -> ว่าง, Job Count >= 1 -> Working -->
+  <td
+    class="work-status {{ 'working' if row.job_count|int > 0 else 'free' }}"
+  >
+    {{ 'Working' if row.job_count|int > 0 else 'ว่าง' }}
+  </td>
+
+
+  <!-- JOB COUNT -->
+  <td class="count">
+    {{ row.job_count }}
+  </td>
+
+
+  <!-- CURRENT STATUS -->
 <td
-  class="col-status
-  {% if 'created' in status|lower %}
-    status-created
-
-  {% elif 'transfered' in status|lower %}
-    status-transfered
-
-  {% elif 'on-site' in status|lower or 'onsite' in status|lower %}
-    status-onsite
-
-  {% elif 'departed' in status|lower %}
-    status-departed
-
-  {% elif 'accepted' in status|lower %}
-    status-accepted
-
-  {% elif 'assigned' in status|lower %}
-    status-assigned
-
-  {% elif 'held' in status|lower %}
-    status-held
-
+  class="status{% if not row.status_text|string|trim %} status-empty{% endif %}"
+  {% if row.status_text|string|trim %}
+    style="background:{{ row.status_color }}"
   {% endif %}
-"
-  title="{{ row.get('Reason by WF','')|e }}"
 >
-  {{ status }}
+  {{ row.status_text }}
 </td>
 
 
-<td class="col-jobid reason-cell">
+  <!-- REMARK -->
+<!-- REMARK -->
+<td class="remark">
 
-  {{ row.get(
-    'Job ID',
-    row.get(
-      'Job No',
-      row.get(
-        'JB No',
-        ''
-      )
-    )
-  ) }}
+  <textarea
+    class="input remark-input"
+    rows="1"
+    data-user="{{ row.user|e }}"
+    readonly
+    title="คลิกเพื่อใส่รหัสก่อนแก้ไข Remark"
+  >{{ row.remark|e }}</textarea>
 
-  <div class="reason-tooltip">
-    {{ row.get('Reason by WF','') }}
-  </div>
-
-</td>
-
-
-<td class="col-subsystem">
-  {% set ss = row.get('Sub System','')|string %}
-  <span class="subsystem-badge">{{ ss }}</span>
-</td>
-
-
-<td
-  class="col-priority
-  {% if priority|lower == 'critical' %}
-    priority-critical
-
-  {% elif priority|lower == 'major' %}
-    priority-major
-
-  {% elif priority|lower == 'minor' %}
-    priority-minor
-
-  {% endif %}
-"
->
-  {{ priority }}
-</td>
-
-
-<td class="col-district">
-  {{ row.get(
-    'District Name',
-    row.get(
-      'District',
-      row.get(
-        'DistrictName',
-        ''
-      )
-    )
-  ) }}
-</td>
-
-
-<td
-  class="col-zone
-  {% if 'Bangkok-ST2' in zone %}
-    area-st2
-
-  {% elif 'Bangkok-CWT' in zone %}
-    area-cwt
-
-  {% elif 'Bangkok-ONT' in zone %}
-    area-ont
-
-  {% elif 'Bangkok-TLC' in zone %}
-    area-tlc
-
-  {% endif %}
-"
->
-  {{ zone }}
-</td>
-
-
-<td
-  class="col-title
-  {% if 'site down' in title|lower %}
-    title-site-down
-
-  {% elif 'optic los' in title|lower %}
-    title-los
-
-  {% elif 'down' in title|lower %}
-    title-down
-
-  {% elif 'bbu' in title|lower %}
-    title-bbu
-
-  {% elif 'rru' in title|lower %}
-    title-rru
-
-  {% endif %}
-"
->
-  {{ title }}
-</td>
-
-
-<td class="col-createtime">
-
-  {{ row.get(
-    'Create Time',
-    row.get(
-      'Created Time',
-      row.get(
-        'Create Date',
-        ''
-      )
-    )
-  ) }}
+  <span
+    class="save-state"
+    id="remark-state-{{ loop.index }}"
+  ></span>
 
 </td>
 
+
+  <!-- AREA -->
+  <td class="area zone-area zone-{{ row.zone|replace(' ','-') }}">
+    <input class="input area-input" style="width:100%;box-sizing:border-box" aria-label="Area {{ row.user|e }}" data-user="{{ row.user|e }}" value="{{ row.area|e }}" readonly placeholder="ระบุ Area" title="คลิกเพื่อแก้ไข Area">
+    <small role="status" style="display:block;font-size:11px;color:#17804a"></small>
+  </td>
 
 </tr>
+{% endif %}
 
 {% endfor %}
 
@@ -1210,6 +716,51 @@ tbody tr:nth-child(even){background:#fbfdf9;}tbody tr:hover{background:#eef8e6!i
 </div>
 
 
+<!-- =========================
+     MOBILE DASHBOARD CARDS
+========================= -->
+<div class="mobile-dashboard">
+{% for row in data %}
+{% if row.zone not in ['BKK2','SPK','NTB','AIS'] %}
+  <div class="mobile-card">
+    <div class="mobile-card-head">
+      <div class="mobile-card-user">{{ row.user }}</div>
+      <div class="mobile-card-zone zone-{{ row.zone|replace(' ','-') }}">{{ row.zone }}</div>
+    </div>
+    <div class="mobile-card-grid">
+      <div class="mobile-field">
+        <div class="mobile-label">สถานะการทำงาน</div>
+        <div class="mobile-value"><span class="mobile-status {{ 'working' if row.job_count|int > 0 else 'free' }}">{{ 'Working' if row.job_count|int > 0 else 'ว่าง' }}</span></div>
+      </div>
+      <div class="mobile-field">
+        <div class="mobile-label">Job Count</div>
+        <div class="mobile-count">{{ row.job_count }}</div>
+      </div>
+      <div class="mobile-field full">
+        <div class="mobile-label">Current Status</div>
+        <div class="mobile-value"><span class="mobile-status" {% if row.status_text|string|trim %}style="background:{{ row.status_color }}"{% endif %}>{{ row.status_text or '-' }}</span></div>
+      </div>
+      <div class="mobile-field full">
+        <div class="mobile-label">Contact / เบอร์ติดต่อ</div>
+        <input class="input contact-input" value="{{ row.contact|e }}" data-user="{{ row.user|e }}" placeholder="ชื่อ / เบอร์โทร" readonly title="คลิกเพื่อใส่รหัสก่อนแก้ไข Contact">
+        <span class="save-state mobile-contact-state"></span>
+      </div>
+      <div class="mobile-field full">
+        <div class="mobile-label">Remark</div>
+        <textarea class="input remark-input" rows="2" data-user="{{ row.user|e }}" readonly title="คลิกเพื่อใส่รหัสก่อนแก้ไข Remark">{{ row.remark|e }}</textarea>
+        <span class="save-state mobile-remark-state"></span>
+      </div>
+      <div class="mobile-field full">
+        <div class="mobile-label">Area</div>
+        <input class="input area-input" style="width:100%;box-sizing:border-box" aria-label="Area {{ row.user|e }}" data-user="{{ row.user|e }}" value="{{ row.area|e }}" readonly placeholder="ระบุ Area" title="คลิกเพื่อแก้ไข Area">
+    <small role="status" style="display:block;font-size:11px;color:#17804a"></small>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endfor %}
+</div>
+
 <script>
 
 /* ==========================================
@@ -1218,59 +769,44 @@ tbody tr:nth-child(even){background:#fbfdf9;}tbody tr:hover{background:#eef8e6!i
 
 const REFRESH_SECONDS = 300;
 
-let refreshRemaining =
-  REFRESH_SECONDS;
+let refreshRemaining = REFRESH_SECONDS;
 
 let refreshPaused =
-  localStorage.getItem(
-    'jobRefreshPaused'
-  ) === '1';
-
+  localStorage.getItem('jobRefreshPaused') === '1';
 
 const countdown =
-  document.getElementById(
-    'refreshCountdown'
-  );
+  document.getElementById('refreshCountdown');
 
 const toggle =
-  document.getElementById(
-    'refreshToggle'
-  );
+  document.getElementById('refreshToggle');
 
 
 function renderRefresh(){
 
-  const m =
+  const minutes =
     String(
-      Math.floor(
-        refreshRemaining / 60
-      )
+      Math.floor(refreshRemaining / 60)
     ).padStart(2,'0');
 
-
-  const s =
+  const seconds =
     String(
       refreshRemaining % 60
     ).padStart(2,'0');
 
-
   countdown.textContent =
     refreshPaused
       ? 'หยุด'
-      : `${m}:${s}`;
+      : `${minutes}:${seconds}`;
 
-
-  toggle.textContent =
-    refreshPaused
-      ? '▶ เริ่ม'
-      : '⏸ หยุด';
-
+  toggle.innerHTML = refreshPaused
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>';
+  toggle.setAttribute('aria-label', refreshPaused ? 'เริ่มรีเฟรชอัตโนมัติ' : 'หยุดรีเฟรชอัตโนมัติ');
 
   toggle.classList.toggle(
     'paused',
     refreshPaused
   );
-
 }
 
 
@@ -1278,31 +814,21 @@ toggle.addEventListener(
   'click',
   () => {
 
-    refreshPaused =
-      !refreshPaused;
-
+    refreshPaused = !refreshPaused;
 
     localStorage.setItem(
       'jobRefreshPaused',
-      refreshPaused
-        ? '1'
-        : '0'
+      refreshPaused ? '1' : '0'
     );
-
 
     if(
       !refreshPaused &&
       refreshRemaining <= 0
     ){
-
-      refreshRemaining =
-        REFRESH_SECONDS;
-
+      refreshRemaining = REFRESH_SECONDS;
     }
 
-
     renderRefresh();
-
   }
 );
 
@@ -1313,22 +839,18 @@ renderRefresh();
 setInterval(
   () => {
 
-    if(refreshPaused){
+    if(refreshPaused || document.querySelector('.area-input:focus, .area-input[data-dirty]')){
       return;
     }
-
 
     refreshRemaining--;
 
-
     if(refreshRemaining <= 0){
 
-      location.reload();
+      window.location.reload();
 
       return;
-
     }
-
 
     renderRefresh();
 
@@ -1338,674 +860,407 @@ setInterval(
 
 
 /* ==========================================
-   DATE / AGE
+   SAVE CONTACT / REMARK
 ========================================== */
 
-function parseDateTime(raw){
+async function saveTeamField(
+  url,
+  user,
+  value,
+  stateEl
+){
 
-  if(!raw){
-    return null;
-  }
+  stateEl.classList.remove(
+    'save-error'
+  );
 
-
-  let s =
-    String(raw).trim();
-
-
-  let d =
-    new Date(s);
-
-
-  if(!isNaN(d.getTime())){
-    return d;
-  }
+  stateEl.textContent =
+    'กำลังบันทึก...';
 
 
-  let m =
-    s.match(
-      /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/
+  try{
+
+    const field =
+      url.includes('remark')
+        ? 'remark'
+        : 'contact';
+
+
+    const response =
+      await fetch(
+        url,
+        {
+          method:'POST',
+
+          headers:{
+            'Content-Type':
+              'application/json'
+          },
+
+          body:JSON.stringify({
+            user:user,
+            [field]:value
+          })
+        }
+      );
+
+
+    const result =
+      await response.json();
+
+
+    if(
+      !response.ok ||
+      !result.success
+    ){
+
+      throw new Error(
+        result.message ||
+        'save failed'
+      );
+
+    }
+
+
+    stateEl.textContent =
+      'บันทึกแล้ว';
+
+
+    clearTimeout(
+      stateEl._timer
     );
 
 
-  if(m){
-
-    let day =
-      +m[1];
-
-    let mon =
-      +m[2] - 1;
-
-    let year =
-      +m[3];
-
-    let hh =
-      +(m[4] || 0);
-
-    let mm =
-      +(m[5] || 0);
-
-    let ss =
-      +(m[6] || 0);
+    stateEl._timer =
+      setTimeout(
+        () => {
+          stateEl.textContent = '';
+        },
+        1800
+      );
 
 
-    return new Date(
-      year,
-      mon,
-      day,
-      hh,
-      mm,
-      ss
+  }catch(error){
+
+    stateEl.textContent =
+      'บันทึกไม่สำเร็จ';
+
+    stateEl.classList.add(
+      'save-error'
     );
 
   }
-
-
-  return null;
 
 }
 
 
 /* ==========================================
-   UPDATE AGE
+   CONTACT EVENTS
 ========================================== */
 
-function updateAge(){
+document
+  .querySelectorAll('.contact-input')
+  .forEach(
+    (element,index) => {
 
-  const now =
-    new Date();
+      element.addEventListener(
+        'change',
+        () => {
 
+          const state =
+            element.closest('.mobile-card')?.querySelector('.mobile-contact-state') ||
+            document.getElementById('contact-state-' + (index + 1));
 
-  document
-    .querySelectorAll('.age-cell')
-    .forEach(
-      cell => {
-
-        const dt =
-          parseDateTime(
-            cell.dataset.time
+          saveTeamField(
+            '/save_contact',
+            element.dataset.user,
+            element.value,
+            state
           );
 
+        }
+      );
 
-        const p =
-          (
-            cell.dataset.priority ||
-            ''
-          )
-          .toLowerCase()
-          .trim();
+    }
+  );
 
 
-        cell.classList.remove(
-          'blink-red'
+/* ==========================================
+   CONTACT / REMARK PASSWORD PROTECTION
+========================================== */
+
+/* ===== ตั้งรหัสตรงนี้ ===== */
+const EDIT_PASSWORD = '1234';
+
+/*
+  เริ่มต้นทุกครั้งที่เปิดหน้าใหม่
+  ต้องใส่รหัสใหม่
+*/
+let editUnlocked = false;
+
+
+/* ==========================================
+   ขอรหัสผ่าน
+========================================== */
+
+function unlockEditing(element){
+
+  if(editUnlocked){
+    element.removeAttribute('readonly');
+    element.focus();
+    return true;
+  }
+
+  const password = prompt(
+    'กรุณาใส่รหัสเพื่อแก้ไข Contact / Remark / Area'
+  );
+
+  if(password === null){
+    return false;
+  }
+
+  if(password !== EDIT_PASSWORD){
+
+    alert('รหัสไม่ถูกต้อง');
+
+    return false;
+  }
+
+  /* รหัสถูกต้อง */
+  editUnlocked = true;
+
+  /* ปลดล็อก Contact */
+  document
+    .querySelectorAll('.contact-input')
+    .forEach(input => {
+      input.removeAttribute('readonly');
+    });
+
+  /* ปลดล็อก Remark */
+  document
+    .querySelectorAll('.remark-input')
+    .forEach(input => {
+      input.removeAttribute('readonly');
+    });
+
+  element.focus();
+
+  return true;
+}
+
+
+/* ==========================================
+   CONTACT EVENTS
+========================================== */
+
+document
+  .querySelectorAll('.contact-input')
+  .forEach((element,index) => {
+
+    /* เริ่มต้นเป็น readonly */
+    element.setAttribute('readonly','readonly');
+
+
+    /*
+      คลิก Contact
+    */
+    element.addEventListener(
+      'mousedown',
+      (event) => {
+
+        if(!editUnlocked){
+
+          event.preventDefault();
+
+          unlockEditing(element);
+
+        }
+
+      }
+    );
+
+
+    /*
+      กรณีใช้ Tab / Keyboard
+    */
+    element.addEventListener(
+      'focus',
+      () => {
+
+        if(!editUnlocked){
+
+          element.blur();
+
+          unlockEditing(element);
+
+        }
+
+      }
+    );
+
+
+    /*
+      Save Contact
+    */
+    element.addEventListener(
+      'change',
+      () => {
+
+        if(!editUnlocked){
+          return;
+        }
+
+        const state =
+          document.getElementById(
+            'contact-state-' +
+            (index + 1)
+          );
+
+        saveTeamField(
+          '/save_contact',
+          element.dataset.user,
+          element.value,
+          state
         );
 
-
-        if(!dt){
-
-          cell.textContent =
-            '-';
-
-          return;
-
-        }
-
-
-        const h =
-          (
-            now - dt
-          ) / 3600000;
-
-
-        if(h < 0){
-
-          cell.textContent =
-            '0H 00m';
-
-          return;
-
-        }
-
-
-        const mins =
-          Math.floor(
-            h * 60
-          );
-
-
-        const days =
-          Math.floor(
-            mins / 1440
-          );
-
-
-        const hours =
-          Math.floor(
-            (mins % 1440) / 60
-          );
-
-
-        const minutes =
-          mins % 60;
-
-
-        cell.textContent =
-          days
-            ? `${days}D ${hours}H ${String(minutes).padStart(2,'0')}m`
-            : `${hours}H ${String(minutes).padStart(2,'0')}m`;
-
-
-        cell.style.background =
-          '';
-
-        cell.style.color =
-          '#000';
-
-
-        /* =========================
-           CRITICAL
-           เกิน 24 ชั่วโมง = กระพริบ
-        ========================= */
-
-        if(p === 'critical'){
-
-          if(h > 24){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-            cell.classList.add(
-              'blink-red'
-            );
-
-          }
-
-          else if(h >= 6){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-          }
-
-          else if(h >= 3){
-
-            cell.style.background =
-              '#ffc7ce';
-
-          }
-
-        }
-
-
-        /* =========================
-           MAJOR
-           เกิน 24 ชั่วโมง = กระพริบ
-        ========================= */
-
-        else if(p === 'major'){
-
-          if(h > 24){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-            cell.classList.add(
-              'blink-red'
-            );
-
-          }
-
-          else if(h >= 18){
-
-            cell.style.background =
-              '#f00';
-
-            cell.style.color =
-              '#fff';
-
-          }
-
-          else if(h >= 10){
-
-            cell.style.background =
-              '#ffc7ce';
-
-          }
-
-        }
-
       }
     );
 
-}
-
-
-updateAge();
-
-
-setInterval(
-  updateAge,
-  60000
-);
-
-
-/* ==========================================
-   FILTER
-========================================== */
-
-const filterState = {
-  zone:'',
-  priority:'',
-  subsystem:'',
-  search:''
-};
-
-/* ==========================================
-   SUB SYSTEM GROUPS
-   MBB = Transmission-OSP
-   EDS = EDS-OSP, ETS-OSP, EDS SW NODE-OSP, EDS IPLC-OSP
-   FBB = FTTB-OSP, FTTH-OSP, FTTX-OSP, Splitter-OSP
-========================================== */
-
-const subsystemGroups = {
-  mbb: [
-    'transmission-osp'
-  ],
-  eds: [
-    'eds-osp',
-    'ets-osp',
-    'eds sw node-osp',
-    'eds iplc-osp'
-  ],
-  fbb: [
-    'fttb-osp',
-    'ftth-osp',
-    'fttx-osp',
-    'splitter-osp'
-  ]
-};
-
-function normalizeSubsystem(value){
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g,' ');
-}
-
-function getSubsystemGroup(value){
-  const normalized = normalizeSubsystem(value);
-
-  for(const [group, values] of Object.entries(subsystemGroups)){
-    if(values.includes(normalized)){
-      return group;
-    }
-  }
-
-  return '';
-}
-
-
-function applyFilters(){
-
-  document
-    .querySelectorAll('.job-row')
-    .forEach(
-      row => {
-
-        const okZone =
-          !filterState.zone ||
-          (
-            row.dataset.zone || ''
-          )
-          .toLowerCase()
-          .includes(
-            filterState.zone
-              .toLowerCase()
-          );
-
-
-        const okPriority =
-          !filterState.priority ||
-          row.dataset.priority ===
-            filterState.priority;
-
-        const okSubsystem =
-          !filterState.subsystem ||
-          getSubsystemGroup(row.dataset.subsystem) ===
-            filterState.subsystem;
-
-
-        const okSearch =
-          !filterState.search ||
-          row.innerText
-            .toLowerCase()
-            .includes(
-              filterState.search
-            );
-
-
-        row.style.display =
-          (
-            okZone &&
-            okPriority &&
-            okSubsystem &&
-            okSearch
-          )
-            ? ''
-            : 'none';
-
-      }
-    );
-
-
-  updateSummary();
-
-}
-
-
-/* ==========================================
-   SUMMARY
-========================================== */
-
-function updateSummary(){
-
-  let c = 0;
-  let m = 0;
-  let n = 0;
-  let t = 0;
-
-
-  document
-    .querySelectorAll('.job-row')
-    .forEach(
-      r => {
-
-        if(
-          r.style.display === 'none'
-        ){
-          return;
-        }
-
-
-        t++;
-
-
-        if(
-          r.dataset.priority ===
-          'critical'
-        ){
-
-          c++;
-
-        }
-
-        else if(
-          r.dataset.priority ===
-          'major'
-        ){
-
-          m++;
-
-        }
-
-        else if(
-          r.dataset.priority ===
-          'minor'
-        ){
-
-          n++;
-
-        }
-
-      }
-    );
-
-
-  document.getElementById(
-    'criticalCount'
-  ).textContent =
-    `Critical: ${c}`;
-
-
-  document.getElementById(
-    'majorCount'
-  ).textContent =
-    `Major: ${m}`;
-
-
-  document.getElementById(
-    'minorCount'
-  ).textContent =
-    `Minor: ${n}`;
-
-
-  document.getElementById(
-    'totalJobsCount'
-  ).textContent =
-    `Total Jobs: ${t}`;
-
-}
-
-
-function updateSubsystemCounts(){
-  const counts = {mbb:0, eds:0, fbb:0};
-
-  document.querySelectorAll('.job-row').forEach(row => {
-    const group = getSubsystemGroup(row.dataset.subsystem);
-    if(group){
-      counts[group]++;
-    }
   });
 
-  Object.keys(counts).forEach(group => {
-    const el = document.getElementById(group + 'Count');
-    if(el) el.textContent = counts[group];
+
+/* ==========================================
+   REMARK EVENTS
+========================================== */
+
+document
+  .querySelectorAll('.remark-input')
+  .forEach((element,index) => {
+
+    /* เริ่มต้นเป็น readonly */
+    element.setAttribute('readonly','readonly');
+
+
+    /*
+      คลิก Remark
+    */
+    element.addEventListener(
+      'mousedown',
+      (event) => {
+
+        if(!editUnlocked){
+
+          event.preventDefault();
+
+          unlockEditing(element);
+
+        }
+
+      }
+    );
+
+
+    /*
+      กรณีใช้ Tab / Keyboard
+    */
+    element.addEventListener(
+      'focus',
+      () => {
+
+        if(!editUnlocked){
+
+          element.blur();
+
+          unlockEditing(element);
+
+        }
+
+      }
+    );
+
+
+    /*
+      Save Remark
+    */
+    element.addEventListener(
+      'change',
+      () => {
+
+        if(!editUnlocked){
+          return;
+        }
+
+        const state =
+          document.getElementById(
+            'remark-state-' +
+            (index + 1)
+          );
+
+        saveTeamField(
+          '/save_remark',
+          element.dataset.user,
+          element.value,
+          state
+        );
+
+      }
+    );
+
+  });
+
+const areaFields = [...document.querySelectorAll('.area-input')];
+for (const field of areaFields) {
+  const status = field.nextElementSibling;
+  field.addEventListener('click', () => {
+    if (field.readOnly && !field.busy) unlockEditing(field);
+  });
+  field.addEventListener('input', () => {
+    field.dataset.dirty = '1';
+    status.textContent = '';
+  });
+  field.addEventListener('keydown', event => {
+    if (event.isComposing || field.readOnly) return;
+    if (event.key === 'Escape') field.value = field.defaultValue;
+    if (['Enter','Escape'].includes(event.key)) {
+      event.preventDefault();
+      field.blur();
+    }
+  });
+  field.addEventListener('blur', async () => {
+    if (field.busy || field.readOnly) return;
+    if (field.value === field.defaultValue) {
+      delete field.dataset.dirty;
+      status.textContent = '';
+      return;
+    }
+    const user = field.dataset.user;
+    const peers = areaFields.filter(item => item.dataset.user === user);
+    peers.forEach(item => {item.busy = true; item.readOnly = true;});
+    field.dataset.dirty = '1';
+    status.classList.remove('save-error');
+    status.textContent = 'กำลังบันทึก…';
+    try {
+      const response = await fetch('/save_area', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({user, area:field.value})
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (!result.success) throw Error();
+      peers.forEach(item => {
+        item.value = item.defaultValue = result.area;
+        delete item.dataset.dirty;
+        item.nextElementSibling.textContent = '';
+      });
+      status.textContent = 'บันทึกแล้ว';
+    } catch {
+      status.classList.add('save-error');
+      status.textContent = 'บันทึกไม่สำเร็จ คลิกช่องแล้วกด Enter เพื่อลองอีกครั้ง';
+    } finally {
+      peers.forEach(item => {item.busy = false; item.readOnly = false;});
+    }
   });
 }
-
-
-/* ==========================================
-   FILTER BUTTONS
-========================================== */
-
-document
-  .querySelectorAll('.subsystem-filter')
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-          filterState.subsystem =
-            filterState.subsystem === b.dataset.subsystemGroup
-              ? ''
-              : b.dataset.subsystemGroup;
-
-          applyFilters();
-        }
-      )
-  );
-
-document
-  .querySelectorAll(
-    '.zone-filter'
-  )
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-
-          filterState.zone =
-            filterState.zone ===
-            b.dataset.zone
-              ? ''
-              : b.dataset.zone;
-
-
-          applyFilters();
-
-        }
-      )
-  );
-
-
-document
-  .querySelectorAll(
-    '.priority-filter'
-  )
-  .forEach(
-    b =>
-      b.addEventListener(
-        'click',
-        () => {
-
-          filterState.priority =
-            filterState.priority ===
-            b.dataset.priority
-              ? ''
-              : b.dataset.priority;
-
-
-          applyFilters();
-
-        }
-      )
-  );
-
-
-document
-  .getElementById(
-    'showAllBtn'
-  )
-  .addEventListener(
-    'click',
-    () => {
-
-      filterState.zone = '';
-      filterState.priority = '';
-      filterState.subsystem = '';
-      filterState.search = '';
-
-
-      document.getElementById(
-        'searchInput'
-      ).value = '';
-
-
-      applyFilters();
-
-    }
-  );
-
-
-document
-  .getElementById(
-    'searchInput'
-  )
-  .addEventListener(
-    'input',
-    e => {
-
-      filterState.search =
-        e.target.value
-          .toLowerCase()
-          .trim();
-
-
-      applyFilters();
-
-    }
-  );
-
-
-/* ==========================================
-   ACTIVE FILTER
-========================================== */
-
-function updateActiveFilters(){
-
-  const activeText = document.getElementById('activeFilterText');
-  if(activeText){
-    const parts = [];
-    if(filterState.subsystem){
-      const names = {mbb:'MBB', eds:'EDS', fbb:'FBB'};
-      parts.push('Sub System: ' + (names[filterState.subsystem] || filterState.subsystem));
-    }
-    if(filterState.priority) parts.push('Priority: ' + filterState.priority.toUpperCase());
-    if(filterState.zone) parts.push('Zone: ' + filterState.zone);
-    if(filterState.search) parts.push('ค้นหา: ' + filterState.search);
-    activeText.textContent = parts.length ? 'กรอง: ' + parts.join(' • ') : 'แสดงทั้งหมด';
-  }
-
-  document
-    .querySelectorAll(
-      '.priority-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.priority ===
-            filterState.priority
-        )
-    );
-
-
-  document
-    .querySelectorAll(
-      '.subsystem-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.subsystemGroup ===
-            filterState.subsystem
-        )
-    );
-
-
-  document
-    .querySelectorAll(
-      '.zone-filter'
-    )
-    .forEach(
-      b =>
-        b.classList.toggle(
-          'active',
-          b.dataset.zone ===
-            filterState.zone
-        )
-    );
-
-}
-
-
-const oldApplyFilters =
-  applyFilters;
-
-
-applyFilters =
-  function(){
-
-    oldApplyFilters();
-
-    updateActiveFilters();
-
-  };
-
-
-updateSubsystemCounts();
-updateSummary();
-
 </script>
 
 </body>
