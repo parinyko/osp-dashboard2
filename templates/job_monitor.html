@@ -455,6 +455,71 @@ tbody tr:hover{
 }
 @media(max-width:700px){.jh-tools:has(.jm-upload-row){display:flex;padding:6px 10px}.jh-tools:has(.jm-upload-row)>:not(.jm-upload-row){display:none!important}.jm-upload-row{width:100%}}
 </style>
+{% if mode != 'all' %}
+<script>
+try {
+ if(localStorage.getItem('jobMonitorTheme')==='dark') document.documentElement.dataset.jm='dark';
+} catch {}
+</script>
+<style>
+#jmMode{display:inline-grid;place-items:center;box-sizing:border-box;flex:none;width:36px;height:36px;padding:0;border:1px solid #d8e6cf;border-radius:50%;background:#fff;color:#ed9600;cursor:pointer;box-shadow:0 2px 6px #1625121c;vertical-align:middle;position:relative;z-index:3}
+#jmMode:hover{box-shadow:0 0 0 3px #88bc6570}
+#jmMode:focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+#jmMode svg{display:block;width:22px;height:22px;color:inherit}
+#jmMode .moon,html[data-jm=dark] #jmMode .sun{display:none}
+html[data-jm=dark] #jmMode .moon{display:block}
+html[data-jm=dark] #jmMode{background:#293e54;border-color:#50657a;color:#ffdb58}
+#jmBar{position:relative}
+#jmBar #jmMode{position:absolute;right:60px;top:50%;transform:translateY(-50%);z-index:1000}
+html[data-jm=dark]{color-scheme:dark;--bg:#0e1927;--panel:#172636;--edge:#34485c;--ink:#ecf4fb;--muted:#bfd0df;background:var(--bg)}
+html[data-jm=dark] :is(body,.table-container,.jh){background:var(--bg);color:var(--ink);border-color:var(--edge)}
+html[data-jm=dark] #jmBar{background:linear-gradient(110deg,#1c3245,#142131)}
+html[data-jm=dark] #jmBar :is(div,header,section,nav,ul,li,span,strong,b,p,small,h1,h2){background-color:transparent!important;background-image:none!important;color:var(--ink)!important;border-color:var(--edge)!important}
+html[data-jm=dark] #jmBar :is(a,button:not(#jmMode),summary,[role=menu],[role=dialog],dialog,form,details){background:#23374a!important;color:var(--ink)!important;border-color:#40566c!important}
+html[data-jm=dark] #jmBar :is(a:hover,a[href$="/job_monitor"],button:not(#jmMode):hover){background:#27523e!important}
+html[data-jm=dark] #jmBar div:is([class*="dropdown"],[class*="menu"],[class*="panel"],[class*="popover"]){background:#192a3c!important}
+html[data-jm=dark] .jh-kpis,html[data-jm=dark] .jh-meter{background:var(--edge)}
+html[data-jm=dark] :is(.jh-kpi,.jh-zones,.jh-tools,.jm-upload-row){background:var(--panel);color:var(--ink);border-color:var(--edge)}
+html[data-jm=dark] :is(.jh-zone,.jh-search,.jh-seg,.jh-tool:not(.primary),.jh-refresh,.jh-refresh button:not(.paused),.jm-upload input[type=file]){background:#1c3042;color:var(--ink);border-color:#40576d}
+html[data-jm=dark] :is(.jh-zone .v,.jh-search input,.jh-refresh b,.jh-seg button,.jm-upload label){color:var(--ink)}
+html[data-jm=dark] :is(.jh-kpi .t,.jh-kpi small,.jh-zone .t,.jh-seg .lbl,.jh-seg .n,.jh-active){color:var(--muted)}
+html[data-jm=dark] .jh-search input::placeholder{color:#b6c9da}
+html[data-jm=dark] :is(.jh-kpi,.jh-zone,.jh-seg button,.jh-tool:not(.primary)):is(:hover,.active){background:#294457;color:white}
+html[data-jm=dark] .jh-kpi{--c:#e1edf9!important}
+html[data-jm=dark] .jh-kpi[data-priority=critical]{--c:#ff898c!important}
+html[data-jm=dark] .jh-kpi[data-priority=major]{--c:#ffab64!important}
+html[data-jm=dark] .jh-kpi[data-priority=minor]{--c:#ffda65!important}
+html[data-jm=dark] .job-msg{color:#93eab2}
+html[data-jm=dark] .job-msg.error{color:#ff9e9e}
+html[data-jm=dark] table{background:#112131;color:#e2edf7}
+html[data-jm=dark] thead th{background:linear-gradient(#285f43,#19462f);color:#fff;border-color:#456756}
+html[data-jm=dark] tbody tr:nth-child(even){background:#192c3d}
+html[data-jm=dark] tbody tr:hover{background:#28445a!important}
+html[data-jm=dark] td{border-color:#304456}
+html[data-jm=dark] .age-cell:not([style*="background"]){color:#e2edf7!important}
+html[data-jm=dark] .subsystem-badge{background:#214536;color:#bdedc6;border-color:#397151}
+html[data-jm=dark] :is(.status-accepted,.status-assigned,.area-st2,.title-site-down,.title-down,.title-los){background:#602e40!important;color:#ffdce1}
+html[data-jm=dark] :is(.status-onsite,.area-tlc,.title-bbu,.title-rru){background:#17483d!important;color:#ceffe6}
+html[data-jm=dark] :is(.status-held,.area-cwt){background:#174364;color:#dbf3ff}
+html[data-jm=dark] :is(.status-departed,.area-ont){background:#544224;color:#fff0be}
+html[data-jm=dark] :is(.priority-major,.priority-minor){color:#171c20}
+html[data-jm=dark] .priority-critical{background:#ba343e;color:white}
+html[data-jm=dark] .col-assign.zone-dmp{background:color-mix(in srgb,#ead7cc 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-origin{background:color-mix(in srgb,#c7cfde 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-sct{background:color-mix(in srgb,#ebc5a7 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-bpl{background:color-mix(in srgb,#a9c98e 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-tlc{background:color-mix(in srgb,#eedb95 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-cwt{background:color-mix(in srgb,#aab9d8 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-eds{background:color-mix(in srgb,#ecd991 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-spare{background:color-mix(in srgb,#d984dc 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-bkk2{background:color-mix(in srgb,#e9c4a9 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-spk{background:color-mix(in srgb,#aab9d8 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-ntb{background:color-mix(in srgb,#ffc000 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-ais{background:color-mix(in srgb,#92d050 24%,#102033);color:#f6faff}
+html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff00 24%,#102033);color:#f6faff}
+
+</style>
+{% endif %}
 </head>
 
 <body>
@@ -478,7 +543,43 @@ tbody tr:hover{
 <div class="jh">
   {% if mode == 'all' %}{% set ab_page = 'all' %}{% set ab_title = 'All Jobs' %}{% set ab_icon = 'list' %}{% set ab_sub = 'งานค้างทุก Sub System · เลือกได้หลายอัน' %}
   {% else %}{% set ab_page = 'jobs' %}{% set ab_title = 'Job Monitor' %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
+  {% if mode != 'all' %}<div id="jmBar">{% endif %}
   {% include "_app_bar.html" %}
+{% if mode != 'all' %}
+<button type="button" id="jmMode" aria-label="โหมดกลางคืน" aria-pressed="false">
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.7 14.1A10 10 0 0 1 9.9 2.3a10 10 0 1 0 11.8 11.8Z"/></svg>
+</button>
+</div>
+<script>
+(()=>{
+ const root=document.documentElement,btn=document.getElementById('jmMode'),bar=document.getElementById('jmBar');
+ function apply(dark){
+   root.dataset.jm=dark?'dark':'light';
+   btn.setAttribute('aria-pressed',String(dark));
+   btn.title=dark?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';
+ }
+ apply(root.dataset.jm==='dark');
+ btn.addEventListener('click',()=>{
+   apply(root.dataset.jm!=='dark');
+   try{localStorage.setItem('jobMonitorTheme',root.dataset.jm)}catch{}
+ });
+ function place(){
+   const box=bar.getBoundingClientRect();
+   const profile=[...bar.querySelectorAll('button,a,summary,[role="button"]')].filter(el=>el!==btn)
+    .map(el=>el.getBoundingClientRect()).filter(r=>r.width>=20&&r.width<=54&&r.height>18&&r.right>box.right-55&&r.top>=box.top-1&&r.bottom<=box.bottom+1)
+    .sort((a,b)=>b.right-a.right)[0];
+   if(profile){
+    btn.style.right=(box.right-profile.left+9)+'px';
+    btn.style.top=(profile.top-box.top+profile.height/2)+'px';
+   }
+ }
+ place();
+ if(window.ResizeObserver)new ResizeObserver(place).observe(bar);
+ window.addEventListener('resize',place);
+})();
+</script>
+{% endif %}
 
 
   <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
