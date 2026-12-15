@@ -429,12 +429,21 @@ tbody tr:hover{
   }
 }
 
-#jobUpload{margin:auto;border:1px solid #cfe0c5;border-radius:16px;padding:22px;color:#21441e;width:min(410px,92vw);box-sizing:border-box}
-#jobUpload::backdrop{background:#162e2270}
-#jobUpload input{display:block;padding:10px;width:100%;box-sizing:border-box;margin:15px 0;background:#f6fbf5;border:1px solid #cfe0c5;border-radius:9px}
-.job-msg{padding:6px 18px;color:#276218;background:#f1faec;overflow-wrap:anywhere}
-.job-msg.error{color:#ae2817;background:#fff1ed}
-@media(max-width:700px){.jh-tools:has(#uploadBtn){display:flex;padding:5px 10px;justify-content:flex-end}.jh-tools:has(#uploadBtn)>:not(#uploadBtn){display:none!important}}
+.st-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;margin-bottom:0;background:#fff;border-bottom:1px solid #D6E6CE;
+  font-family:"IBM Plex Sans Thai",Tahoma,sans-serif;color:#315A28;font-size:13px}
+.st-tools svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st-upload{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.st-upload label{font-weight:600}
+.st-upload input[type=file]{height:34px;padding:4px 6px;border:1px solid #CFE0C5;border-radius:9px;background:#F7FBF5;color:#637361;font:inherit;font-size:12.5px;max-width:260px}
+.st-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #CFE0C5;border-radius:9px;background:#fff;color:#315A28;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.st-btn.primary{background:#4F8F18;border-color:#4F8F18;color:#fff}
+.st-btn.primary:hover{background:#467F15}
+
+.st-upload{min-width:0;max-width:100%}
+.st-upload input[type=file]{min-width:0;box-sizing:border-box}
+.job-msg{color:#276218;overflow-wrap:anywhere}
+.job-msg.error{color:#ae2817}
+@media(max-width:700px){.st-tools{padding:6px 10px}.st-upload{width:100%}.st-upload input[type=file]{flex:1 1 130px}}
 </style>
 </head>
 
@@ -460,6 +469,19 @@ tbody tr:hover{
   {% if mode == 'all' %}{% set ab_page = 'all' %}{% set ab_title = 'All Jobs' %}{% set ab_icon = 'list' %}{% set ab_sub = 'งานค้างทุก Sub System · เลือกได้หลายอัน' %}
   {% else %}{% set ab_page = 'jobs' %}{% set ab_title = 'Job Monitor' %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
   {% include "_app_bar.html" %}
+{% if mode != 'all' %}
+<div class="st-tools">
+  <form class="st-upload" action="/job_monitor" method="post" enctype="multipart/form-data">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+    <label for="excelFile">อัปโหลด Excel</label>
+    <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
+    <button class="st-btn primary" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Upload / Update</button>
+  </form>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+  <span role="status" class="job-msg {{ category }}">{{ message|e }}</span>
+  {% endfor %}
+</div>
+{% endif %}
 
   <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
     <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
@@ -521,27 +543,8 @@ tbody tr:hover{
       <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
     </span>
     <a class="jh-tool" href="https://script.google.com/macros/s/AKfycbxrLAv4qHBnri9y48ClB08sXiYdQ81-zF63TMkozR2norOQcxR3xHpB0YgRfrlBJAym/exec" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg>เช็กน้ำท่วม</a>
-    {% if mode != 'all' %}
-    <button class="jh-tool" type="button" id="uploadBtn" onclick="document.getElementById('jobUpload').showModal()"><svg class="i" style="transform:rotate(180deg)" aria-hidden="true"><use href="#i-down"/></svg>Upload Excel</button>
-    {% endif %}
     <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
   </div>
-  {% if mode != 'all' %}
-  {% for category, message in get_flashed_messages(with_categories=true) %}
-  <div role="status" class="job-msg {{ category }}">{{ message|e }}</div>
-  {% endfor %}
-  <dialog id="jobUpload" aria-labelledby="uploadTitle" onclose="this.querySelector('form').reset()">
-    <form action="/job_monitor" method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button[type=submit]').disabled=true;this.querySelector('button[type=submit]').textContent='กำลังอัปโหลด…'">
-      <strong id="uploadTitle">อัปโหลด Excel · Job Monitor</strong>
-      <p style="margin:8px 0;font-size:14px">เลือกไฟล์ .xlsx หรือ .xls เพื่ออัปเดตข้อมูลร่วมกับ Dashboard</p>
-      <input aria-label="เลือกไฟล์ Excel" type="file" name="file" accept=".xlsx,.xls" required>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="jh-tool" type="button" onclick="this.closest('dialog').close()">ยกเลิก</button>
-        <button class="jh-tool primary" type="submit">อัปโหลด</button>
-      </div>
-    </form>
-  </dialog>
-  {% endif %}
 </div>
 
 
@@ -1030,7 +1033,7 @@ renderRefresh();
 setInterval(
   () => {
 
-    if(refreshPaused || document.getElementById('jobUpload')?.open){
+    if(refreshPaused || document.getElementById('excelFile')?.files.length){
       return;
     }
 
