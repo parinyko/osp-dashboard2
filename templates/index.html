@@ -700,7 +700,8 @@ th:nth-child(8),td:nth-child(8){width:460px}
 
   <!-- AREA -->
   <td class="area zone-area zone-{{ row.zone|replace(' ','-') }}">
-    {{ row.area }}
+    <input class="input area-input" style="width:100%;box-sizing:border-box" aria-label="Area {{ row.user|e }}" data-user="{{ row.user|e }}" value="{{ row.area|e }}" readonly placeholder="ระบุ Area" title="คลิกเพื่อแก้ไข Area">
+    <small role="status" style="display:block;font-size:11px;color:#17804a"></small>
   </td>
 
 </tr>
@@ -751,7 +752,8 @@ th:nth-child(8),td:nth-child(8){width:460px}
       </div>
       <div class="mobile-field full">
         <div class="mobile-label">Area</div>
-        <div class="mobile-value">{{ row.area or '-' }}</div>
+        <input class="input area-input" style="width:100%;box-sizing:border-box" aria-label="Area {{ row.user|e }}" data-user="{{ row.user|e }}" value="{{ row.area|e }}" readonly placeholder="ระบุ Area" title="คลิกเพื่อแก้ไข Area">
+    <small role="status" style="display:block;font-size:11px;color:#17804a"></small>
       </div>
     </div>
   </div>
@@ -837,7 +839,7 @@ renderRefresh();
 setInterval(
   () => {
 
-    if(refreshPaused){
+    if(refreshPaused || document.querySelector('.area-input:focus, .area-input[data-dirty]')){
       return;
     }
 
@@ -1010,7 +1012,7 @@ function unlockEditing(element){
   }
 
   const password = prompt(
-    'กรุณาใส่รหัสเพื่อแก้ไข Contact / Remark'
+    'กรุณาใส่รหัสเพื่อแก้ไข Contact / Remark / Area'
   );
 
   if(password === null){
@@ -1206,6 +1208,59 @@ document
 
   });
 
+const areaFields = [...document.querySelectorAll('.area-input')];
+for (const field of areaFields) {
+  const status = field.nextElementSibling;
+  field.addEventListener('click', () => {
+    if (field.readOnly && !field.busy) unlockEditing(field);
+  });
+  field.addEventListener('input', () => {
+    field.dataset.dirty = '1';
+    status.textContent = '';
+  });
+  field.addEventListener('keydown', event => {
+    if (event.isComposing || field.readOnly) return;
+    if (event.key === 'Escape') field.value = field.defaultValue;
+    if (['Enter','Escape'].includes(event.key)) {
+      event.preventDefault();
+      field.blur();
+    }
+  });
+  field.addEventListener('blur', async () => {
+    if (field.busy || field.readOnly) return;
+    if (field.value === field.defaultValue) {
+      delete field.dataset.dirty;
+      status.textContent = '';
+      return;
+    }
+    const user = field.dataset.user;
+    const peers = areaFields.filter(item => item.dataset.user === user);
+    peers.forEach(item => {item.busy = true; item.readOnly = true;});
+    field.dataset.dirty = '1';
+    status.classList.remove('save-error');
+    status.textContent = 'กำลังบันทึก…';
+    try {
+      const response = await fetch('/save_area', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({user, area:field.value})
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (!result.success) throw Error();
+      peers.forEach(item => {
+        item.value = item.defaultValue = result.area;
+        delete item.dataset.dirty;
+        item.nextElementSibling.textContent = '';
+      });
+      status.textContent = 'บันทึกแล้ว';
+    } catch {
+      status.classList.add('save-error');
+      status.textContent = 'บันทึกไม่สำเร็จ คลิกช่องแล้วกด Enter เพื่อลองอีกครั้ง';
+    } finally {
+      peers.forEach(item => {item.busy = false; item.readOnly = false;});
+    }
+  });
+}
 </script>
 
 </body>
