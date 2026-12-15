@@ -49,7 +49,26 @@ function Gauge({ value, max, color = "#8FA1E0" }) {
   );
 }
 
-function JobsByTeam({ records, teams }) {
+function JobsByTeam({ records, teams, selected, toggle }) {
+  const tick = ({ x, y, payload }) => {
+    const team = payload.value;
+    const vertical = data.length > 4;
+    return (
+      <text transform={`translate(${x},${y}) rotate(${vertical ? 0 : -18})`}
+        dy={vertical ? "0.35em" : "0.9em"} textAnchor="end"
+        role="button" tabIndex={0} aria-pressed={selected === team}
+        style={{ cursor: "pointer", fontSize: 11, fill: selected === team ? "#176738" : "#34475c", fontWeight: selected === team ? 800 : 500 }}
+        onClick={() => toggle(team)}
+        onKeyDown={e => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle(team);
+          }
+        }}>
+        {team}
+      </text>
+    );
+  };
   let data = teams
     .map((t) => ({ team: t, count: records.filter((r) => r.t === t).length }))
     .sort((a, b) => b.count - a.count);
@@ -62,9 +81,9 @@ function JobsByTeam({ records, teams }) {
         <ResponsiveContainer width="100%" height={Math.max(290, data.length * 24 + 20)}>
           <BarChart data={data} layout="vertical" margin={{ top: 4, right: 36, left: 4, bottom: 4 }}>
             <XAxis type="number" hide />
-            <YAxis type="category" dataKey="team" width={120} interval={0} tick={{ fill: "#444", fontSize: 10 }} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="team" width={120} interval={0} tick={tick} axisLine={false} tickLine={false} />
             <Tooltip formatter={(v) => v.toLocaleString()} contentStyle={{ background: "#fff", border: "1px solid #ddd", borderRadius: 6 }} />
-            <Bar dataKey="count" fill="#8FB3D9" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+            <Bar dataKey="count" fill={selected ? "#289957" : "#8FB3D9"} cursor="pointer" onClick={d => toggle(d.team)} radius={[0, 4, 4, 0]} isAnimationActive={false}>
               <LabelList dataKey="count" position="right" style={{ fill: "#333", fontSize: 11, fontWeight: 700 }} />
             </Bar>
           </BarChart>
@@ -82,7 +101,7 @@ function JobsByTeam({ records, teams }) {
         <CartesianGrid strokeDasharray="3 3" stroke="#eee" vertical={false} />
         <XAxis
           dataKey="team"
-          tick={{ fill: "#444", fontSize: 10 }}
+          tick={tick}
           axisLine={{ stroke: "#bbb" }}
           tickLine={false}
           interval={0}
@@ -96,7 +115,7 @@ function JobsByTeam({ records, teams }) {
           formatter={(v) => v.toLocaleString()}
           contentStyle={{ background: "#fff", border: "1px solid #ddd", borderRadius: 6 }}
         />
-        <Bar dataKey="count" fill="#8FB3D9" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+        <Bar dataKey="count" fill={selected ? "#289957" : "#8FB3D9"} cursor="pointer" onClick={d => toggle(d.team)} radius={[4, 4, 0, 0]} isAnimationActive={false}>
           <LabelList dataKey="count" position="top" style={{ fill: "#333", fontSize: 13, fontWeight: 700 }} offset={6} />
         </Bar>
       </BarChart>
@@ -197,7 +216,7 @@ function JobDonePerDayMini({ records, start, end, avg, height = 300 }) {
   );
 }
 
-function SlaPerformanceBars({ records, teams }) {
+function SlaPerformanceBars({ records, teams, selected, toggle }) {
   const rows = teams.map((t) => {
     const recs = records.filter((r) => r.t === t);
     const passVal = pct(recs.filter((r) => r.aw === "Pass").length, recs.length) || 0;
@@ -218,7 +237,8 @@ function SlaPerformanceBars({ records, teams }) {
       {rows.map((r) => (
         <div key={r.team} style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#333" }}>{r.team}</span>
+            <button type="button" aria-pressed={selected === r.team} onClick={() => toggle(r.team)}
+              style={pillBtn(selected === r.team, selected ? "#176738" : "#34475c")}>{r.team}</button>
             <span style={{ fontSize: 11, color: "#888" }}>N = {r.total.toLocaleString()}</span>
           </div>
           <div
@@ -503,9 +523,16 @@ const pillBtn = (active, color) => ({
 export default function TotalJobOverviewPage({ records, zone }) {
   const f = useFilters();
   const co = useCompany();
-  const filtered = useMemo(
+  const [selected, setSelected] = useState(null);
+  const toggle = team => setSelected(prev => prev === team ? null : team);
+  const zoneRows = useMemo(
     () => applyFilters(records, f, ["zone", "team"]).filter((x) => x.z === zone),
     [records, f, zone]
+  );
+
+  const filtered = useMemo(
+    () => selected === null ? zoneRows : zoneRows.filter(r => r.t === selected),
+    [zoneRows, selected]
   );
 
   // SLA-only view — used for the SLA% bars and the SLA % in the page title. Every
@@ -515,9 +542,10 @@ export default function TotalJobOverviewPage({ records, zone }) {
   const total = filtered.length;
   // Average jobs/day over the selected range — same AVG as the Job-per-day pages.
   const avgPerDay = total / rangeDays(f.start, f.end);
-  const teams = co.teamsByZone[zone] || [];
+  const allTeams = co.teamsByZone[zone] || [];
+  const teams = selected === null ? allTeams : [selected];
   const passPct = pct(slaFiltered.filter((r) => r.aw === "Pass").length, slaFiltered.length);
-  const monthly = co.zoneTarget(zone);
+  const monthly = selected === null ? co.zoneTarget(zone) : co.teamTarget(selected);
   const maxGauge = monthly ? Math.max(1, Math.round(targetForRange(monthly, f.start, f.end))) : null;
 
   return (
@@ -526,12 +554,23 @@ export default function TotalJobOverviewPage({ records, zone }) {
         title={`Total Job Overview (${zone}) ${total.toLocaleString()} job SLA ${slaFiltered.length ? fmtPct(passPct) : "—"}`}
         subtitle={`ช่วง ${f.start} ถึง ${f.end} · SLA% ใช้เฉพาะงาน Priority Critical + Major`}
       />
+      {selected !== null && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", overflowX: "auto", whiteSpace: "nowrap", padding: "4px 2px 12px" }}>
+          <button type="button" onClick={() => setSelected(null)} style={pillBtn(false, "#555")}>ทุกทีม</button>
+          {allTeams.map(team => (
+            <button key={team} type="button" aria-pressed={selected === team}
+              onClick={() => toggle(team)} style={pillBtn(selected === team, selected === team ? "#176738" : "#34475c")}>
+              {team}{selected === team ? " ×" : ""}
+            </button>
+          ))}
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 2fr", gap: 16, marginBottom: 16 }}>
         <ChartCard title="Total Job">
           <Gauge value={total} max={maxGauge} />
         </ChartCard>
         <ChartCard title="Jobs by Team">
-          <JobsByTeam records={filtered} teams={teams} />
+          <JobsByTeam records={filtered} teams={teams} selected={selected} toggle={toggle} />
         </ChartCard>
         <ChartCard title="Job Done Per day">
           <JobDonePerDayMini records={filtered} start={f.start} end={f.end} avg={avgPerDay} />
@@ -539,7 +578,7 @@ export default function TotalJobOverviewPage({ records, zone }) {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 16 }}>
         <ChartCard title="SLA% Performance After (Critical + Major)">
-          <SlaPerformanceBars records={slaFiltered} teams={teams} />
+          <SlaPerformanceBars records={slaFiltered} teams={teams} selected={selected} toggle={toggle} />
         </ChartCard>
         <ChartCard title="Reason Overdue">
           <ReasonOverdueTable records={filtered} />
