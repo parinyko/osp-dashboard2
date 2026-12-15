@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import collections
+import sqlite3
+from contextlib import closing
 import json
 import os
 import re
@@ -555,6 +557,32 @@ def save_remark():
     REMARKS[user]=remark; atomic_save_json(REMARK_FILE,REMARKS)
     return jsonify(success=True,user=user,remark=remark)
 
+AREA_DB = BASE_DIR / "team_areas.sqlite3"
+
+def area_rows():
+    rows = DATA or empty_dashboard_data()
+    values = {}
+    if AREA_DB.exists():
+        with closing(sqlite3.connect(AREA_DB)) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS areas(team TEXT PRIMARY KEY, area TEXT NOT NULL)")
+            values = dict(db.execute("SELECT team, area FROM areas"))
+    return [dict(r, area=values.get(r["user"], r["area"])) for r in rows]
+
+@app.post("/save_area")
+def save_area():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get("password") != "1234":
+        return jsonify(success=False), 403
+    team, area = body.get("user"), body.get("area")
+    if (team not in [t["user"] for t in dashboard_teams()] or
+            not isinstance(area, str) or len(area)>500 or
+            any(ord(c)<32 for c in area) or area.strip().startswith("=")):
+        return jsonify(success=False), 400
+    with closing(sqlite3.connect(AREA_DB)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS areas(team TEXT PRIMARY KEY, area TEXT NOT NULL)")
+        db.execute("INSERT OR REPLACE INTO areas VALUES (?,?)", (team, area.strip()))
+    return jsonify(success=True, area=area.strip())
+
 @app.route("/save_contact", methods=["POST"])
 def save_contact():
     user=clean_text(get_request_value("user")); contact=clean_text(get_request_value("contact"))
@@ -1008,7 +1036,7 @@ def dashboard():
             flash(f"อ่านไฟล์ไม่สำเร็จ: {exc}","error")
         return redirect("/dashboard")
     if not DATA: load_latest_excel_into_memory()
-    return render_template("index.html",data=apply_group_rowspans(DATA) if DATA else apply_group_rowspans(empty_dashboard_data()),
+    return render_template("index.html",data=apply_group_rowspans(area_rows()),
         total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,last_update=LAST_UPDATE)
 
 @app.route("/job_monitor")
@@ -1332,7 +1360,7 @@ def export_excel():
 
 @app.route("/export_dashboard_excel")
 def export_dashboard_excel():
-    rows=DATA or empty_dashboard_data()
+    rows=area_rows()
     df=pd.DataFrame([{"Zone":r["zone"],"User":r["user"],"Contact":r.get("contact",""),"Area":r.get("area",""),
         "Work Status":r.get("work_status",""),"Job Count":r.get("job_count",0),"Status":r.get("status_text",""),"Remark":r.get("remark","")} for r in rows])
     return excel_response(df,"Dashboard","dashboard")
