@@ -548,6 +548,29 @@ def get_request_value(name):
     payload=request.get_json(silent=True) or {}
     return payload.get(name, request.form.get(name,""))
 
+AREA_FILE = BASE_DIR / "areas.json"
+AREA_LOCK = threading.Lock()
+
+def dashboard_area_rows():
+    edits = load_json_file(AREA_FILE, {})
+    return [dict(row, area=edits.get(row["user"], row.get("area", "")))
+            for row in (DATA or empty_dashboard_data())]
+
+@app.route("/save_area", methods=["POST"])
+def save_area():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get("area"), str):
+        return jsonify(success=False), 400
+    user = clean_text(payload.get("user"))
+    if user not in {t["user"] for t in dashboard_teams()}:
+        return jsonify(success=False), 400
+    area = payload["area"].strip()
+    with AREA_LOCK:
+        edits = load_json_file(AREA_FILE, {})
+        edits[user] = area
+        atomic_save_json(AREA_FILE, edits)
+    return jsonify(success=True, area=area)
+
 @app.route("/save_remark", methods=["POST"])
 def save_remark():
     user=clean_text(get_request_value("user")); remark=clean_text(get_request_value("remark"))
@@ -1008,7 +1031,7 @@ def dashboard():
             flash(f"อ่านไฟล์ไม่สำเร็จ: {exc}","error")
         return redirect("/dashboard")
     if not DATA: load_latest_excel_into_memory()
-    return render_template("index.html",data=apply_group_rowspans(DATA) if DATA else apply_group_rowspans(empty_dashboard_data()),
+    return render_template("index.html",data=apply_group_rowspans(dashboard_area_rows()),
         total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,last_update=LAST_UPDATE)
 
 @app.route("/job_monitor")
@@ -1332,7 +1355,7 @@ def export_excel():
 
 @app.route("/export_dashboard_excel")
 def export_dashboard_excel():
-    rows=DATA or empty_dashboard_data()
+    rows=dashboard_area_rows()
     df=pd.DataFrame([{"Zone":r["zone"],"User":r["user"],"Contact":r.get("contact",""),"Area":r.get("area",""),
         "Work Status":r.get("work_status",""),"Job Count":r.get("job_count",0),"Status":r.get("status_text",""),"Remark":r.get("remark","")} for r in rows])
     return excel_response(df,"Dashboard","dashboard")
