@@ -671,7 +671,7 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
 
 
   <div class="combined"><nav class="network-switch" aria-label="เลือกเครือข่าย">
-    <a href="/all_jobs" {% if mode == 'all' %}aria-current="page"{% endif %}>All Jobs</a>
+    {% if mode == 'all' %}<a href="/all_jobs" aria-current="page">All Jobs</a>{% endif %}
     <a href="/job_monitor" {% if mode == 'jobs' %}aria-current="page"{% endif %}>Job AIS</a>
     <a href="/job_3bb" {% if mode == '3bb' %}aria-current="page"{% endif %}>Job 3BB</a>
     {% if mode == '3bb' %}<small>NTB · BKK · PTT · SPK</small>{% endif %}
