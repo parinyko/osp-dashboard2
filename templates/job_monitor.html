@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ "All Jobs" if mode == "all" else "Job Monitor" }}</title>
+{% set monitor_name = 'Job 3BB' if mode == '3bb' else 'Job AIS' %}
+<title>{{ "All Jobs" if mode == "all" else monitor_name }}</title>
 
 <style>
 *{
@@ -476,7 +477,7 @@ html[data-jm=dark] :is(body,.table-container,.jh){background:var(--bg);color:var
 html[data-jm=dark] #jmBar{background:linear-gradient(110deg,#1c3245,#142131)}
 html[data-jm=dark] #jmBar :is(div,header,section,nav,ul,li,span,strong,b,p,small,h1,h2){background-color:transparent!important;background-image:none!important;color:var(--ink)!important;border-color:var(--edge)!important}
 html[data-jm=dark] #jmBar :is(a,button:not(#jmMode),summary,[role=menu],[role=dialog],dialog,form,details){background:#23374a!important;color:var(--ink)!important;border-color:#40566c!important}
-html[data-jm=dark] #jmBar :is(a:hover,a[href$="/job_monitor"],button:not(#jmMode):hover){background:#27523e!important}
+html[data-jm=dark] #jmBar :is(a:hover,a[aria-current="page"],button:not(#jmMode):hover){background:#27523e!important}
 html[data-jm=dark] #jmBar div:is([class*="dropdown"],[class*="menu"],[class*="panel"],[class*="popover"]){background:#192a3c!important}
 html[data-jm=dark] .jh-kpis,html[data-jm=dark] .jh-meter{background:var(--edge)}
 html[data-jm=dark] :is(.jh-kpi,.jh-zones,.jh-tools,.jm-upload-row){background:var(--panel);color:var(--ink);border-color:var(--edge)}
@@ -520,6 +521,17 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 
 </style>
 {% endif %}
+<style>
+.network-switch{display:flex;align-items:center;gap:6px;padding:6px 16px;border-bottom:1px solid #dce8d5;background:#f6faf4}
+.network-switch a{padding:5px 16px;color:#345630;font-size:13px;font-weight:650;text-decoration:none;border-radius:8px;border:1px solid #cedfc7;background:#fff}
+.network-switch small{margin-left:8px;color:#5a7059;font-size:12px}
+.network-switch a:hover{box-shadow:0 0 0 2px #85b26680}
+html[data-jm=dark] .network-switch{background:#122131;border-color:#34485c}
+html[data-jm=dark] .network-switch a{background:#203549;color:#e6f4fc;border-color:#40576d}
+html[data-jm=dark] .network-switch small{color:#adc4d3}
+.network-switch a[aria-current],html[data-jm=dark] .network-switch a[aria-current]{background:#417d1e;color:white;border-color:#548f2f}
+@media(max-width:700px){.network-switch small{display:none}}
+</style>
 </head>
 
 <body>
@@ -542,7 +554,7 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 
 <div class="jh">
   {% if mode == 'all' %}{% set ab_page = 'all' %}{% set ab_title = 'All Jobs' %}{% set ab_icon = 'list' %}{% set ab_sub = 'งานค้างทุก Sub System · เลือกได้หลายอัน' %}
-  {% else %}{% set ab_page = 'jobs' %}{% set ab_title = 'Job Monitor' %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
+  {% else %}{% set ab_page = 'jobs' %}{% set ab_title = monitor_name %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
   {% if mode != 'all' %}<div id="jmBar">{% endif %}
   {% include "_app_bar.html" %}
 {% if mode != 'all' %}
@@ -582,6 +594,22 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 {% endif %}
 
 
+  <nav class="network-switch" aria-label="เลือกเครือข่าย">
+    <a href="/job_monitor" {% if mode == 'jobs' %}aria-current="page"{% endif %}>Job AIS</a>
+    <a href="/job_3bb" {% if mode == '3bb' %}aria-current="page"{% endif %}>Job 3BB</a>
+    {% if mode == '3bb' %}<small>RC10-NTB · RC10-BKK · RC10-PTT · RC10-SPK</small>{% endif %}
+  </nav>
+  <script>
+  (() => {
+    const link = document.querySelector('.jh a[href="/job_monitor"]:not(.network-switch a)');
+    if(link){
+      const walk=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
+      while(walk.nextNode()) walk.currentNode.nodeValue=walk.currentNode.nodeValue.replace('Job Monitor','Job AIS');
+      link.title='Job AIS';
+      if(location.pathname==='/job_3bb') link.removeAttribute('aria-current');
+    }
+  })();
+  </script>
   <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
     <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
       <span class="t">งานทั้งหมด</span><span class="v"><span id="totalJobsCount">{{ total_jobs }}</span><small>งาน</small></span>
@@ -600,10 +628,16 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
       <span class="jh-meter"><i id="minorBar"></i></span>
     </button>
     <div class="jh-zones" role="group" aria-label="โซน">
+      {% if mode == '3bb' %}
+      {% for code in rc_zones %}
+      <button type="button" class="jh-zone zone-filter" data-zone="{{ code }}" style="--c:{{ ['#2563EB','#DB2777','#7C3AED','#EA580C'][loop.index0] }}"><span class="t"><i></i>{{ code }}</span><span class="v">{{ rc_counts[code] }}</span></button>
+      {% endfor %}
+      {% else %}
       <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v">{{ total_sct }}</span></button>
       <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v">{{ total_ont }}</span></button>
       <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v">{{ total_tlc }}</span></button>
       <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v">{{ total_cwt }}</span></button>
+      {% endif %}
     </div>
   </section>
 
@@ -640,7 +674,7 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
     <span class="jh-grow"></span>
 {% if mode != 'all' %}
 <div class="jm-upload-row">
-  <form class="jm-upload" action="/job_monitor" method="post" enctype="multipart/form-data">
+  <form class="jm-upload" action="{{ '/job_3bb' if mode == '3bb' else '/job_monitor' }}" method="post" enctype="multipart/form-data">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
     <label for="excelFile">อัปโหลด Excel</label>
     <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
@@ -655,7 +689,7 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
       <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
     </span>
     <a class="jh-tool" href="https://script.google.com/macros/s/AKfycbxrLAv4qHBnri9y48ClB08sXiYdQ81-zF63TMkozR2norOQcxR3xHpB0YgRfrlBJAym/exec" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg>เช็กน้ำท่วม</a>
-    <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
+    <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% elif mode == '3bb' %}?mode=3bb{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
   </div>
 </div>
 
@@ -714,6 +748,7 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 
 
 <tbody>
+{% if not jobs and mode != "all" %}<tr><td colspan="15" style="padding:24px;text-align:left">ไม่พบงาน {{ monitor_name }} ตามเงื่อนไขในข้อมูลปัจจุบัน</td></tr>{% endif %}
 
 {% for row in jobs %}
 
@@ -746,7 +781,7 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 <tr
   class="job-row"
   data-priority="{{ (priority|lower|trim) or 'none' }}"
-  data-zone="{{ zone|e }}"
+  data-zone="{{ row.get('_rc_codes',zone)|e }}"
   data-subsystem="{{ row.get('Sub System','')|e }}"
 >
 
@@ -973,16 +1008,16 @@ html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff
 
 <td
   class="col-zone
-  {% if 'Bangkok-ST2' in zone %}
+  {% if ('RC10-BKK' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-ST2' in zone) %}
     area-st2
 
-  {% elif 'Bangkok-CWT' in zone %}
+  {% elif ('RC10-SPK' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-CWT' in zone) %}
     area-cwt
 
-  {% elif 'Bangkok-ONT' in zone %}
+  {% elif ('RC10-NTB' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-ONT' in zone) %}
     area-ont
 
-  {% elif 'Bangkok-TLC' in zone %}
+  {% elif ('RC10-PTT' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-TLC' in zone) %}
     area-tlc
 
   {% endif %}
@@ -1625,7 +1660,7 @@ function updateSummary(){
   set('critical', c);
   set('major', m);
   set('minor', n);
-  if(ALL_MODE){
+  if(ALL_MODE || {{ (mode == "3bb")|tojson }}){
     document.querySelectorAll('.zone-filter').forEach(z => {
       const token = (z.dataset.zone || '').toLowerCase();
       z.querySelector('.v').textContent = [...document.querySelectorAll('.job-row[data-nz="1"]')]
