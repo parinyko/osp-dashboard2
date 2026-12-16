@@ -671,10 +671,15 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
 
 
   <div class="combined"><nav class="network-switch" aria-label="เลือกเครือข่าย">
-    {% if mode == 'all' %}<a href="/all_jobs" aria-current="page">All Jobs</a>{% endif %}
+    {% if mode == 'all' %}
+    {% for key, label in [('all','All Jobs'),('ais','Job AIS'),('3bb','Job 3BB')] %}
+    <a href="/all_jobs?network={{ key }}" data-network="{{ key }}"{% if network == key %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    {% else %}
     <a href="/job_monitor" {% if mode == 'jobs' %}aria-current="page"{% endif %}>Job AIS</a>
     <a href="/job_3bb" {% if mode == '3bb' %}aria-current="page"{% endif %}>Job 3BB</a>
     {% if mode == '3bb' %}<small>NTB · BKK · PTT · SPK</small>{% endif %}
+    {% endif %}
   </nav>
 
   <div class="jh-tools">
@@ -709,7 +714,7 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
     <button type="button" class="jh-tool" id="showAllBtn"><svg class="i" aria-hidden="true"><use href="#i-reset"/></svg>ล้างตัวกรอง</button>
     <span class="jh-grow"></span>
 <div class="jm-upload-row">
-  <form class="jm-upload" action="{{ '/all_jobs' if mode == 'all' else ('/job_3bb' if mode == '3bb' else '/job_monitor') }}"  method="post" enctype="multipart/form-data">
+  <form class="jm-upload" action="{{ '/all_jobs?network=' ~ network if mode == 'all' else ('/job_3bb' if mode == '3bb' else '/job_monitor') }}"  method="post" enctype="multipart/form-data">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
     <label for="excelFile">อัปโหลด Excel</label>
     <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
@@ -719,7 +724,7 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
   <span role="status" class="job-msg {{ category }}">{{ message|e }}</span>
   {% endfor %}
 </div>
-    <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% elif mode == '3bb' %}?mode=3bb{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
+    <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all&amp;network={{ network }}{% elif mode == '3bb' %}?mode=3bb{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
   </div>
 </div>
   <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
@@ -740,7 +745,7 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
       <span class="jh-meter"><i id="minorBar"></i></span>
     </button>
     <div class="jh-zones" role="group" aria-label="โซน">
-      {% if mode == '3bb' %}
+      {% if mode == '3bb' or network == '3bb' %}
       {% for code in rc_zones %}
       <button type="button" class="jh-zone zone-filter" data-zone="{{ code }}" style="--c:{{ ['#2563EB','#DB2777','#7C3AED','#EA580C'][loop.index0] }}"><span class="t"><i></i>{{ code[5:] }}</span><span class="v">{{ rc_counts[code] }}</span></button>
       {% endfor %}
@@ -1071,16 +1076,16 @@ html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot bu
 
 <td
   class="col-zone
-  {% if ('RC10-BKK' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-ST2' in zone) %}
+  {% if ('RC10-BKK' in row.get('_rc_codes','') if mode == '3bb' or network == '3bb' else 'Bangkok-ST2' in zone) %}
     area-st2
 
-  {% elif ('RC10-SPK' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-CWT' in zone) %}
+  {% elif ('RC10-SPK' in row.get('_rc_codes','') if mode == '3bb' or network == '3bb' else 'Bangkok-CWT' in zone) %}
     area-cwt
 
-  {% elif ('RC10-NTB' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-ONT' in zone) %}
+  {% elif ('RC10-NTB' in row.get('_rc_codes','') if mode == '3bb' or network == '3bb' else 'Bangkok-ONT' in zone) %}
     area-ont
 
-  {% elif ('RC10-PTT' in row.get('_rc_codes','') if mode == '3bb' else 'Bangkok-TLC' in zone) %}
+  {% elif ('RC10-PTT' in row.get('_rc_codes','') if mode == '3bb' or network == '3bb' else 'Bangkok-TLC' in zone) %}
     area-tlc
 
   {% endif %}
@@ -1532,6 +1537,7 @@ setInterval(
    FILTER
 ========================================== */
 
+const activeNetwork = {{ network|default("all")|tojson }};
 const ALL_MODE = {{ (mode == 'all')|tojson }};
 const PRESETS = {{ (presets or [])|tojson }};
 const filterState = {
@@ -1979,13 +1985,19 @@ function saveSelection(){
   const sel = [...(filterState.subsystems || [])];
   const pr = PRESETS.find(p => p.subs.length === sel.length && p.subs.every(s => sel.includes(s)));
   const q = new URLSearchParams();
-  if(pr && pr.key !== 'all') q.set('preset', pr.key);
+  if(pr) q.set('preset', pr.key);
   else if(!pr) q.set('subs', sel.join('|'));
   if(filterState.priority) q.set('pri', filterState.priority);
 
+  q.set('network',activeNetwork);
+  document.querySelectorAll('.network-switch a[data-network]').forEach(link=>{
+    const params=new URLSearchParams(q);
+    params.set('network',link.dataset.network);
+    link.href='/all_jobs?'+params;
+  });
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-  try { localStorage.setItem('allJobsSubs', JSON.stringify(sel)); } catch(e) {}
-  const ex = new URLSearchParams({mode: 'all', subs: sel.join('|')});
+  try { localStorage.setItem('allJobsSubs:'+activeNetwork, JSON.stringify(sel)); } catch(e) {}
+  const ex = new URLSearchParams({mode: 'all', network:activeNetwork, subs: sel.join('|')});
   if(filterState.priority) ex.set('pri', filterState.priority);
   document.getElementById('exportLink').href = '/export_excel?' + ex;
 
@@ -1994,8 +2006,11 @@ if(ALL_MODE){
   const q = new URLSearchParams(location.search), all = allSubsystems();
   let start = all;
   if(q.get('preset')) start = (PRESETS.find(p => p.key === q.get('preset')) || {subs: all}).subs;
-  else if(q.has('subs')) start = q.get('subs').split('|').filter(s => all.includes(s));
-  else { try { const saved = JSON.parse(localStorage.getItem('allJobsSubs') || 'null'); if(Array.isArray(saved) && saved.some(s=>all.includes(s))) start = saved.filter(s => all.includes(s)); } catch(e) {} }
+  else if(q.has('subs')){
+    start=q.get('subs').split('|').filter(s=>all.includes(s));
+    if(q.get('subs') && !start.length) start=all;
+  }
+  else { try { const saved = JSON.parse(localStorage.getItem('allJobsSubs:'+activeNetwork) || 'null'); if(Array.isArray(saved) && saved.some(s=>all.includes(s))) start = saved.filter(s => all.includes(s)); } catch(e) {} }
   if(['critical','major','minor'].includes(q.get('pri'))) filterState.priority = q.get('pri');
   setSubsystems(start);
 
