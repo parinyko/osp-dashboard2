@@ -214,11 +214,26 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 .done-filter{border:1px solid #cfe3bf;background:#f7fbf3;color:#456b3d;border-radius:8px;padding:6px 14px;font-weight:800;cursor:pointer}
 .done-filter:hover{background:#eaf5e3}
 .done-filter.active{background:#6fae24;color:#fff;border-color:#5b9819;box-shadow:0 2px 7px rgba(73,128,37,.18)}
+
+.header-row{justify-content:flex-start;gap:clamp(18px,3vw,50px)}
+.osp-hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.net{display:flex;align-items:center;gap:4px;padding:4px;background:#e9f2e2;border:1px solid #d3e4c8;border-radius:13px}
+.net a{border:1px solid transparent;display:flex;align-items:center;justify-content:center;gap:10px;min-width:106px;height:37px;padding:0 13px;font:600 14px Tahoma,sans-serif;color:#34562c;background:none;border-radius:9px;text-decoration:none;cursor:pointer}
+.net a:hover{background:#fff}.net a[aria-current=page]{color:#fff;background:#427c1c;box-shadow:0 2px 5px #31592129}
+.net b{padding:2px 7px;background:#ffffffb0;border-radius:6px;font:700 13px Arial;color:#396224}
+.net a[aria-current=page] b{background:#ffffff35;color:white}
+.net a:focus-visible{outline:3px solid #3083b9}
+@media(max-width:1120px){.header-row{flex-wrap:wrap;gap:10px}.net{order:3}.osp-hdr-right{margin-left:auto}}
+@media(max-width:760px){.header-row{flex-direction:column;align-items:flex-start}.net{align-self:stretch}.net a{min-width:0;flex:1;padding:0 5px;gap:5px}.osp-hdr-right{margin:0}}
 </style>
 </head>
 <body>
 <div class="shell">
-<header class="header"><div class="header-row"><div><h1>Dashboard OSP BKK</h1><div class="subtitle">หน้าสรุปภาพรวมการปฏิบัติงาน OSP กรุงเทพมหานคร</div></div><div class="osp-hdr-right"><div class="update">Last Update: <b>{{ last_update or '-' }}</b></div>{% include "_user_bar.html" %}</div></div></header>
+<header class="header"><div class="header-row"><div><h1>Dashboard OSP BKK</h1><div class="subtitle">หน้าสรุปภาพรวมการปฏิบัติงาน OSP กรุงเทพมหานคร</div></div><nav class="net" aria-label="เลือกเครือข่าย">
+{% for key,name,num in tabs %}
+<a href="/?network={{ key }}" {% if network == key %}aria-current="page"{% endif %}>{{ name }} <b>{{ num }}</b></a>
+{% endfor %}
+</nav><div class="osp-hdr-right"><div class="update">Last Update: <b>{{ last_update or '-' }}</b></div>{% include "_user_bar.html" %}</div></div></header>
 
 <section class="cards">
 <div class="card total"><div class="label">Total Jobs</div><div class="value">{{ total_jobs }}</div></div>
@@ -231,8 +246,8 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <section class="nav">
 <a class="nav-card" href="/dashboard"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team</div><div class="nav-desc">ภาพรวมทีมงาน User, Job Count, Status, Contact และ Remark</div></div><span class="go">เข้าสู่ Dashboard →</span></a>
 <a class="nav-card" href="/team_done"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="nav-title">Team Done</div><div class="nav-desc">งานที่ปิดเทียบงานค้าง รายทีม แยก Priority · เลือกช่วงวันที่ บริษัท กลุ่มงาน</div></div><span class="go">เข้าสู่ Team Done →</span></a>
-<a class="nav-card" href="/job_monitor"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div><div class="nav-desc">รายการ Job และตัวกรอง Sub System, Priority และ Zone</div></div><span class="go">เข้าสู่ Job Monitor →</span></a>
-<a class="nav-card" href="/all_jobs"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div><div class="nav-desc">งานค้างทุก Sub System · ติ๊กเลือกได้หลายอัน · Radio-OSP · ISP + Power + Facility BS</div></div><span class="go">เข้าสู่ All Jobs →</span></a>
+<a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div><div class="nav-desc">รายการ Job และตัวกรอง Sub System, Priority และ Zone</div></div><span class="go">เข้าสู่ Job Monitor →</span></a>
+<a class="nav-card" href="/all_jobs?network={{ network }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div><div class="nav-desc">งานค้างทุก Sub System · ติ๊กเลือกได้หลายอัน · Radio-OSP · ISP + Power + Facility BS</div></div><span class="go">เข้าสู่ All Jobs →</span></a>
 <a class="nav-card" href="/daily_osp_remain"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="nav-title">Daily Job OSP Remain</div><div class="nav-desc">OSP Remain, Snapshot History และแนวโน้มรายช่วงเวลา</div></div><span class="go">เข้าสู่ Daily OSP →</span></a>
 <a class="nav-card" href="/resource_monitor"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="nav-title">Resource Monitor</div><div class="nav-desc">ดูสถานะทีมทุก 30 นาที และ Job ID ตามช่วงเวลา</div></div><span class="go">เข้าสู่ Resource Monitor →</span></a>
 <a class="nav-card" href="/map"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="nav-title">Job Map</div><div class="nav-desc">แผนที่งานค้างทุกโซน · สีเขตตามสถานะงาน · เปิดแบบโครงข่ายของไซต์</div></div><span class="go">เปิดแผนที่ →</span></a>
@@ -241,14 +256,14 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 
 <div class="section-title">จำนวน Job แยกตาม Zone และสถานะทีม</div>
 <section class="team-row">
-<div class="panel team-panel"><div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน</div><div class="panel-note">รวม {{ team_summary.total }} ทีม</div></div><div class="team-cards"><div class="team-stat"><div class="label">ยังไม่รับงาน/ออกเดินทาง</div><div class="value working">{{ team_summary.working }}</div></div><div class="team-stat"><div class="label">On-site</div><div class="value onsite">{{ team_summary.onsite }}</div></div><div class="team-stat"><div class="label">Departed</div><div class="value departed">{{ team_summary.departed }}</div></div><div class="team-stat"><div class="label">ว่าง</div><div class="value free">{{ team_summary.free }}</div></div><div class="team-stat"><div class="label">ทีมขาด</div><div class="value missing">{{ team_summary.missing }}</div></div><div class="team-stat"><div class="label">ทีมเลิกดึก</div><div class="value late">{{ team_summary.late }}</div></div><div class="team-stat"><div class="label">พร้อมทำงาน</div><div class="value ready ready-total">
+<div class="panel team-panel"><div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · ทุกเครือข่าย</div><div class="panel-note">รวม {{ team_summary.total }} ทีม</div></div><div class="team-cards"><div class="team-stat"><div class="label">ยังไม่รับงาน/ออกเดินทาง</div><div class="value working">{{ team_summary.working }}</div></div><div class="team-stat"><div class="label">On-site</div><div class="value onsite">{{ team_summary.onsite }}</div></div><div class="team-stat"><div class="label">Departed</div><div class="value departed">{{ team_summary.departed }}</div></div><div class="team-stat"><div class="label">ว่าง</div><div class="value free">{{ team_summary.free }}</div></div><div class="team-stat"><div class="label">ทีมขาด</div><div class="value missing">{{ team_summary.missing }}</div></div><div class="team-stat"><div class="label">ทีมเลิกดึก</div><div class="value late">{{ team_summary.late }}</div></div><div class="team-stat"><div class="label">พร้อมทำงาน</div><div class="value ready ready-total">
     {{ team_summary.ready }} / {{ team_summary.total }}
 </div></div></div><div class="legend"><span><i class="dot work"></i>ยังไม่รับงาน/ออกเดินทาง</span><span><i class="dot onsite"></i>On-site</span><span><i class="dot departed"></i>Departed</span><span><i class="dot free"></i>ว่าง</span><span><i class="dot missing"></i>ทีมขาด</span><span><i class="dot late"></i>ทีมเลิกดึก</span></div><div class="team-detail">Remark ที่มีคำว่า <b>ลา / ไม่มีทีม / รถเสีย</b> จะถูกนับเป็น “ทีมขาด” โดยไม่ขึ้นกับ Job Count · Remark <b>Available on HH:MM</b> จะเป็น “ทีมเลิกดึก” จนถึงเวลาที่กำหนด แล้วเปลี่ยนกลับเป็นพร้อมทำงานอัตโนมัติ</div></div>
 </section>
 
 <section class="panel zone-group-panel">
   <div class="panel-head">
-    <div class="panel-title">Job แยก Zone · กลุ่มงาน</div>
+    <div class="panel-title">Job แยก Zone · กลุ่มงาน · {{ label }}</div>
     <div class="panel-note">EDS → FBB → MBB · แยก Critical / Major / Minor · นับชุดเดียวกับ OSP Job Aging Summary</div>
   </div>
   <div class="osp-age-wrap">
@@ -380,10 +395,10 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 
 
 
-<div class="section-title">สรุป OSP ล่าสุด</div>
-<section class="osp">{% if latest_osp %}<div class="osp-head"><div class="osp-title">Snapshot {{ latest_osp.get('slot','-') }}</div><div class="osp-meta">{{ latest_osp.get('timestamp','-') }}</div></div><div class="osp-grid"><div class="osp-item">Critical<b>{{ latest_osp.get('totals',{}).get('critical',0) }}</b></div><div class="osp-item">Major<b>{{ latest_osp.get('totals',{}).get('major',0) }}</b></div><div class="osp-item">Minor<b>{{ latest_osp.get('totals',{}).get('minor',0) }}</b></div><div class="osp-item">Grand Total<b>{{ latest_osp.get('totals',{}).get('grand_total',0) }}</b></div></div>{% else %}<div class="empty">ยังไม่มีข้อมูล Snapshot Daily OSP</div>{% endif %}</section>
+<div class="section-title">สรุป OSP ล่าสุด · {{ label }}</div>
+<section class="osp">{% if latest_osp %}<div class="osp-head"><div class="osp-title">Snapshot {{ latest_osp.get('slot','-') }}</div><div class="osp-meta">{{ latest_osp.get('timestamp','-') }}</div></div><div class="osp-grid"><div class="osp-item">Critical<b>{{ latest_osp.get('totals',{}).get('critical',0) }}</b></div><div class="osp-item">Major<b>{{ latest_osp.get('totals',{}).get('major',0) }}</b></div><div class="osp-item">Minor<b>{{ latest_osp.get('totals',{}).get('minor',0) }}</b></div><div class="osp-item">Grand Total<b>{{ latest_osp.get('totals',{}).get('grand_total',0) }}</b></div></div>{% else %}<div class="empty">{% if network == 'all' %}ยังไม่มีข้อมูล Snapshot Daily OSP{% else %}ยังไม่มี Snapshot แยก {{ label }} จะแสดงเมื่อบันทึกรอบถัดไป{% endif %}</div>{% endif %}</section>
 
-<div class="section-title">Status Done(not leave)</div>
+<div class="section-title">Status Done(not leave) · {{ label }}</div>
 <section class="done-summary" id="doneSummarySection">
   <div class="done-summary-head">
     <div class="done-summary-title">จำนวน Status Done(not leave) แยกตาม User</div>
