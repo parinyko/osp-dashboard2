@@ -456,7 +456,6 @@ tbody tr:hover{
 }
 @media(max-width:700px){.jh-tools:has(.jm-upload-row){display:flex;padding:6px 10px}.jh-tools:has(.jm-upload-row)>:not(.jm-upload-row){display:none!important}.jm-upload-row{width:100%}}
 </style>
-{% if mode != 'all' %}
 <script>
 try {
  if(localStorage.getItem('jobMonitorTheme')==='dark') document.documentElement.dataset.jm='dark';
@@ -520,7 +519,6 @@ html[data-jm=dark] .col-assign.zone-ais{background:color-mix(in srgb,#92d050 24%
 html[data-jm=dark] .col-assign.zone-workforce{background:color-mix(in srgb,#ffff00 24%,#102033);color:#f6faff}
 
 </style>
-{% endif %}
 <style>
 .network-switch{display:flex;align-items:center;gap:6px;padding:6px 16px;border-bottom:1px solid #dce8d5;background:#f6faf4}
 .network-switch a{padding:5px 16px;color:#345630;font-size:13px;font-weight:650;text-decoration:none;border-radius:8px;border:1px solid #cedfc7;background:#fff}
@@ -532,7 +530,73 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
 .network-switch a[aria-current],html[data-jm=dark] .network-switch a[aria-current]{background:#417d1e;color:white;border-color:#548f2f}
 @media(max-width:700px){.network-switch small{display:none}}
 </style>
-</head>
+<style>
+.combined{display:flex;align-items:center;max-width:100%;height:46px;border-bottom:1px solid #95ac972f;overflow:hidden}
+.combined .network-switch{height:100%;padding:0 12px;flex:none;white-space:nowrap;border-bottom:none}
+.combined .network-switch a{height:33px;display:flex;align-items:center;padding:0 14px}
+.combined .network-switch small{display:none}
+.combined .jh-tools{flex:1;min-width:0;display:flex;flex-wrap:nowrap;height:100%;padding:0 12px;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border:0}
+.combined .jh-tools>*{flex:none;white-space:nowrap}
+.combined .jh-tools .jh-grow{flex:1 0 0}
+.combined .jh-tools .jh-search{flex:1 1 280px;min-width:190px;max-width:320px}
+.combined .jh-search input{min-width:0;width:100%}
+.combined .jh-tools .jh-active{flex:0 1 auto;min-width:0;max-width:105px}
+.combined .jh-seg button{padding:0 7px}
+.combined .jh-tools :is(.jh-seg,.jh-search,.jh-tool,.jh-refresh,.jm-btn,.jm-upload input){height:33px}
+.combined .jh-seg button{height:25px}
+.combined .jm-upload input[type=file]{width:194px}
+.combined .jm-upload,.combined .jm-upload-row{flex-wrap:nowrap}
+.combined .jh-tools .jh-tool{padding:0 9px}
+@media(max-width:1650px){.combined .jh-seg .lbl,.combined .jh-active{display:none}.combined .jh-tools{gap:5px}.combined .jm-upload input[type=file]{width:158px}.combined .jh-seg button{padding:0 5px}}
+@media(max-width:700px){.combined .network-switch{padding:0 5px;gap:3px}.combined .network-switch a{padding:0 7px;font-size:12px}.combined .jh-tools:has(.jm-upload-row)>:not(.jm-upload-row,.jh-active){display:flex!important}.combined .jm-upload-row,.combined .jm-upload{width:auto}.combined .jm-upload>svg,.combined .jm-upload>label{display:none}}
+</style><style>
+#jmBar .jh-refresh{flex:none;gap:4px;height:32px;padding:0 4px 0 8px;white-space:nowrap;margin-left:auto;font-size:12px}
+#jmBar .jh-refresh button{width:23px;height:24px}
+#jmBar .jh-refresh b{min-width:36px}
+.combined .jh-tools{padding:0 9px;gap:7px}
+.combined .jh-tools .jh-search{min-width:125px;flex:1 1 245px}
+.combined .jh-tools .jh-grow{flex:1 1 0}
+.combined .network-switch{padding:0 9px}
+.combined .network-switch a{padding:0 12px}
+.combined .jm-upload-row{margin-left:auto}
+@media(max-width:1700px){
+.combined .jh-active,.combined .jh-seg .lbl,.combined .jh-tools .jh-grow{display:none}
+.combined .jh-tools{padding:0 7px;gap:6px}
+.combined .jh-tools .jh-search{max-width:none;flex:1 1 150px;padding:0 6px;gap:4px}
+.combined .jh-seg button{padding:0 5px;font-size:12px}
+.combined .jh-tools :is(.jh-tool,.jm-btn){font-size:12px;padding:0 8px;gap:4px}
+.combined .jm-upload input[type=file]{width:155px;font-size:11.5px}
+.combined .network-switch a{padding:0 10px;font-size:12px}
+.combined .jh-tools input{font-size:12px}
+}
+@media(max-width:1300px){
+.combined .jm-upload input[type=file]{width:120px}
+.combined .jh-tools .jh-search{min-width:98px}
+.combined .jh-seg button{padding:0 3px}
+.combined .jh-tools{gap:4px}
+.combined .network-switch{padding:0 5px}
+.combined .jh-tools :is(.jh-tool,.jm-btn) svg{display:none}
+}
+#jmBar{display:flex;align-items:center;background:linear-gradient(100deg,#fff,#ecf6df);border-bottom:1px solid #84a57938}
+#jmMenu{min-width:0;flex:1}
+#jmBar .jm-right{display:flex;align-items:center;gap:10px;padding:0 12px 0 5px;white-space:nowrap;flex:none}
+#jmBar .jm-right #jmMode{position:relative;right:auto;top:auto;transform:none;z-index:1}
+#jmBar .upload-info{font:12px/17px Tahoma,sans-serif;color:#465e3d;max-width:205px;overflow:hidden;text-overflow:ellipsis;padding-left:10px;border-left:1px solid #92ac9040}
+#jmBar .upload-info time{display:block;font-weight:600}
+#jmBar .upload-info b{color:#377521}
+#jmBar .jm-right .jh-refresh{flex:none;padding:0 4px 0 8px;margin:0;height:32px}
+#jmBar .jm-right.in-space{position:absolute;z-index:12;padding:0}
+#jmBar .jm-right.in-space #jmMode{margin:0}
+.jh .job-msg{position:fixed;right:16px;bottom:18px;padding:10px 16px;max-width:90vw;background:#18374a;color:#fff!important;border-radius:9px;white-space:normal;z-index:60;box-shadow:0 6px 16px #142b3826}
+.jh .job-msg.error{background:#8b2836}
+@media(max-width:1000px){ #jmBar{flex-wrap:wrap}#jmMenu{flex:1 1 100%}#jmBar .jm-right{margin-left:auto;padding:4px 8px;gap:5px}#jmBar .upload-info{max-width:39vw;font-size:11px}}
+.combined .ss-panel{position:fixed;max-height:calc(100dvh - 119px);overflow:auto;white-space:normal}
+.ss-btn b{max-width:180px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+html[data-jm=dark] :is(.ss-btn,.ss-panel,.ss-list label:hover,.ss-presets button:not(.on)){background:#1d3044;color:#edf5ff;border-color:#485e75}
+html[data-jm=dark] :is(.ss-btn b,.ss-list label,.ss-list em,.ss-foot,.ss-foot button){color:#d8e8f9}
+@media(max-width:1250px){.combined .network-switch a{padding:0 7px}}
+@media(max-width:640px){.combined .network-switch a{padding:0 4px;font-size:11px}.combined .network-switch{gap:3px;padding:0 3px}.ss-list{grid-template-columns:1fr}}
+</style></head>
 
 <body>
 
@@ -554,15 +618,19 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
 
 <div class="jh">
   {% if mode == 'all' %}{% set ab_page = 'all' %}{% set ab_title = 'All Jobs' %}{% set ab_icon = 'list' %}{% set ab_sub = 'งานค้างทุก Sub System · เลือกได้หลายอัน' %}
-  {% else %}{% set ab_page = 'jobs' %}{% set ab_title = monitor_name %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = last_update or '-' %}
-  {% if mode != 'all' %}<div id="jmBar">{% endif %}
-  {% include "_app_bar.html" %}
-{% if mode != 'all' %}
+  {% else %}{% set ab_page = 'jobs' %}{% set ab_title = monitor_name %}{% set ab_icon = 'list' %}{% endif %}{% set ab_updated = '' %}
+  <div id="jmBar">
+  <div id="jmMenu">{% include "_app_bar.html" %}</div>
+  <div class="jm-right">
+    <div class="upload-info" title="อัปโหลดโดย {{ uploaded_by|e }}"><time>{{ last_update or '-' }}</time>อัปโหลดโดย <b>{{ uploaded_by|default('ไม่ระบุ',true)|e }}</b></div>
+    <span class="jh-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
+      <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
+    </span>
 <button type="button" id="jmMode" aria-label="โหมดกลางคืน" aria-pressed="false">
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.7 14.1A10 10 0 0 1 9.9 2.3a10 10 0 1 0 11.8 11.8Z"/></svg>
 </button>
-</div>
+</div></div>
 <script>
 (()=>{
  const root=document.documentElement,btn=document.getElementById('jmMode'),bar=document.getElementById('jmBar');
@@ -576,70 +644,38 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
    apply(root.dataset.jm!=='dark');
    try{localStorage.setItem('jobMonitorTheme',root.dataset.jm)}catch{}
  });
+ const menu=document.getElementById('jmMenu'),tools=bar.querySelector('.jm-right');
+ for(const link of menu.querySelectorAll('a[href]')){
+   if(link.pathname!=='/job_monitor')continue;
+   const walker=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
+   while(walker.nextNode()) walker.currentNode.nodeValue=walker.currentNode.nodeValue.replace(/Job (AIS|3BB)/g,'Job Monitor');
+   link.title='Job Monitor';
+ }
  function place(){
+   tools.classList.remove('in-space');
+   if(innerWidth<=1000)return;
+   tools.classList.add('in-space');
    const box=bar.getBoundingClientRect();
-   const profile=[...bar.querySelectorAll('button,a,summary,[role="button"]')].filter(el=>el!==btn)
-    .map(el=>el.getBoundingClientRect()).filter(r=>r.width>=20&&r.width<=54&&r.height>18&&r.right>box.right-55&&r.top>=box.top-1&&r.bottom<=box.bottom+1)
-    .sort((a,b)=>b.right-a.right)[0];
-   if(profile){
-    btn.style.right=(box.right-profile.left+9)+'px';
-    btn.style.top=(profile.top-box.top+profile.height/2)+'px';
-   }
+   const items=[...menu.querySelectorAll('button,a,summary,[role="button"]')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.top>=box.top-1&&r.bottom<=box.bottom+1);
+   const profile=items.find(r=>r.width<55&&r.right>box.right-56);
+   const end=Math.max(box.left,...items.filter(r=>r!==profile).map(r=>r.right));
+   if(!profile||profile.left-end<tools.offsetWidth+20){tools.classList.remove('in-space');return;}
+   tools.style.right=(box.right-profile.left+9)+'px';
+   tools.style.top=(profile.top-box.top+(profile.height-tools.offsetHeight)/2)+'px';
  }
  place();
- if(window.ResizeObserver)new ResizeObserver(place).observe(bar);
  window.addEventListener('resize',place);
+ document.fonts?.ready.then(place);
 })();
 </script>
-{% endif %}
 
 
-  <nav class="network-switch" aria-label="เลือกเครือข่าย">
+  <div class="combined"><nav class="network-switch" aria-label="เลือกเครือข่าย">
+    <a href="/all_jobs" {% if mode == 'all' %}aria-current="page"{% endif %}>All Jobs</a>
     <a href="/job_monitor" {% if mode == 'jobs' %}aria-current="page"{% endif %}>Job AIS</a>
     <a href="/job_3bb" {% if mode == '3bb' %}aria-current="page"{% endif %}>Job 3BB</a>
-    {% if mode == '3bb' %}<small>RC10-NTB · RC10-BKK · RC10-PTT · RC10-SPK</small>{% endif %}
+    {% if mode == '3bb' %}<small>NTB · BKK · PTT · SPK</small>{% endif %}
   </nav>
-  <script>
-  (() => {
-    const link = document.querySelector('.jh a[href="/job_monitor"]:not(.network-switch a)');
-    if(link){
-      const walk=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
-      while(walk.nextNode()) walk.currentNode.nodeValue=walk.currentNode.nodeValue.replace('Job Monitor','Job AIS');
-      link.title='Job AIS';
-      if(location.pathname==='/job_3bb') link.removeAttribute('aria-current');
-    }
-  })();
-  </script>
-  <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
-    <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
-      <span class="t">งานทั้งหมด</span><span class="v"><span id="totalJobsCount">{{ total_jobs }}</span><small>งาน</small></span>
-      <span class="jh-meter"><i style="width:100%"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="critical" style="--c:#DC2626">
-      <span class="t"><i class="jh-tri"></i>Critical</span><span class="v"><span id="criticalCount">{{ total_critical }}</span><small id="criticalPct"></small></span>
-      <span class="jh-meter"><i id="criticalBar"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="major" style="--c:#EA580C">
-      <span class="t"><i class="jh-dia"></i>Major</span><span class="v"><span id="majorCount">{{ total_major }}</span><small id="majorPct"></small></span>
-      <span class="jh-meter"><i id="majorBar"></i></span>
-    </button>
-    <button type="button" class="jh-kpi priority-filter" data-priority="minor" style="--c:#CA8A04">
-      <span class="t"><i class="jh-cir"></i>Minor</span><span class="v"><span id="minorCount">{{ total_minor }}</span><small id="minorPct"></small></span>
-      <span class="jh-meter"><i id="minorBar"></i></span>
-    </button>
-    <div class="jh-zones" role="group" aria-label="โซน">
-      {% if mode == '3bb' %}
-      {% for code in rc_zones %}
-      <button type="button" class="jh-zone zone-filter" data-zone="{{ code }}" style="--c:{{ ['#2563EB','#DB2777','#7C3AED','#EA580C'][loop.index0] }}"><span class="t"><i></i>{{ code }}</span><span class="v">{{ rc_counts[code] }}</span></button>
-      {% endfor %}
-      {% else %}
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v">{{ total_sct }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v">{{ total_ont }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v">{{ total_tlc }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v">{{ total_cwt }}</span></button>
-      {% endif %}
-    </div>
-  </section>
 
   <div class="jh-tools">
     <label class="jh-search">
@@ -672,9 +708,8 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
     <span id="activeFilterText" class="jh-active">แสดงทั้งหมด</span>
     <button type="button" class="jh-tool" id="showAllBtn"><svg class="i" aria-hidden="true"><use href="#i-reset"/></svg>ล้างตัวกรอง</button>
     <span class="jh-grow"></span>
-{% if mode != 'all' %}
 <div class="jm-upload-row">
-  <form class="jm-upload" action="{{ '/job_3bb' if mode == '3bb' else '/job_monitor' }}" method="post" enctype="multipart/form-data">
+  <form class="jm-upload" action="{{ '/all_jobs' if mode == 'all' else ('/job_3bb' if mode == '3bb' else '/job_monitor') }}"  method="post" enctype="multipart/form-data">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
     <label for="excelFile">อัปโหลด Excel</label>
     <input id="excelFile" type="file" name="file" accept=".xlsx,.xls" required>
@@ -684,13 +719,41 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
   <span role="status" class="job-msg {{ category }}">{{ message|e }}</span>
   {% endfor %}
 </div>
-{% endif %}
-    <span class="jh-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
-      <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
-    </span>
-    <a class="jh-tool" href="https://script.google.com/macros/s/AKfycbxrLAv4qHBnri9y48ClB08sXiYdQ81-zF63TMkozR2norOQcxR3xHpB0YgRfrlBJAym/exec" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg>เช็กน้ำท่วม</a>
     <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all{% elif mode == '3bb' %}?mode=3bb{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
   </div>
+</div>
+  <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
+    <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
+      <span class="t">งานทั้งหมด</span><span class="v"><span id="totalJobsCount">{{ total_jobs }}</span><small>งาน</small></span>
+      <span class="jh-meter"><i style="width:100%"></i></span>
+    </button>
+    <button type="button" class="jh-kpi priority-filter" data-priority="critical" style="--c:#DC2626">
+      <span class="t"><i class="jh-tri"></i>Critical</span><span class="v"><span id="criticalCount">{{ total_critical }}</span><small id="criticalPct"></small></span>
+      <span class="jh-meter"><i id="criticalBar"></i></span>
+    </button>
+    <button type="button" class="jh-kpi priority-filter" data-priority="major" style="--c:#EA580C">
+      <span class="t"><i class="jh-dia"></i>Major</span><span class="v"><span id="majorCount">{{ total_major }}</span><small id="majorPct"></small></span>
+      <span class="jh-meter"><i id="majorBar"></i></span>
+    </button>
+    <button type="button" class="jh-kpi priority-filter" data-priority="minor" style="--c:#CA8A04">
+      <span class="t"><i class="jh-cir"></i>Minor</span><span class="v"><span id="minorCount">{{ total_minor }}</span><small id="minorPct"></small></span>
+      <span class="jh-meter"><i id="minorBar"></i></span>
+    </button>
+    <div class="jh-zones" role="group" aria-label="โซน">
+      {% if mode == '3bb' %}
+      {% for code in rc_zones %}
+      <button type="button" class="jh-zone zone-filter" data-zone="{{ code }}" style="--c:{{ ['#2563EB','#DB2777','#7C3AED','#EA580C'][loop.index0] }}"><span class="t"><i></i>{{ code[5:] }}</span><span class="v">{{ rc_counts[code] }}</span></button>
+      {% endfor %}
+      {% else %}
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v">{{ total_sct }}</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v">{{ total_ont }}</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v">{{ total_tlc }}</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v">{{ total_cwt }}</span></button>
+      {% endif %}
+    </div>
+  </section>
+
+
 </div>
 
 
@@ -748,7 +811,7 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
 
 
 <tbody>
-{% if not jobs and mode != "all" %}<tr><td colspan="15" style="padding:24px;text-align:left">ไม่พบงาน {{ monitor_name }} ตามเงื่อนไขในข้อมูลปัจจุบัน</td></tr>{% endif %}
+{% if not jobs %}<tr><td colspan="15" style="padding:24px;text-align:left">ไม่พบงาน {{ ab_title }} ตามเงื่อนไขในข้อมูลปัจจุบัน</td></tr>{% endif %}
 
 {% for row in jobs %}
 
@@ -782,7 +845,7 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
   class="job-row"
   data-priority="{{ (priority|lower|trim) or 'none' }}"
   data-zone="{{ row.get('_rc_codes',zone)|e }}"
-  data-subsystem="{{ row.get('Sub System','')|e }}"
+  data-subsystem="{{ row.get('Sub System','')|trim|e }}"
 >
 
 
@@ -1084,6 +1147,7 @@ html[data-jm=dark] .network-switch small{color:#adc4d3}
    AUTO REFRESH
 ========================================== */
 
+document.querySelectorAll('.job-msg').forEach(el=>setTimeout(()=>el.remove(),6500));
 const REFRESH_SECONDS = 300;
 
 let refreshRemaining =
@@ -1180,7 +1244,7 @@ renderRefresh();
 setInterval(
   () => {
 
-    if(refreshPaused || document.getElementById('excelFile')?.files.length){
+    if(refreshPaused || document.getElementById('excelFile')?.files.length || document.getElementById('ssPanel')?.hidden===false){
       return;
     }
 
@@ -1819,7 +1883,7 @@ function updateActiveFilters(){
     }
     if(ALL_MODE) parts.push('Sub System: ' + subsystemLabel());
     if(filterState.priority) parts.push('Priority: ' + filterState.priority.toUpperCase());
-    if(filterState.zone) parts.push('Zone: ' + filterState.zone);
+    if(filterState.zone) parts.push('Zone: ' + filterState.zone.replace(/^RC10-/i,''));
     if(filterState.search) parts.push('ค้นหา: ' + filterState.search);
     activeText.textContent = parts.length ? 'กรอง: ' + parts.join(' • ') : 'แสดงทั้งหมด';
   }
@@ -1918,23 +1982,30 @@ function saveSelection(){
   if(pr && pr.key !== 'all') q.set('preset', pr.key);
   else if(!pr) q.set('subs', sel.join('|'));
   if(filterState.priority) q.set('pri', filterState.priority);
-  history.replaceState(null, '', '/all_jobs' + (q.toString() ? '?' + q : '') + location.hash);
+
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   try { localStorage.setItem('allJobsSubs', JSON.stringify(sel)); } catch(e) {}
   const ex = new URLSearchParams({mode: 'all', subs: sel.join('|')});
   if(filterState.priority) ex.set('pri', filterState.priority);
   document.getElementById('exportLink').href = '/export_excel?' + ex;
+
 }
 if(ALL_MODE){
   const q = new URLSearchParams(location.search), all = allSubsystems();
   let start = all;
   if(q.get('preset')) start = (PRESETS.find(p => p.key === q.get('preset')) || {subs: all}).subs;
-  else if(q.get('subs')) start = q.get('subs').split('|').filter(s => all.includes(s));
-  else { try { const saved = JSON.parse(localStorage.getItem('allJobsSubs') || 'null'); if(Array.isArray(saved)) start = saved.filter(s => all.includes(s)); } catch(e) {} }
+  else if(q.has('subs')) start = q.get('subs').split('|').filter(s => all.includes(s));
+  else { try { const saved = JSON.parse(localStorage.getItem('allJobsSubs') || 'null'); if(Array.isArray(saved) && saved.some(s=>all.includes(s))) start = saved.filter(s => all.includes(s)); } catch(e) {} }
   if(['critical','major','minor'].includes(q.get('pri'))) filterState.priority = q.get('pri');
   setSubsystems(start);
 
   const btn = document.getElementById('ssBtn'), panel = document.getElementById('ssPanel');
-  const show = (open) => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+  const show = (open) => { panel.hidden = !open;
+ if(open){
+ const r=btn.getBoundingClientRect();
+ panel.style.left=Math.max(6,Math.min(r.left,innerWidth-panel.offsetWidth-8))+'px';
+ panel.style.top=(r.bottom+7)+'px';
+ } btn.setAttribute('aria-expanded', String(open)); };
   btn.addEventListener('click', e => { e.stopPropagation(); show(panel.hidden); });
   panel.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => show(false));
