@@ -1130,24 +1130,42 @@ def all_jobs_presets(subsystems):
          "subs": [s for s in subsystems if is_isp_subsystem(s) or s in ("Power System", "Facility-Base Station")]},
     ]
 
-def all_jobs_frame():
-    return prepare_all_jobs(pd.DataFrame(ORIGINAL_DATA)) if ORIGINAL_DATA else pd.DataFrame()
+def all_jobs_network():
+    value = request.args.get("network", "all")
+    return value if value in ("ais", "3bb") else "all"
+
+def all_jobs_frame(network="all"):
+    df = prepare_all_jobs(pd.DataFrame(ORIGINAL_DATA)) if ORIGINAL_DATA else pd.DataFrame()
+    if network == "all" or df.empty:
+        return df
+    zone = df.get("Zone", pd.Series("",index=df.index,dtype=str))
+    matches = zone.fillna("").astype(str).str.upper().str.contains(THREE_BB_CODE,na=False)
+    return df.loc[matches if network == "3bb" else ~matches].copy()
 
 @app.route("/all_jobs", methods=["GET","POST"])
 def all_jobs():
     if request.method == "POST":
-        return upload_job_excel()
+        result = upload_job_excel()
+        return redirect("/all_jobs?network=" + all_jobs_network()) if request.args.get("network") else result
     if not ORIGINAL_DATA: load_latest_excel_into_memory()
     with DATA_LOCK:
-        df = all_jobs_frame()
+        df = all_jobs_frame(all_jobs_network())
         updated, uploader = LAST_UPDATE, LAST_UPLOADER
     jobs = df.fillna("").to_dict(orient="records") if not df.empty else []
     t = calculate_totals(df) if not df.empty else dict(jobs=0, critical=0, major=0, minor=0, sct=0, cwt=0, ont=0, tlc=0)
+    network = all_jobs_network()
+    counts_3bb = collections.Counter()
+    if network == "3bb":
+        for row in jobs:
+            codes = set(THREE_BB_CODE.findall(str(row.get("Zone","")).upper()))
+            row["_rc_codes"] = " ".join(sorted(codes))
+            counts_3bb.update(codes)
     sub = df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)") if not df.empty else pd.Series(dtype=str)
     counts = [{"name": n, "count": int(c)} for n, c in sub.value_counts().items()]
     response = make_response(render_template("job_monitor.html", mode="all", jobs=jobs, total_jobs=t["jobs"], total_critical=t["critical"],
         total_major=t["major"], total_minor=t["minor"], total_sct=t["sct"], total_cwt=t["cwt"],
         total_ont=t["ont"], total_tlc=t["tlc"], last_update=updated, uploaded_by=uploader,
+        network=network, rc_zones=THREE_BB_ZONES, rc_counts=counts_3bb,
         subsystem_counts=counts, presets=all_jobs_presets([c["name"] for c in counts])))
     response.headers["Cache-Control"] = "private, no-store"
     return response
@@ -1422,7 +1440,7 @@ def export_excel():
     is_3bb = request.args.get("mode") == "3bb"
     if request.args.get("mode") == "all":
         # All Jobs page: export what is ticked (Sub System list, optional priority)
-        df = all_jobs_frame()
+        df = all_jobs_frame(all_jobs_network())
         subs = [s for s in request.args.get("subs", "").split("|") if s]
         if "subs" in request.args:
             df = df[df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)").isin(subs)]
