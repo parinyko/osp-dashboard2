@@ -386,18 +386,33 @@ def apply_group_rowspans(rows):
         seen.add(r["zone"])
     return out
 
-def update_global_data(df):
+LAST_UPLOADER = "ไม่ระบุ"
+UPLOAD_INFO = UPLOAD_FOLDER / "last_upload.json"
+
+def update_global_data(df, *, pending=None, destination=None, uploader="ไม่ระบุ", stamp=None):
+    global LAST_UPLOADER
     global DATA, RAW_DATA, ORIGINAL_DATA, LAST_UPDATE, TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR
     global TOTAL_SCT, TOTAL_CWT, TOTAL_ONT, TOTAL_TLC
     prepared = prepare_job_dataframe(df)
     totals = calculate_totals(prepared)
+    original = df.fillna("").to_dict(orient="records")
+    records = prepared.fillna("").to_dict(orient="records")
+    dashboard_rows = build_dashboard_data(prepared)
     with DATA_LOCK:
-        ORIGINAL_DATA = df.fillna("").to_dict(orient="records")
-        RAW_DATA = prepared.fillna("").to_dict(orient="records")
-        DATA = build_dashboard_data(prepared)
+        if pending is not None:
+            mtime = pending.stat().st_mtime_ns
+            os.replace(pending, destination)
+            try:
+                atomic_save_json(UPLOAD_INFO, {"file": destination.name, "mtime_ns": mtime, "username": uploader})
+            except OSError:
+                app.logger.exception("Could not persist uploader")
+                flash("อัปโหลดแล้ว แต่บันทึกชื่อผู้ใช้ลงดิสก์ไม่ได้", "error")
+            stamp = datetime.fromtimestamp(mtime / 1e9, TZ)
+        LAST_UPLOADER = uploader
+        ORIGINAL_DATA, RAW_DATA, DATA = original, records, dashboard_rows
         TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR = totals["jobs"], totals["critical"], totals["major"], totals["minor"]
         TOTAL_SCT, TOTAL_CWT, TOTAL_ONT, TOTAL_TLC = totals["sct"], totals["cwt"], totals["ont"], totals["tlc"]
-        LAST_UPDATE = now_local().strftime("%Y-%m-%d %H:%M:%S")
+        LAST_UPDATE = (stamp or now_local()).strftime("%Y-%m-%d %H:%M:%S")
 
 def get_latest_upload_path():
     files = [p for p in UPLOAD_FOLDER.iterdir() if p.is_file() and p.suffix.lower() in (".xlsx",".xls")]
@@ -407,7 +422,15 @@ def load_latest_excel_into_memory():
     path = get_latest_upload_path()
     if path is None: return False
     try:
-        update_global_data(pd.read_excel(path))
+        with DATA_LOCK:
+            path = get_latest_upload_path()
+            if path is None: return False
+            mtime = path.stat().st_mtime_ns
+            info = load_json_file(UPLOAD_INFO, {})
+            user = "ไม่ระบุ"
+            if isinstance(info,dict) and info.get("file")==path.name and info.get("mtime_ns")==mtime:
+                user = info.get("username") or user
+            update_global_data(pd.read_excel(path), uploader=user, stamp=datetime.fromtimestamp(mtime / 1e9,TZ))
         return True
     except Exception as exc:
         app.logger.exception("Cannot load Excel %s: %s", path, exc)
@@ -1028,11 +1051,12 @@ def upload_job_excel():
         try:
             file.stream.seek(0)
             file.save(pending)
-            update_global_data(frame)
-            os.replace(pending, path)
+            account = dict(g.user or {})
+            username = clean_text(account.get("username")) or clean_text(account.get("display_name")) or "ไม่ระบุ"
+            update_global_data(frame, pending=pending, destination=path, uploader=username)
         finally:
             pending.unlink(missing_ok=True)
-        flash(f"Upload สำเร็จ: {filename} | Jobs {TOTAL_JOBS}","success")
+        flash(f"Upload สำเร็จ: {filename}","success")
         # Resource Monitor follows every upload: refresh the current 30-minute slot now
         # instead of waiting for the next :00 / :30 snapshot.
         try: save_resource_snapshot()
@@ -1074,7 +1098,9 @@ def monitor_page(is_3bb):
         return upload_job_excel()
     if not RAW_DATA:
         load_latest_excel_into_memory()
-    frame = monitor_frame(is_3bb)
+    with DATA_LOCK:
+        frame = monitor_frame(is_3bb)
+        updated, uploader = LAST_UPDATE, LAST_UPLOADER
     totals = calculate_totals(frame)
     jobs = frame.to_dict(orient="records")
     counts = collections.Counter()
@@ -1085,7 +1111,7 @@ def monitor_page(is_3bb):
             counts.update(codes)
     response = make_response(render_template("job_monitor.html",
         mode="3bb" if is_3bb else "jobs", jobs=jobs, rc_zones=THREE_BB_ZONES,
-        rc_counts=counts, last_update=LAST_UPDATE,
+        rc_counts=counts, last_update=updated, uploaded_by=uploader,
         **{"total_" + name: value for name, value in totals.items()}))
     response.headers["Cache-Control"] = "private, no-store"
     return response
@@ -1107,18 +1133,24 @@ def all_jobs_presets(subsystems):
 def all_jobs_frame():
     return prepare_all_jobs(pd.DataFrame(ORIGINAL_DATA)) if ORIGINAL_DATA else pd.DataFrame()
 
-@app.route("/all_jobs")
+@app.route("/all_jobs", methods=["GET","POST"])
 def all_jobs():
-    if not RAW_DATA: load_latest_excel_into_memory()
-    df = all_jobs_frame()
+    if request.method == "POST":
+        return upload_job_excel()
+    if not ORIGINAL_DATA: load_latest_excel_into_memory()
+    with DATA_LOCK:
+        df = all_jobs_frame()
+        updated, uploader = LAST_UPDATE, LAST_UPLOADER
     jobs = df.fillna("").to_dict(orient="records") if not df.empty else []
     t = calculate_totals(df) if not df.empty else dict(jobs=0, critical=0, major=0, minor=0, sct=0, cwt=0, ont=0, tlc=0)
     sub = df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)") if not df.empty else pd.Series(dtype=str)
     counts = [{"name": n, "count": int(c)} for n, c in sub.value_counts().items()]
-    return render_template("job_monitor.html", mode="all", jobs=jobs, total_jobs=t["jobs"], total_critical=t["critical"],
+    response = make_response(render_template("job_monitor.html", mode="all", jobs=jobs, total_jobs=t["jobs"], total_critical=t["critical"],
         total_major=t["major"], total_minor=t["minor"], total_sct=t["sct"], total_cwt=t["cwt"],
-        total_ont=t["ont"], total_tlc=t["tlc"], last_update=LAST_UPDATE,
-        subsystem_counts=counts, presets=all_jobs_presets([c["name"] for c in counts]))
+        total_ont=t["ont"], total_tlc=t["tlc"], last_update=updated, uploaded_by=uploader,
+        subsystem_counts=counts, presets=all_jobs_presets([c["name"] for c in counts])))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 @app.route("/resource_monitor")
 def resource_monitor():
@@ -1385,13 +1417,14 @@ def excel_response(frame, sheet, prefix):
 
 @app.route("/export_excel")
 def export_excel():
-    if not RAW_DATA: return "ยังไม่มีข้อมูล Job สำหรับ Export กรุณา Upload Excel ก่อน",400
+    if not ORIGINAL_DATA and not RAW_DATA: load_latest_excel_into_memory()
+    if not ORIGINAL_DATA and not RAW_DATA: return "ยังไม่มีข้อมูล Job สำหรับ Export กรุณา Upload Excel ก่อน",400
     is_3bb = request.args.get("mode") == "3bb"
     if request.args.get("mode") == "all":
         # All Jobs page: export what is ticked (Sub System list, optional priority)
         df = all_jobs_frame()
         subs = [s for s in request.args.get("subs", "").split("|") if s]
-        if subs:
+        if "subs" in request.args:
             df = df[df["Sub System"].fillna("").astype(str).str.strip().replace("", "(ไม่ระบุ)").isin(subs)]
         pri = request.args.get("pri", "").strip().lower()
         if pri:
@@ -1399,6 +1432,12 @@ def export_excel():
     else:
         df = monitor_frame(is_3bb)
     if "Assign to" in df:
+        for field in ("Remark","Contact"):
+            if field in df.columns:
+                original_name = field + " (Excel)"
+                while original_name in df.columns:
+                    original_name += "_"
+                df = df.rename(columns={field: original_name})
         df.insert(0,"Remark",[REMARKS.get(clean_text(u),"") for u in df["Assign to"]])
         df.insert(0,"Contact",[CONTACTS.get(clean_text(u),"") for u in df["Assign to"]])
     all_mode = request.args.get("mode") == "all"
