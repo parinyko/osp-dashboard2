@@ -445,7 +445,9 @@ def save_daily_osp_snapshot(slot="Manual", allow_duplicate=False):
     global DAILY_OSP_HISTORY
     if not RAW_DATA: load_latest_excel_into_memory()
     if not RAW_DATA: raise ValueError("ยังไม่มีข้อมูล กรุณา Upload Excel ก่อน")
-    prepared = pd.DataFrame(RAW_DATA)
+    with DATA_LOCK:
+        prepared = pd.DataFrame(RAW_DATA)
+        source_update = LAST_UPDATE
     now = now_local()
     sub = prepared["Sub System"].fillna("").astype(str).str.strip()
     pri = normalize_priority_series(prepared)
@@ -456,10 +458,17 @@ def save_daily_osp_snapshot(slot="Manual", allow_duplicate=False):
                      "major": int((m & pri.eq("major")).sum()), "minor": int((m & pri.eq("minor")).sum()),
                      "total": int(m.sum())})
     record = {"timestamp": now.strftime("%d/%m/%Y %H:%M:%S"), "iso_timestamp": now.isoformat(),
-              "date": now.strftime("%Y-%m-%d"), "slot": slot, "last_update": LAST_UPDATE,
+              "date": now.strftime("%Y-%m-%d"), "slot": slot, "last_update": source_update,
               "totals": {"critical": sum(r["critical"] for r in rows), "major": sum(r["major"] for r in rows),
                          "minor": sum(r["minor"] for r in rows), "grand_total": sum(r["total"] for r in rows)},
               "subsystems": rows}
+    mask = home_3bb_mask(prepared)
+    record["network_totals"] = {}
+    for network, subset in (("ais", prepared.loc[~mask]), ("3bb", prepared.loc[mask])):
+        totals = calculate_totals(subset)
+        record["network_totals"][network] = {
+            "critical": totals["critical"], "major": totals["major"],
+            "minor": totals["minor"], "grand_total": totals["jobs"]}
     if not allow_duplicate and any(r.get("date")==record["date"] and r.get("slot")==slot for r in DAILY_OSP_HISTORY):
         return DAILY_OSP_HISTORY[-1], False
     DAILY_OSP_HISTORY.append(record)
@@ -897,10 +906,22 @@ def build_done_not_leave_by_group(source_df):
 # Zone columns of the home page; a job's Zone looks like "MNM-AREA1 (Bangkok-ST2)".
 HOME_ZONE_RULES = [("SCT", "Bangkok-ST2"), ("CWT", "Bangkok-CWT"), ("ONT", "Bangkok-ONT"), ("TLC", "Bangkok-TLC")]
 
-def build_zone_group_summary(job_df):
+def home_3bb_mask(frame):
+    zone = frame.get("Zone", pd.Series("", index=frame.index, dtype=str))
+    return zone.fillna("").astype(str).str.upper().str.contains(THREE_BB_CODE, na=False)
+
+def home_subset(frame, network):
+    if network == "all":
+        return frame
+    mask = home_3bb_mask(frame)
+    return frame.loc[mask if network == "3bb" else ~mask]
+
+def build_zone_group_summary(job_df, network="all"):
     """Pivot like the team's Excel: rows = EDS / FBB / MBB with Critical / Major / Minor
     underneath, columns = zones. Counts the same jobs as OSP Job Aging Summary."""
-    zones = [name for name, _ in HOME_ZONE_RULES]
+    zones = [] if network == "3bb" else [name for name, _ in HOME_ZONE_RULES]
+    if network != "ais":
+        zones.extend(code[5:] for code in THREE_BB_ZONES)
     priorities = ["Critical", "Major", "Minor"]
     empty = lambda: {**{z: 0 for z in zones}, "อื่นๆ": 0, "total": 0}
     groups = [{"group": g, "totals": empty(), "rows": [{"priority": p, **empty()} for p in priorities]}
@@ -917,7 +938,11 @@ def build_zone_group_summary(job_df):
             p = pri.loc[idx]
             if gi is None or p not in ("critical", "major", "minor") or "done(not leave)" in status.loc[idx]:
                 continue
-            z = next((name for name, token in HOME_ZONE_RULES if token.lower() in zone_text.loc[idx].lower()), "อื่นๆ")
+            # One bucket per job even when a source cell lists several zones.
+            zone = zone_text.loc[idx]
+            match = THREE_BB_CODE.search(zone.upper())
+            z = (match.group()[5:] if match else
+                 next((name for name, token in HOME_ZONE_RULES if token.lower() in zone.lower()), "อื่นๆ"))
             g = groups[gi]
             row = g["rows"][["critical", "major", "minor"].index(p)]
             for bucket in (row, g["totals"], grand):
@@ -928,9 +953,8 @@ def build_zone_group_summary(job_df):
     cols = zones + (["อื่นๆ"] if grand["อื่นๆ"] else [])
     return {"zones": cols, "groups": groups, "grand": grand}
 
-def build_home_summary():
+def build_home_summary(job_df, done_source_df, team_df, network):
     """Build the summary tables/cards used by Dashboard OSP BKK."""
-    job_df = pd.DataFrame(RAW_DATA) if RAW_DATA else pd.DataFrame()
 
     # Existing subsystem summary is kept for the chart above the aging table.
     priority_names = ["Critical", "Major", "Minor"]
@@ -947,29 +971,17 @@ def build_home_summary():
 
     osp_aging_summary = build_osp_aging_summary(job_df)
     osp_aging_hours = build_osp_aging_summary(job_df, AGING_HOUR_BUCKETS)
-    zone_group_summary = build_zone_group_summary(job_df)
+    zone_group_summary = build_zone_group_summary(job_df, network)
     # Done(Not Leave) must be counted from the original upload because
     # prepare_job_dataframe() intentionally removes those rows.
-    done_source_df = pd.DataFrame(ORIGINAL_DATA) if ORIGINAL_DATA else pd.DataFrame()
     done_not_leave_by_group = build_done_not_leave_by_group(done_source_df)
     done_not_leave_total = int(done_not_leave_by_group.get("all", {}).get("total", 0))
 
-    zone_rules = [
-        ("SCT", "Bangkok-ST2"),
-        ("CWT", "Bangkok-CWT"),
-        ("ONT", "Bangkok-ONT"),
-        ("TLC", "Bangkok-TLC"),
-    ]
-    zone_summary = []
-    if not job_df.empty and "Zone" in job_df.columns:
-        zone_series = job_df["Zone"].fillna("").astype(str)
-        for name, token in zone_rules:
-            zone_summary.append({"zone": name, "jobs": int(zone_series.str.contains(token, case=False, na=False).sum())})
-    else:
-        zone_summary = [{"zone": name, "jobs": 0} for name, _ in zone_rules]
-    zone_summary.append({"zone": "Total", "jobs": sum(x["jobs"] for x in zone_summary)})
-
-    team_rows = build_dashboard_data(job_df) if not job_df.empty else empty_dashboard_data()
+    zone_summary = [{"zone": z, "jobs": zone_group_summary["grand"][z]}
+                    for z in zone_group_summary["zones"]]
+    zone_summary.append({"zone": "Total", "jobs": zone_group_summary["grand"]["total"]})
+    # Team availability is shared. Filtering it would mark occupied teams as free.
+    team_rows = build_dashboard_data(team_df) if not team_df.empty else empty_dashboard_data()
     missing_keywords = ("ลา", "ไม่มีทีม", "รถเสีย")
     working = onsite = departed = free = missing = late = other = 0
     team_status_rows = []
@@ -1026,9 +1038,27 @@ def build_home_summary():
 
 @app.route("/", methods=["GET"])
 def index():
-    latest=DAILY_OSP_HISTORY[-1] if DAILY_OSP_HISTORY else None
-    return render_template("home.html",total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,
-        total_minor=TOTAL_MINOR,last_update=LAST_UPDATE,latest_osp=latest,**build_home_summary())
+    network = all_jobs_network()
+    if not ORIGINAL_DATA and not RAW_DATA:
+        load_latest_excel_into_memory()
+    with DATA_LOCK:
+        current, original, updated = RAW_DATA, ORIGINAL_DATA, LAST_UPDATE
+    team_df = pd.DataFrame(current)
+    count_3bb = int(home_3bb_mask(team_df).sum())
+    tabs = [("all", "ทั้งหมด", len(current)), ("ais", "AIS", len(current)-count_3bb),
+            ("3bb", "3BB", count_3bb)]
+    label = next(name for key, name, _ in tabs if key == network)
+    jobs = home_subset(team_df, network)
+    done = home_subset(pd.DataFrame(original), network)
+    totals = calculate_totals(jobs)
+    latest = DAILY_OSP_HISTORY[-1] if DAILY_OSP_HISTORY else None
+    if latest and network != "all":
+        saved = latest.get("network_totals", {}).get(network)
+        latest = dict(latest, totals=saved) if saved is not None else None
+    return render_template("home.html", network=network, label=label, tabs=tabs,
+        total_jobs=totals["jobs"], total_critical=totals["critical"], total_major=totals["major"],
+        total_minor=totals["minor"], last_update=updated, latest_osp=latest,
+        **build_home_summary(jobs, done, team_df, network))
 
 def upload_job_excel():
     file=request.files.get("file")
