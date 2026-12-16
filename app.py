@@ -1051,14 +1051,44 @@ def dashboard():
     return render_template("index.html",data=apply_group_rowspans(dashboard_area_rows()),
         total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,last_update=LAST_UPDATE)
 
+THREE_BB_ZONES = ("RC10-NTB", "RC10-BKK", "RC10-PTT", "RC10-SPK")
+THREE_BB_CODE = re.compile(r"(?<![A-Z0-9_-])(?:" + "|".join(map(re.escape, THREE_BB_ZONES)) + r")(?![A-Z0-9_-])")
+
+def monitor_frame(is_3bb):
+    # Split the already filtered OSP jobs. Keep the shared source intact.
+    frame = pd.DataFrame(RAW_DATA)
+    zone = frame.get("Zone", pd.Series("", index=frame.index, dtype=str))
+    matches = zone.fillna("").astype(str).str.upper().str.contains(THREE_BB_CODE, na=False)
+    return frame.loc[matches if is_3bb else ~matches].copy()
+
 @app.route("/job_monitor", methods=["GET","POST"])
 def job_monitor():
+    return monitor_page(False)
+
+@app.route("/job_3bb", methods=["GET","POST"])
+def job_3bb():
+    return monitor_page(True)
+
+def monitor_page(is_3bb):
     if request.method == "POST":
         return upload_job_excel()
-    if not RAW_DATA: load_latest_excel_into_memory()
-    return render_template("job_monitor.html",jobs=RAW_DATA,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,
-        total_minor=TOTAL_MINOR,total_jobs=TOTAL_JOBS,total_sct=TOTAL_SCT,total_cwt=TOTAL_CWT,
-        total_ont=TOTAL_ONT,total_tlc=TOTAL_TLC,last_update=LAST_UPDATE)
+    if not RAW_DATA:
+        load_latest_excel_into_memory()
+    frame = monitor_frame(is_3bb)
+    totals = calculate_totals(frame)
+    jobs = frame.to_dict(orient="records")
+    counts = collections.Counter()
+    if is_3bb:
+        for row in jobs:
+            codes = set(THREE_BB_CODE.findall(str(row.get("Zone", "")).upper()))
+            row["_rc_codes"] = " ".join(sorted(codes))
+            counts.update(codes)
+    response = make_response(render_template("job_monitor.html",
+        mode="3bb" if is_3bb else "jobs", jobs=jobs, rc_zones=THREE_BB_ZONES,
+        rc_counts=counts, last_update=LAST_UPDATE,
+        **{"total_" + name: value for name, value in totals.items()}))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 # ---------------------------------------------------------------- All Jobs
 # Job Monitor for any Sub System: pick several with tick boxes, or a preset.
@@ -1356,7 +1386,7 @@ def excel_response(frame, sheet, prefix):
 @app.route("/export_excel")
 def export_excel():
     if not RAW_DATA: return "ยังไม่มีข้อมูล Job สำหรับ Export กรุณา Upload Excel ก่อน",400
-    df=pd.DataFrame(RAW_DATA)
+    is_3bb = request.args.get("mode") == "3bb"
     if request.args.get("mode") == "all":
         # All Jobs page: export what is ticked (Sub System list, optional priority)
         df = all_jobs_frame()
@@ -1366,11 +1396,15 @@ def export_excel():
         pri = request.args.get("pri", "").strip().lower()
         if pri:
             df = df[normalize_priority_series(df).eq(pri)]
+    else:
+        df = monitor_frame(is_3bb)
     if "Assign to" in df:
         df.insert(0,"Remark",[REMARKS.get(clean_text(u),"") for u in df["Assign to"]])
         df.insert(0,"Contact",[CONTACTS.get(clean_text(u),"") for u in df["Assign to"]])
     all_mode = request.args.get("mode") == "all"
-    return excel_response(df,"All Jobs" if all_mode else "Job Monitor","all_jobs" if all_mode else "job_monitor")
+    if all_mode:
+        return excel_response(df,"All Jobs","all_jobs")
+    return excel_response(df,"Job 3BB" if is_3bb else "Job AIS","job_3bb" if is_3bb else "job_ais")
 
 @app.route("/export_dashboard_excel")
 def export_dashboard_excel():
