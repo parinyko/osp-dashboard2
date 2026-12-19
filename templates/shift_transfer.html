@@ -1,0 +1,123 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shift Transfer · OSP BKK</title>
+<script>try{if(localStorage.getItem('jrMode')==='night')document.documentElement.classList.add('night')}catch{}</script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f3f6f2;--panel:white;--fg:#213a35;--sub:#526860;--line:#dce6df;--head:#224c3d;--total:#edf3ef;--new:#eef8e8;--accent:#256238;--btn:#356b39;--on:white;--bad:#b52b40;--warn:#ffe5eb}
+html.night{color-scheme:dark;--bg:#101c29;--panel:#192937;--fg:#eaf0f8;--sub:#afc3ce;--line:#304251;--head:#25394a;--total:#213746;--new:#183436;--accent:#8de0c7;--btn:#8de0c7;--on:#133435;--bad:#ffbac4;--warn:#532d3a}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px Arial,"IBM Plex Sans Thai",Tahoma,sans-serif;font-variant-numeric:tabular-nums}
+.night .ab,.night .ab-nav a{background:var(--panel);color:var(--fg);border-color:var(--line)}
+.night .ab-nav a.active,.night .ab-nav a:hover,.night .ab-brand b,.night .ab-brand small,.night .ab-brand .ab-i{color:var(--accent);background:var(--panel)}
+.jr{max-width:1450px;margin:auto;padding:16px}
+.jr section,.inputs,.jr-update,.stats article,.jr details,#jrTheme,.jr select,.jr input{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:10px 14px}
+.jr section{padding:0;overflow:hidden;margin-bottom:14px}
+.inputs,.filters,.jr-update,.inputs label,.jr button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.inputs{margin-bottom:12px}.inputs label{flex:1;min-width:min(250px,100%)}.inputs input{min-width:0;width:100%;flex:1;padding:6px}
+.jr details{color:var(--sub);line-height:1.7}.inputs details{order:2;padding:2px;border:0;font-size:13px}
+.jr summary,button,select{cursor:pointer}.jr select{padding:7px 12px}.jr button,input::file-selector-button{background:var(--btn);color:var(--on);font:inherit;font-weight:600;border:none;border-radius:8px;padding:8px 14px}
+input::file-selector-button{background:var(--total);color:var(--accent);padding:4px 8px}
+#jrTheme{border-radius:50%;width:38px;height:38px;padding:0;font-size:20px}
+.jr button:hover,#jrTheme:hover{filter:brightness(1.1)}.jr button:disabled{opacity:.65}
+.jr-updates,.stats{display:grid;gap:10px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+.jr-update{border-left:4px solid #87aa60;font-size:13px;overflow-wrap:anywhere}.jr-update:last-child{border-left-color:#449c78}.jr-update strong{color:var(--accent)}.jr-update time{margin-left:auto}
+.stats{grid-template-columns:repeat(5,1fr)}.stats article{border-top:3px solid var(--stripe);color:var(--sub);font-size:13px}.stats b{display:block;margin-top:5px;font-size:25px;color:var(--fg)}
+.filters{margin:12px 0}.filters button{margin-left:auto}.jr .error{color:var(--bad)}#copyNote{font-size:13px;color:var(--accent)}
+.scroll{overflow:auto}.jr table{width:100%;min-width:930px;border-collapse:collapse;text-align:center}.jr th,.jr td{padding:6px 9px;border-bottom:1px solid var(--line)}
+.jr thead th{background:var(--head);color:white;font-size:13px;padding:12px 8px;white-space:nowrap}
+.jr tbody th{border-right:1px solid var(--line);color:var(--accent);width:9%}.jr td{width:16%}.jr td.p{width:11%}
+.p:not(.p3)::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#ef5968}.p.p1::before{background:#f18a36}.p.p2::before{background:#e7b52b}
+.jr td.c4{background:var(--new);font-weight:bold;color:var(--accent)}.jr tr:last-child td{background:var(--total);font-weight:bold}.jr tr:last-child .c4{background:var(--btn);color:var(--on)}
+.jr tr:hover td{box-shadow:inset 0 0 0 100px #87aa601a}.jr .neg{background:var(--warn);color:var(--bad);padding:2px 8px;border-radius:6px;font-weight:bold}
+.jr [hidden],.meter{display:none!important}.night .jr .c4{background:var(--new);color:var(--accent)}.night .meter{display:inline-block!important;width:44%;height:6px;border-radius:5px;margin-left:12px;background:#344957;vertical-align:middle;overflow:hidden}.meter i{display:block;height:100%;background:#7bdac1}
+.jr .empty{padding:32px;text-align:center}
+@media(max-width:760px){.jr{padding:8px}.stats{grid-template-columns:repeat(2,1fr)}.stats article:last-child{grid-column:span 2}.inputs label{flex-basis:100%}.jr-update time{margin-left:0}.jr tbody th{position:sticky;left:0;background:var(--panel)}}
+
+:root{--onHeader:#fff}
+.jr .stats{grid-template-columns:repeat(4,1fr)}.jr .stats article{grid-column:auto}
+.jr .stats article b{font-size:28px}.jr h2{font-size:16px;margin:0;padding:12px 16px}.jr h2 small{font-weight:400;color:var(--sub);font-size:13px}
+.jr table{min-width:485px}.jr table td,.jr table tbody th{width:auto;padding:8px}.jr th:first-child,.jr td:first-child{text-align:left;padding-left:16px}
+.jr td:last-child{color:var(--accent);font-weight:bold}.jr tr:last-child td{font-weight:normal;background:transparent}.jr tr.sum td{font-weight:bold;background:var(--total)}
+.jr .wide{min-width:760px}.jr h1{font-size:21px;margin:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.jr section{min-width:0}.jr a{color:var(--accent);text-decoration:none;font-weight:bold}
+.jr .tab{padding:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.jr .tab.chosen{background:var(--btn);color:var(--on)}.jr .filters{margin-top:0}
+.jr .note{color:var(--sub);line-height:1.65;font-size:13px;margin:8px 14px;overflow-wrap:anywhere}
+.jr .warn{color:var(--bad);background:var(--warn);padding:8px 14px;border-radius:8px;overflow-wrap:anywhere}
+@media(max-width:1080px){.split{grid-template-columns:100%;gap:0}}@media(max-width:650px){.jr .stats{grid-template-columns:1fr 1fr}}
+</style></head><body>
+{% set ab_page='shift' %}{% set ab_icon='clock' %}{% set ab_title='Shift Transfer' %}{% set ab_sub='ส่งมอบงานประจำกะ' %}
+{% set ab_actions %}<button type="button" id="jrTheme">☀️</button>{% endset %}
+{% include "_app_bar.html" %}
+{% macro panel(title,columns,rows,wide=false) %}
+<section><h2>{{ title }}</h2><div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<tbody>{% for name,row in rows.items() %}<tr class="{{ 'sum' if name=='Total' else '' }}"><td>{{ name }}</td>{% for val in row %}<td>{{ val }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ columns|length }}">ไม่มีงานในกลุ่มนี้</td></tr>{% endfor %}</tbody></table></div></section>
+{% endmacro %}
+<main class="jr">
+<div class="filters">
+{% if shift %}{% for key in ['AM','PM'] %}<a class="tab {{ 'chosen' if key==selected else '' }}" href="?shift={{ key }}">{{ key }}</a>{% endfor %}{% endif %}
+<a href="/job_remain_all">อัปโหลดผ่าน Job Remain All ↗</a>
+{% if shift %}<button type="button" id="copy">คัดลอกรูปภาพ</button><span id="msg" role="status"></span>{% endif %}</div>
+{% if not shift %}<section class="empty">{{ data.error or 'ยังไม่มีข้อมูลส่งกะ' }}<p>อัปโหลด Job Monitor และ JB Query ที่หน้า Job Remain All อีกครั้งเพื่อสร้างรายงานทั้งสองหน้า</p></section>
+{% else %}
+<div class="jr-updates"><div class="jr-update"><strong>กะ {{ selected }}</strong> {{ shift.period }} · {{ shift.state }}<span>Shift Lead　{{ shift.lead }}</span></div><div class="jr-update"><strong>ข้อมูลล่าสุด</strong> {{ report.user }}<time>{{ report.stamp }} น.</time></div></div>
+{% set cols=['รายการ','Critical','Major','Minor','รวม'] %}
+<div class="stats">{% for label in ['Job Remain','Critical','Major','Minor'] %}<article style="--stripe:{{ ['#59ae78','#ef5968','#f18a36','#e7b52b'][loop.index0] }}">{{ label }}<b>{{ data.total[loop.index0-1] }}</b></article>{% endfor %}</div>
+{{ panel('Critical per Shift · '+selected,['กลุ่ม','In due','Over due','กำลังดำเนินการ','ตรวจสอบเวลา','รวม','SLA'],shift.rows,true) }}
+{% if shift.invalid %}<p class="warn">ไม่นำมาคิด SLA เนื่องจากเวลา Report ผิดปกติ · {{ shift.invalid|join(', ') }}</p>{% endif %}
+{% if data.invalid_start %}<p class="warn">ไม่สามารถระบุกะของงาน Critical ได้ {{ data.invalid_start }} รายการ เนื่องจากอ่าน Start Date ไม่ได้</p>{% endif %}
+<p class="note">การสลับกะมีผลกับ Critical per Shift เท่านั้น ยอดงานค้างและอายุงานอ้างอิง Job Monitor ณ เวลาอัปโหลดล่าสุด</p>
+<div class="split"><div>{{ panel('สถานะงานค้าง',cols,data.status) }}{{ panel('งานที่ต้องติดตาม · อาจซ้ำกัน',cols,data.flags) }}</div>
+{{ panel('Job Aging',cols,data.age) }}</div>
+{{ panel('งานค้างแยกตาม Sub System',['Sub System','กลุ่ม','ประเภท','Critical','Major','Minor','รวม'],data.subs,true) }}
+<details><summary>วิธีคำนวณและช่วงเวลา</summary>
+AM เริ่มหลัง 17:30 ของเมื่อวานถึง 08:30 วันนี้ ตัด Problem Service ที่ขึ้นต้นด้วยตัวเลข 4 หลักตามแมโคร AM ส่วน PM เริ่มหลัง 08:30 ถึง 17:30 วันนี้ นับถึงเวลาอัปโหลดตามเวลาไทย ข้อมูลอาจไม่ครบหากไฟล์ส่งออกมาระหว่างกะ<br>
+นับเฉพาะ Critical ตาม Start Date ตัด Site Access ที่ขึ้นต้นด้วย 01, 02, 03, 04, MME_ และ ME_ จัดกลุ่ม Title ตาม AWN หรือ CORP เป็น EDS และ FIX เป็น FBB ที่เหลือตัด Network Group ที่มี Other แล้วจัดเป็น MBB<br>
+SLA = In due ÷ (In due + Over due) × 100 โดยใช้ Report Date ลบ Start Date ไม่เกิน 180 นาทีถือว่าผ่าน ยังไม่มี Report Date ถือว่ากำลังดำเนินการ<br>
+งานค้างตัด Done(Not Leave), RC10-BKK, RC10-NTB, RC10-PTT, RC10-SPK, CSL Data Center, ZONE_SILA1 และ Zone ว่าง งานที่มีสถานะ On-Site หรือ Departed ถือว่ากำลังดำเนินการ</details>
+{% endif %}</main>
+<script>
+(()=>{
+const root=document.documentElement, mode=document.getElementById('jrTheme');
+function setMode(n){root.classList.toggle('night',n);mode.textContent=n?'🌙':'☀️';mode.title=n?'เปลี่ยนเป็นกลางวัน':'เปลี่ยนเป็นกลางคืน';mode.setAttribute('aria-label',mode.title)}
+setMode(root.classList.contains('night'));
+mode.onclick=()=>{setMode(!root.classList.contains('night'));try{localStorage.setItem('jrMode',root.classList.contains('night')?'night':'day')}catch{}};
+const btn=document.getElementById('copy'), msg=document.getElementById('msg');
+if(!btn)return;
+const items=sel=>[...document.querySelectorAll(sel)];
+function png(){
+ const blocks=items('.jr section'),warnings=items('.jr .warn');
+ const height=180+blocks.reduce((n,b)=>n+55+b.querySelectorAll('tr').length*30,0)+warnings.length*32;
+ const canvas=document.createElement('canvas'), scale=Math.min(2,8000/height);
+ canvas.width=1200*scale;canvas.height=height*scale;
+ const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+ const style=getComputedStyle(root),color=v=>style.getPropertyValue('--'+v).trim();
+ function box(y,h,fill){ctx.fillStyle=color(fill);ctx.fillRect(20,y,1160,h)}
+ function text(t,x,y,w,fg='fg',size=16){
+ ctx.fillStyle=color(fg);ctx.font='bold '+size+'px Arial,"IBM Plex Sans Thai",Tahoma,sans-serif';ctx.fillText(t,x,y,w)}
+ ctx.fillStyle=color('bg');ctx.fillRect(0,0,1200,height);
+ text('Shift Transfer',24,33,300,'accent',25);
+ items('.jr-update').forEach((e,i)=>text(e.innerText.replace(/\s+/g,' '),24,60+i*24,1150));
+ items('.stats article').forEach((e,i)=>text(e.innerText.replace(/\s+/g,' '),24+i*288,119,275,'accent',21));
+ let y=145;
+ for(const e of warnings){text(e.textContent,24,y+15,1150,'bad');y+=32}
+ for(const b of blocks){
+ text(b.querySelector('h2').textContent,24,y+19,1140,'accent',19);y+=34;
+ for(const [i,r] of [...b.querySelectorAll('tr')].entries()){
+ box(y,29,i===0?'head':r.classList.contains('sum')?'total':'panel');
+ const w=900/Math.max(1,r.cells.length-1);
+ [...r.cells].forEach((c,j)=>text(c.innerText,j?290+(j-1)*w:32,y+21,j?w-10:250,i===0?'onHeader':'fg',15));
+ y+=30
+ }
+ y+=21
+ }
+ return new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(),'image/png'))
+}
+btn.onclick=async()=>{
+ btn.disabled=true;
+ try{
+ const blob=png();
+ try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);msg.textContent='คัดลอกรูปภาพแล้ว'}
+ catch{const a=document.createElement('a');a.href=URL.createObjectURL(await blob);a.download='Shift_Transfer_{{ selected }}.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);msg.textContent='ดาวน์โหลด PNG แทนการคัดลอกแล้ว'}
+ }catch{msg.textContent='สร้างภาพไม่สำเร็จ'}finally{btn.disabled=false}
+}
+})();
+</script></body></html>
