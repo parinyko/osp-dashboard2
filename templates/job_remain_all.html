@@ -79,7 +79,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
 นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ Job Monitor นับทุกช่วงเวลา ส่วน JB Query นับจาก Start Date ตั้งแต่ 07:00 น. ของเมื่อวานถึงเวลาที่คำนวณจากไฟล์ล่าสุด ตามเวลาประเทศไทย<br>
 JB Query ตัดแถวที่ Site Access ขึ้นต้นด้วย 01, 02, 03, 04, MME_ หรือ ME_ โดยไม่แยกตัวพิมพ์เล็กและใหญ่<br>
-Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 07:00–09:00 น. New ใช้ยอดไฟล์ปัจจุบัน ทั้งคู่รวม Done(Not Leave)<br>
+Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 07:00–09:00 น. New ใช้ยอดไฟล์ปัจจุบัน กรองเหมือน Shift Transfer โดยตัด Done(Not Leave), RC10-BKK, RC10-NTB, RC10-PTT, RC10-SPK, CSL Data Center, ZONE_SILA1 และ Zone ว่าง<br>
 Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
 ถ้ามีคอลัมน์ Group ให้นับเฉพาะ EDS, FBB, MBB และ DWDM หากไม่มีคอลัมน์นี้ให้ค้นจาก Job Title หรือ Title ตามลำดับ Map Word ใช้คำแรกที่ตรง หากไม่พบให้เป็น MBB<br>
 Clear Job Remain (Old) = Old + Income − Clear Job Income − New เป็นค่าคำนวณ ไม่ใช่การตรวจปิดงานจากรหัสงานรายตัว
