@@ -345,7 +345,18 @@ def prepare_all_jobs(df):
         return pd.DataFrame()
     out = df[~normalize_status_series(df).str.contains("done(not leave)", regex=False)]
     p = normalize_priority_series(out)
-    return sort_by_team(out[p.ne("") & p.ne("none")])
+    out = out.loc[p.ne("") & p.ne("none")].copy()
+    # Use the displayed job title and classify only the All Jobs copy.
+    if "Sub System" in out and not out.empty:
+        radio = out["Sub System"].fillna("").astype(str).str.strip().str.casefold().eq("radio-osp")
+        title = pd.Series("", index=out.index, dtype=str)
+        for key in ("Job Title", "Title", "JOB TITLE", "TITLE", "Job title", "Job_Title",
+                    "Issue Title", "Description", "ชื่อ Job", "Job Name", "รายละเอียด"):
+            if key in out:
+                title = title.where(title.ne(""), out[key].fillna("").astype(str).str.strip())
+        lamp = title.str.contains(r"_L|RHUB", case=False, na=False)
+        out.loc[radio & lamp, "Sub System"] = "Lamp Site"
+    return sort_by_team(out)
 
 def calculate_totals(df):
     p = normalize_priority_series(df)
@@ -1156,6 +1167,7 @@ def all_jobs_presets(subsystems):
         {"key": "all", "label": "ทั้งหมด", "subs": subsystems},
         {"key": "osp", "label": "OSP (ชุดเดิม)", "subs": [s for s in subsystems if s in VALID_SUBSYSTEMS]},
         {"key": "radio", "label": "Radio-OSP", "subs": [s for s in subsystems if s == "Radio-OSP"]},
+        *([{"key": "lamp", "label": "Lamp Site", "subs": ["Lamp Site"]}] if "Lamp Site" in subsystems else []),
         {"key": "isp", "label": "ISP + Power + Facility BS",
          "subs": [s for s in subsystems if is_isp_subsystem(s) or s in ("Power System", "Facility-Base Station")]},
     ]
