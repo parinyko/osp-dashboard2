@@ -226,6 +226,27 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 @media(max-width:1120px){.header-row{flex-wrap:wrap;gap:10px}.net{order:3}.osp-hdr-right{margin-left:auto}}
 @media(max-width:760px){.header-row{flex-direction:column;align-items:flex-start}.net{align-self:stretch}.net a{min-width:0;flex:1;padding:0 5px;gap:5px}.osp-hdr-right{margin:0}}
 </style>
+<style>
+.menu-heading,.dashboard-menu{--tone:#355723;--rule:#dce5db;--action:#51841f}
+.menu-heading.wfm,.dashboard-menu.wfm{--tone:#165989;--rule:#bfdcf1;--action:#126fb4}
+.menu-heading{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:800;color:var(--tone);margin:18px 0 10px}
+.menu-heading::before,.menu-heading::after{content:"";width:5px;height:23px;background:var(--tone);border-radius:4px}
+.menu-heading::after{height:1px;background:var(--rule);flex:1}
+.dashboard-menu{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dashboard-menu.wfm{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-menu .nav-card{position:relative;min-width:0;min-height:122px;padding:13px 16px;align-items:flex-start;border-radius:13px;border-color:var(--rule)}
+.dashboard-menu .nav-title{font-size:clamp(16px,1.25vw,18px);padding-right:86px;line-height:1.3;color:var(--tone);overflow-wrap:anywhere}
+.dashboard-menu .icon{margin-bottom:9px}
+.dashboard-menu .nav-desc{font-size:13px;margin-top:6px;line-height:1.45;color:#57685e}
+.dashboard-menu .go{position:absolute;right:15px;top:46px;background:var(--action);font-size:13px;padding:6px 12px;line-height:19px}
+.dashboard-menu.wfm .nav-card{background:#edf7ff;border-color:#add4f4}
+.dashboard-menu.wfm .nav-title{font-size:19px}
+.dashboard-menu.wfm .icon{color:#126fb4;background:#d3ecff;border-color:#c9e7ff}
+.dashboard-menu.wfm .nav-desc{color:#416583;font-size:14px}
+.dashboard-menu .nav-card:hover,.dashboard-menu .nav-card:focus-visible{border-color:var(--action);box-shadow:0 3px 10px #264d4617}
+@media(max-width:1180px){.dashboard-menu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:690px){.dashboard-menu,.dashboard-menu.wfm{grid-template-columns:1fr;gap:8px}.dashboard-menu .go{display:block;top:15px}.dashboard-menu .nav-title{padding-right:0}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -242,18 +263,21 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <div class="card minor"><div class="label">Minor</div><div class="value">{{ total_minor }}</div></div>
 </section>
 
-<div class="section-title">เมนูหลัก</div>
-<section class="nav">
-<a class="nav-card" href="/dashboard"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team</div><div class="nav-desc">ภาพรวมทีมงาน User, Job Count, Status, Contact และ Remark</div></div><span class="go">เข้าสู่ Dashboard →</span></a>
-<a class="nav-card" href="/team_done"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="nav-title">Team Done</div><div class="nav-desc">งานที่ปิดเทียบงานค้าง รายทีม แยก Priority · เลือกช่วงวันที่ บริษัท กลุ่มงาน</div></div><span class="go">เข้าสู่ Team Done →</span></a>
-<a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div><div class="nav-desc">รายการ Job และตัวกรอง Sub System, Priority และ Zone</div></div><span class="go">เข้าสู่ Job Monitor →</span></a>
-<a class="nav-card" href="/all_jobs?network={{ network }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div><div class="nav-desc">งานค้างทุก Sub System · ติ๊กเลือกได้หลายอัน · Radio-OSP · ISP + Power + Facility BS</div></div><span class="go">เข้าสู่ All Jobs →</span></a>
-<a class="nav-card" href="/job_remain_all"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">Job Remain All</div><div class="nav-desc">งานค้างเดิม งานเข้า และงานที่ปิด แยกตามกลุ่มและ Priority</div></div><span class="go">ดูสรุป →</span></a>
-<a class="nav-card" href="/shift_transfer"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">Shift Transfer</div><div class="nav-desc">ส่งมอบงาน AM / PM · Critical SLA และอายุงานค้าง</div></div><span class="go">ดูสรุป →</span></a>
-<a class="nav-card" href="/daily_osp_remain"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="nav-title">Daily Job OSP Remain</div><div class="nav-desc">OSP Remain, Snapshot History และแนวโน้มรายช่วงเวลา</div></div><span class="go">เข้าสู่ Daily OSP →</span></a>
-<a class="nav-card" href="/resource_monitor"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="nav-title">Resource Monitor</div><div class="nav-desc">ดูสถานะทีมทุก 30 นาที และ Job ID ตามช่วงเวลา</div></div><span class="go">เข้าสู่ Resource Monitor →</span></a>
-<a class="nav-card" href="/map"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="nav-title">Job Map</div><div class="nav-desc">แผนที่งานค้างทุกโซน · สีเขตตามสถานะงาน · เปิดแบบโครงข่ายของไซต์</div></div><span class="go">เปิดแผนที่ →</span></a>
-{% if monthly_report_url %}<a class="nav-card" href="{{ monthly_report_url }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Monthly Report</div><div class="nav-desc">รายงานประจำเดือน Team Performance แยกทุกบริษัท</div></div><span class="go">เข้าสู่ Monthly Report →</span></a>{% endif %}
+<h2 class="menu-heading" id="main-menu">เมนูหลัก</h2>
+<section class="nav dashboard-menu" aria-labelledby="main-menu">
+<a class="nav-card" href="/dashboard"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team</div><div class="nav-desc">สถานะทีม จำนวนงาน และข้อมูลติดต่อ</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div><div class="nav-desc">ติดตามงานตามระบบและพื้นที่</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="/all_jobs?network={{ network }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div><div class="nav-desc">ค้นหางานค้างทุก Sub System</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="/map"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="nav-title">Job Map</div><div class="nav-desc">แผนที่งานและสถานะรายโซน</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="/resource_monitor"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="nav-title">Resource Monitor</div><div class="nav-desc">ตรวจสอบงานและทีมรายช่วงเวลา</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="/daily_osp_remain"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="nav-title">Daily Job OSP Remain</div><div class="nav-desc">สรุปแนวโน้มงานค้างรายวัน</div></div><span class="go">เปิดดู →</span></a>
+<a class="nav-card" href="/team_done"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="nav-title">Team Done</div><div class="nav-desc">งานที่ปิดแล้วแยกตามทีมและบริษัท</div></div><span class="go">เปิดดู →</span></a>
+{% if monthly_report_url %}<a class="nav-card" href="{{ monthly_report_url }}"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Monthly Report</div><div class="nav-desc">รายงานผลการทำงานรายเดือน</div></div><span class="go">เปิดดู →</span></a>{% endif %}
+</section>
+<h2 class="menu-heading wfm" id="wfm-menu">WFM</h2>
+<section class="nav dashboard-menu wfm" aria-labelledby="wfm-menu">
+<a class="nav-card" href="/job_remain_all"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8h3v8zM11 20V3h3v17zM18 20V8h3v12z"/></svg></div><div class="nav-title">Job Remain All</div><div class="nav-desc">สรุปยอดงานค้าง งานเข้า และงานที่ปิด แยกตามกลุ่มและ Priority</div></div><span class="go">ดูสรุป →</span></a>
+<a class="nav-card" href="/shift_transfer"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20l-5-5M22 17H2l5 5"/></svg></div><div class="nav-title">Shift Transfer</div><div class="nav-desc">ส่งมอบงานกะ AM / PM ตรวจสอบ Critical SLA และอายุงานค้าง</div></div><span class="go">ดูสรุป →</span></a>
 </section>
 
 <div class="section-title">จำนวน Job แยกตาม Zone และสถานะทีม</div>
