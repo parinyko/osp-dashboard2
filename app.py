@@ -1490,7 +1490,7 @@ JR_PRI = ("Critical","Major","Minor")
 JR_GROUPS = ("All","EDS","FBB","MBB","DWDM")
 JR_CLEAR = {"done","close","report","accept","assign","initiate","reject"}
 
-def jr_read(file, name, required):
+def jr_read(file, name, required, optional=()):
     if not file or not file.filename.lower().endswith((".xlsx",".xls")):
         raise ValueError("กรุณาเลือกไฟล์ Excel สำหรับ " + name)
     try:
@@ -1502,6 +1502,7 @@ def jr_read(file, name, required):
                     required = list(required)
                     if "group" in keys:
                         required.append("Group")
+                    required.extend(k for k in optional if k.casefold() in keys)
                     cols = [keys[c.casefold()] for c in required]
                     frame = book.parse(sheet,usecols=cols,dtype=str,keep_default_na=False)
                     return frame[cols].set_axis(required,axis=1)
@@ -1656,16 +1657,20 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"])
-            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"])
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone"))
+            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
             backfill=None
             if old_file and old_file.filename:
                 backfill=(jr_read(old_file,"Job Monitor เมื่อวาน",["Job ID","Priority","Job Title","Status"]),
                           request.form.get("old_time",""),Path(old_file.filename).name)
-            report=jr_report(a,b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
+            base_cols=["Job ID","Priority","Job Title","Status"]+(["Group"] if "Group" in a else [])
+            report=jr_report(a[base_cols],b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
                              [Path(f.filename).name for f in files],backfill)
+            form=getattr(request,"form",{})
+            leads={k:form.get("lead_"+k,"").strip()[:80] for k in ("AM","PM")}
+            report["shift"]=st_build(a,b,report["stamp"],leads)
             report["revision"]=uuid.uuid4().hex
             with JR_LOCK:
                 previous=load_json_file(JR_FILE,{})
@@ -1698,6 +1703,107 @@ def job_remain_all():
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
     response=make_response(render_template("job_remain_all.html", yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+
+
+# Shift Transfer - aggregate only, saved with the same upload as Job Remain All.
+ST_TYPES={'AIR/FAN': ['MBB', 'ISP'], 'Airnet-ISP': ['FBB', 'ISP'], 'Airnet-OSP': ['FBB', 'ISP'], 'Datacom': ['MBB', 'ISP'], 'EDS SW NODE-ISP': ['EDS', 'ISP'], 'EDS-ISP': ['EDS', 'ISP'], 'ETS-ISP': ['EDS', 'ISP'], 'Facility-Base Station': ['MBB', 'ISP'], 'FTTB-ISP': ['FBB', 'ISP'], 'FTTH-ISP': ['FBB', 'ISP'], 'FTTX-ISP': ['FBB', 'ISP'], 'Power System': ['MBB', 'ISP'], 'Radio': ['MBB', 'ISP'], 'Radio-ISP': ['MBB', 'ISP'], 'Radio-OSP': ['MBB', 'ISP'], 'Switching': ['MBB', 'ISP'], 'Transmission-ISP': ['MBB', 'ISP'], 'Value added': ['MBB', 'ISP'], 'Wifi Access-ISP': ['WIFI', 'ISP'], 'EDS-OSP': ['EDS', 'OSP'], 'FTTH-OSP': ['FBB', 'OSP'], 'Splitter-OSP': ['FBB', 'OSP'], 'Transmission-OSP': ['MBB', 'OSP'], 'FTTX-OSP': ['FBB', 'OSP'], 'Wifi Access-OSP': ['WIFI', 'ISP'], 'Data Center': ['MBB', 'ISP'], 'FTTB-OSP': ['FBB', 'OSP'], 'Investigate ISP': ['MBB', 'ISP'], 'Transmission': ['MBB', 'ISP'], 'ETS': ['EDS', 'ISP'], 'ETS-OSP': ['EDS', 'OSP'], 'EDS SW NODE-OSP': ['EDS', 'OSP'], 'EDS IPLC-OSP': ['EDS', 'OSP'], 'EDS': ['EDS', 'ISP'], 'Data Network': ['MBB', 'ISP'], 'Facility-Principle Node': ['Fac', 'ISP'], 'Lamp': ['MBB', 'ISP'], 'FBB Core and Wifi Core': ['FBB', 'ISP']}
+ST_EVENTS=('AWBMM', 'E256A', 'E632A', 'E633A', 'E634A', 'E660A', 'E661A', 'E662A', 'E663A', 'E664A', 'E667A', 'E880A', 'E881A', 'G342A', 'KSR2A', 'MAHTP', 'MDF1A', 'MDF2A', 'MNSCM', 'NPLTP', 'NTGPP', 'QSMTB', 'RKS1M', 'RY01B', 'RY09B', 'RY21B', 'RYP2P', 'RYPHB', 'SL01A', 'SL02A', 'SL03A', 'SL04A', 'SL05A', 'SL06A', 'SL07A', 'SL08A', 'SL09A', 'SL10A', 'SL11A', 'SL12A', 'SL13A', 'SL14A', 'SL15A', 'SPK7B', 'SPK7M', 'SUCIA', 'SUCOA', 'TPATA', 'TUC1A', 'TUC2A', 'TUTCM', 'WPK1M', 'WPKFP')
+
+def st_dates(values):
+    raw=values.astype(str).str.strip()
+    result=pd.to_datetime(raw,format="%d-%b-%Y %H:%M",errors="coerce")
+    for fmt in ("%d-%b-%y %H:%M","%d-%b-%Y %H:%M:%S","%d-%b-%y %H:%M:%S",
+                "%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%d/%m/%Y %H:%M",
+                "%d/%m/%Y %H:%M:%S","%d-%m-%Y %H:%M","%d-%m-%Y %H:%M:%S"):
+        missing=result.isna() & raw.ne("")
+        if not missing.any(): break
+        result.loc[missing]=pd.to_datetime(raw[missing],format=fmt,errors="coerce")
+    return result
+
+def st_build(a,b,stamp,leads):
+    needed=[k for frame,keys in ((a,("Sub System","Create Time","Zone")),(b,("Report Date","Network Group","Problem Service"))) for k in keys if k not in frame]
+    if needed:
+        return {"error":"ไฟล์ขาดคอลัมน์ " + ", ".join(needed)}
+    end=datetime.strptime(stamp,"%d/%m/%Y %H:%M:%S")
+    morning=end.replace(hour=8,minute=30,second=0)
+    evening=morning.replace(hour=17)
+    buckets=["ไม่เกิน 24 ชม.","มากกว่า 1–3 วัน","มากกว่า 3–7 วัน","มากกว่า 7–15 วัน","เกิน 15 วัน","ตรวจสอบเวลา"]
+    def zeros():return [0,0,0,0]
+    def add(table,label):
+        row=table.setdefault(label,zeros())
+        row[index]+=1
+        row[3]+=1
+    status={"รอดำเนินการ":zeros(),"กำลังดำเนินการ":zeros()}
+    age={key:zeros() for key in buckets}
+    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down","Special Event · QUEEN SIRIKIT")}
+    subs={}
+    totals={"All":zeros()}
+    created=st_dates(a["Create Time"])
+    for i,r in a.iterrows():
+        if not r["Job ID"].strip() or r["Status"].strip().lower()=="done(not leave)":continue
+        if r["Zone"].strip().upper() in ("","RC10-BKK","RC10-NTB","RC10-PTT","RC10-SPK","CSL DATA CENTER","ZONE_SILA1"):continue
+        pri=r["Priority"].strip().capitalize()
+        if pri not in JR_PRI: continue
+        index=JR_PRI.index(pri)
+        add(totals,"All")
+        add(status,"กำลังดำเนินการ" if r["Status"].strip().lower() in ("departed","on-site") else "รอดำเนินการ")
+        hours=(end-created[i]).total_seconds()/3600
+        add(age,buckets[5 if pd.isna(hours) or hours<0 else sum(hours>h for h in (24,72,168,360))])
+        title=r["Job Title"].upper()
+        sub=r["Sub System"].strip() or "ไม่ระบุ"
+        if ((sub in ("Radio-OSP","Power","Radio-ISP") and "RHUB" in title) or
+            (sub=="Radio-OSP" and any(k in title for k in ("_L1","_L2","_L3","_L4","_L5","_L6","_L7","_L8","_R3","_R4")))):
+            sub="Radio-OSP" if "VSWR" in title or "GNSS" in title else "Lamp"
+        add(subs,sub)
+        if "DWDM" in title:add(flags,"DWDM")
+        if "SITE DOWN" in title or "3G DOWN" in title:add(flags,"Site Down / 3G Down")
+        if title[:5] in ST_EVENTS:add(flags,"Special Event · QUEEN SIRIKIT")
+    start=st_dates(b["Start Date"])
+    finish=st_dates(b["Report Date"])
+    eligible=(b["JB ID"].str.strip().ne("") & b["Priority"].str.strip().str.upper().eq("CRITICAL") &
+        ~b["Site Access"].str.strip().str.upper().str.startswith(("01","02","03","04","MME_","ME_")))
+    shifts={}
+    for key,lo,hi in (("AM",evening-timedelta(days=1),morning),("PM",morning,evening)):
+        mask=eligible & (start>lo) & (start<=min(end,hi))
+        if key=="AM":
+            mask=mask & ~b["Problem Service"].str.strip().str.match(r"^[0-9]{4}")
+        rows={g:[0]*5 for g in ("EDS","FBB","MBB","Total")}
+        invalid=[]
+        for i,r in b[mask].iterrows():
+            title=r["Title"].upper()
+            if "AWN" in title or "CORP" in title:group="EDS"
+            elif "FIX" in title:group="FBB"
+            elif "OTHER" in r["Network Group"].upper():continue
+            else:group="MBB"
+            if not r["Report Date"].strip():col=2
+            elif pd.isna(finish[i]) or finish[i]<start[i] or finish[i]>end:
+                col=3
+                invalid.append(r["JB ID"])
+            else:col=0 if finish[i]-start[i]<=timedelta(hours=3) else 1
+            for name in (group,"Total"):
+                rows[name][col]+=1
+                rows[name][4]+=1
+        for row in rows.values():
+            done=sum(row[:2])
+            row.append(f"{100*row[0]/done:.2f}%" if done else "—")
+        shifts[key]=dict(rows=rows,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
+            period=(lo+timedelta(minutes=1)).strftime("%d/%m/%Y %H:%M")+" – "+hi.strftime("%d/%m/%Y %H:%M"),
+            state="ยังไม่เริ่มกะ" if end<=lo else "ระหว่างกะ" if end<hi else "ครบช่วงเวลา")
+    return dict(total=totals["All"],status=status,age=age,flags=flags,
+                subs={k:ST_TYPES.get(k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:-item[1][3])},
+                shifts=shifts,default="PM" if end>morning else "AM",
+                invalid_start=int((eligible & start.isna()).sum()))
+
+@app.route("/shift_transfer", methods=["GET"])
+def shift_transfer():
+    report=load_json_file(JR_FILE,{})
+    data=report.get("shift") or {}
+    selected=request.args.get("shift","").upper()
+    if selected not in ("AM","PM"):selected=data.get("default","AM")
+    response=make_response(render_template("shift_transfer.html",data=data,selected=selected,
+        shift=data.get("shifts",{}).get(selected),report=report))
     response.headers["Cache-Control"]="private, no-store"
     return response
 
