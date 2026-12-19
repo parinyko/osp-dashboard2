@@ -44,9 +44,9 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 .jr .warn{color:var(--bad);background:var(--warn);padding:8px 14px;border-radius:8px;overflow-wrap:anywhere}
 @media(max-width:1080px){.split{grid-template-columns:100%;gap:0}}@media(max-width:650px){.jr .stats{grid-template-columns:1fr 1fr}}
 
-:root{--gold:#ffcb05;--yellow:#ffff00;--ink:#202109;--grand:#d9ecff;--navy:#143f64}
+:root{--gold:#ffcb05;--pink:#ffe5eb;--ink:#202109;--grand:#d9ecff;--navy:#143f64}
 .jr .gold td{background:var(--gold)!important;color:var(--ink)!important}
-.jr .yellow td{background:var(--yellow)!important;color:var(--ink)!important}
+.jr .pink td{background:var(--pink)!important;color:var(--ink)!important}
 .jr .grand td{background:var(--grand)!important;color:var(--navy)!important;font-weight:bold!important}
 .jr button.drill{background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:4px;margin:auto;display:inline-block}
 .jr .track{cursor:pointer}.jr .track:hover td{background:var(--total)}
@@ -61,9 +61,10 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <tbody>
 {% set tracking=title=='งานที่ต้องติดตาม' %}
 {% set system=columns[0]=='Sub System' %}
-{% for name,row in rows.items() %}
+{% set entries = rows.items()|sort(attribute='0')|sort(attribute='1.5',reverse=true) if system else rows.items() %}
+{% for name,row in entries %}
 {% set label='Lamp Site' if name=='Lamp' else name %}
-<tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}yellow{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
+<tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}pink{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
 <td>{% if tracking %}<button type="button" class="drill">{{ label }}</button>{% else %}{{ label }}{% endif %}</td>
 {% for val in row %}<td>{% if tracking %}<button type="button" class="drill" aria-label="{{ label }} {{ columns[loop.index] }} {{ val }}">{{ val }}</button>{% else %}{{ val }}{% endif %}</td>{% endfor %}</tr>
 {% endfor %}
@@ -140,7 +141,7 @@ function png(){
  for(const b of blocks){
  text(b.querySelector('h2').textContent,24,y+19,1140,'accent',19);y+=34;
  for(const [i,r] of [...b.querySelectorAll('tr')].entries()){
- const special=['gold','yellow','grand'].find(k=>r.classList.contains(k));
+ const special=['gold','pink','grand'].find(k=>r.classList.contains(k));
  box(y,29,special||(i===0?'head':r.classList.contains('sum')?'total':'panel'));
  const w=900/Math.max(1,r.cells.length-1);
  [...r.cells].forEach((c,j)=>text(c.innerText,j?290+(j-1)*w:32,y+21,j?w-10:250,special?(special==='grand'?'navy':'ink'):i===0?'onHeader':'fg',15));
