@@ -1668,7 +1668,7 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark"))
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark","Reason by WF"))
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
@@ -1750,6 +1750,7 @@ def st_build(a,b,stamp,leads):
     age={key:zeros() for key in buckets}
     flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","EPL / SME / Focus","Special Event · QUEEN SIRIKIT")}
     details={key:[] for key in flags}
+    wf_reasons={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
     monitor_rows=[]
@@ -1785,6 +1786,7 @@ def st_build(a,b,stamp,leads):
         for label in labels:
             add(flags,label)
             details[label].append(fields)
+            wf_reasons[label].append(clean_text(r.get("Reason by WF","")))
     start=st_dates(b["Start Date"])
     finish=st_dates(b["Report Date"])
     eligible=(b["JB ID"].str.strip().ne("") & b["Priority"].str.strip().str.upper().eq("CRITICAL") &
@@ -1820,7 +1822,7 @@ def st_build(a,b,stamp,leads):
         shifts[key]=dict(rows=rows,jobs=jobs,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
             period=(lo+timedelta(minutes=1)).strftime("%d/%m/%Y %H:%M")+" – "+hi.strftime("%d/%m/%Y %H:%M"),
             state="ยังไม่เริ่มกะ" if end<=lo else "ระหว่างกะ" if end<hi else "ครบช่วงเวลา")
-    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,monitor_rows=monitor_rows,
+    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,wf_reasons=wf_reasons,monitor_rows=monitor_rows,
                 subs={k:ST_TYPES.get("Lamp" if k=="Lamp Site" else k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:(item[0]=="Lamp Site",item[0].casefold()))},
                 shifts=shifts,default="PM" if end>morning else "AM",
                 unassigned_jobs=[[r["JB ID"],"—","Critical",r["Status"],r["Start Date"],r["Report Date"],None,
