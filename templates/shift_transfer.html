@@ -52,12 +52,18 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 .jr .track{cursor:pointer}.jr .track:hover td{background:var(--total)}
 #jobs{width:min(1220px,96vw);max-height:88vh;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:15px}
 #jobs::backdrop{background:#08192599}#jobs .scroll{max-height:63vh}#jobs thead{position:sticky;top:0}#jobs td{white-space:nowrap;text-align:left}#jobs th{text-align:left}#jobs td:nth-child(5){white-space:pre-wrap;min-width:175px;max-width:280px;overflow-wrap:anywhere}#jobs td:nth-child(6),#jobs td:nth-child(7){white-space:pre-wrap;min-width:285px;overflow-wrap:anywhere;font-weight:normal;color:var(--fg)}
+#mail-watch .lineHead,.lineHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px}
+.jr .lineHead h2{padding:4px}.jr #openLine{font-size:13px;padding:6px 12px}
+#lineDraft{border:1px solid var(--line);background:var(--panel);color:var(--fg);width:min(620px,96vw);padding:5px;border-radius:15px;max-height:94dvh}
+#lineDraft::backdrop{background:#08192599}
+#lineText{box-sizing:border-box;width:calc(100% - 24px);margin:0 12px;height:54vh;padding:14px;font:15px/1.55 Tahoma,sans-serif;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;resize:vertical}
+#lineClose,#lineReset{background:var(--total);color:var(--accent)}#lineMsg{font-size:13px;color:var(--accent)}
 </style></head><body>
 {% set ab_page='shift' %}{% set ab_icon='clock' %}{% set ab_title='Shift Transfer' %}{% set ab_sub='ส่งมอบงานประจำกะ' %}
 {% set ab_actions %}<button type="button" id="jrTheme">☀️</button>{% endset %}
 {% include "_app_bar.html" %}
 {% macro panel(title,columns,rows,wide=false) %}
-<section {% if title=='งานค้างแยกตาม Sub System' %}id="mail-sub"{% elif title=='งานที่ต้องติดตาม' %}id="mail-watch"{% endif %}><h2>{{ title }}</h2><div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<section {% if title=='งานค้างแยกตาม Sub System' %}id="mail-sub"{% elif title=='งานที่ต้องติดตาม' %}id="mail-watch"{% endif %}>{% if title=='งานที่ต้องติดตาม' %}<div class="lineHead"><h2>{{ title }}</h2><button type="button" id="openLine">📋 Copy รายงาน</button></div>{% else %}<h2>{{ title }}</h2>{% endif %}<div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
 <tbody>
 {% set tracking=title=='งานที่ต้องติดตาม' %}
 {% set system=columns[0]=='Sub System' %}
@@ -92,6 +98,13 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <div class="split"><div>{{ panel('สถานะงานค้าง',cols,data.status) }}{% if data.details is defined %}{{ panel('งานที่ต้องติดตาม',cols,data.flags) }}{% if 'EPL / SME / Focus' not in data.flags %}<p class="warn">อัปโหลดไฟล์ทั้งสองอีกครั้งผ่าน Job Remain All เพื่อดู EPL / SME / Focus และ Reason &amp; Remark</p>{% endif %}{% else %}<p class="warn">อัปโหลดไฟล์ทั้งสองอีกครั้งผ่าน Job Remain All เพื่อดูงานที่ต้องติดตามและรายละเอียด P1</p>{% endif %}</div>
 {{ panel('Job Aging',cols,data.age) }}</div>
 {{ panel('งานค้างแยกตาม Sub System',['Sub System','กลุ่ม','ประเภท','Critical','Major','Minor','Grand Total'],data.subs,true) }}
+<dialog id="lineDraft" aria-labelledby="lineTitle">
+<div class="lineHead"><h2 id="lineTitle">📋 รายงานส่ง LINE</h2><button type="button" id="lineClose">ปิด ×</button></div>
+<p class="note">แก้ไขข้อความได้ก่อนคัดลอก การแก้ไขมีผลเฉพาะข้อความในหน้าต่างนี้</p>
+{% if not data.has_sites %}<p class="warn">หากต้องการชื่อไซต์ กรุณาอัปโหลด Job Monitor ที่มีคอลัมน์ Site Name และ JB Query อีกครั้ง</p>{% endif %}
+<textarea id="lineText" aria-label="ข้อความรายงาน" spellcheck="false">{{ line_report }}</textarea>
+<div class="lineHead"><button type="button" id="lineReset">รีเซ็ตข้อความ</button><span id="lineMsg" role="status"></span><button type="button" id="lineCopy">คัดลอกข้อความ</button></div>
+</dialog>
 <dialog id="jobs" aria-labelledby="jobTitle"><div class="filters"><h2 id="jobTitle"></h2><button type="button" id="closeJobs">ปิด ×</button></div>
 <div class="scroll"><table><thead><tr>{% for field in ['Job ID','Priority','Sub System','Status','Reason by WF','Reason & Remark','Job Title','Assign to','Create Time','Zone','District'] %}<th>{{ field }}</th>{% endfor %}</tr></thead><tbody id="jobRows"></tbody></table></div></dialog>
 <details><summary>วิธีคำนวณและช่วงเวลา</summary>
@@ -108,6 +121,19 @@ setMode(root.classList.contains('night'));
 mode.onclick=()=>{setMode(!root.classList.contains('night'));try{localStorage.setItem('jrMode',root.classList.contains('night')?'night':'day')}catch{}};
 const btn=document.getElementById('copy'), msg=document.getElementById('msg');
 if(!btn)return;
+const openLine=document.getElementById('openLine');
+if(openLine){
+ const dlg=document.getElementById('lineDraft'),txt=document.getElementById('lineText'),info=document.getElementById('lineMsg');
+ openLine.onclick=()=>{info.textContent='';dlg.showModal();txt.scrollTop=0};
+ document.getElementById('lineClose').onclick=()=>dlg.close();
+ txt.oninput=()=>{info.textContent=''};
+ document.getElementById('lineReset').onclick=()=>{txt.value=txt.defaultValue;txt.scrollTop=0;info.textContent='คืนข้อความเดิมแล้ว'};
+ document.getElementById('lineCopy').onclick=async()=>{
+  if(!txt.value.trim()){info.textContent='กรุณาใส่ข้อความ';return}
+  try{await navigator.clipboard.writeText(txt.value);info.textContent='คัดลอกแล้ว วางใน LINE ได้เลย'}
+  catch{txt.focus();txt.select();info.textContent='เลือกข้อความแล้ว กด Ctrl+C หรือแตะคัดลอก'}
+ };
+}
 const detailMap={{ data.details|default({})|tojson }};
 const wfReasons={{ data.wf_reasons|default({})|tojson }};
 const modal=document.getElementById('jobs');
