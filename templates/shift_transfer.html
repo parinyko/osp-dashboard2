@@ -57,7 +57,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% set ab_actions %}<button type="button" id="jrTheme">☀️</button>{% endset %}
 {% include "_app_bar.html" %}
 {% macro panel(title,columns,rows,wide=false) %}
-<section><h2>{{ title }}</h2><div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<section {% if title=='งานค้างแยกตาม Sub System' %}id="mail-sub"{% elif title=='งานที่ต้องติดตาม' %}id="mail-watch"{% endif %}><h2>{{ title }}</h2><div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
 <tbody>
 {% set tracking=title=='งานที่ต้องติดตาม' %}
 {% set system=columns[0]=='Sub System' %}
@@ -75,7 +75,11 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <div class="filters">
 {% if shift %}{% for key in ['AM','PM'] %}<a class="tab {{ 'chosen' if key==selected else '' }}" href="?shift={{ key }}">{{ key }}</a>{% endfor %}{% endif %}
 <a href="/job_remain_all">อัปโหลดผ่าน Job Remain All ↗</a>
-{% if shift %}<button type="button" id="copy">คัดลอกรูปภาพ</button><span id="msg" role="status"></span>{% endif %}</div>
+{% if shift %}<button type="button" id="copy">คัดลอกรูปภาพ</button>{% if data.monitor_rows is defined %}
+<a id="excelLink" class="tab" href="/shift_transfer/excel?shift={{ selected }}&amp;rev={{ report.revision }}">Excel</a>
+<button type="button" style="background:#1264a3;color:white;margin-left:0" id="outlook" title="ดาวน์โหลดร่าง .eml พร้อม Excel และรูป 2 ตาราง">✉ สร้างร่าง Outlook</button>
+{% else %}<span>อัปโหลด Excel ทั้งสองไฟล์ใหม่ที่ Job Remain All เพื่อเปิดใช้ร่าง Outlook</span>{% endif %}
+<span id="msg" role="status"></span>{% endif %}</div>
 {% if not shift %}<section class="empty">{{ data.error or 'ยังไม่มีข้อมูลส่งกะ' }}<p>อัปโหลด Job Monitor และ JB Query ที่หน้า Job Remain All อีกครั้งเพื่อสร้างรายงานทั้งสองหน้า</p></section>
 {% else %}
 <div class="jr-updates"><div class="jr-update"><strong>กะ {{ selected }}</strong> {{ shift.period }} · {{ shift.state }}<span>Shift Lead　{{ shift.lead }}</span></div><div class="jr-update"><strong>ข้อมูลล่าสุด</strong> {{ report.user }}<time>{{ report.stamp }} น.</time></div></div>
@@ -122,8 +126,8 @@ document.querySelectorAll('.track').forEach(row=>row.onclick=event=>{
  modal.showModal();modal.querySelector('.scroll').scrollTo(0,0)
 });
 const items=sel=>[...document.querySelectorAll(sel)];
-function png(){
- const blocks=items('.jr section'),warnings=items('.jr .warn');
+function png(single=null){
+ const blocks=single?[single]:items('.jr section'),warnings=single?[]:items('.jr .warn');
  const height=180+blocks.reduce((n,b)=>n+55+b.querySelectorAll('tr').length*30,0)+warnings.length*32;
  const canvas=document.createElement('canvas'), scale=Math.min(2,8000/height);
  canvas.width=1200*scale;canvas.height=height*scale;
@@ -151,6 +155,56 @@ function png(){
  }
  return new Promise((ok,fail)=>canvas.toBlob(b=>b?ok(b):fail(),'image/png'))
 }
+const mailButton=document.getElementById('outlook');
+if(mailButton){
+ const to=['rakpongc','somchsal','sombatc','suwitpi','dp-en-fac','dp-wfm','dp-en-area1','dp-en-area2'];
+ const cc=['chanvitn','pornsakd','sombatj','denkavee'];
+ const addresses=list=>list.map(n=>n+'@ais.co.th').join(',\r\n ');
+ const stamp={{ report.stamp|default('')|tojson }}, shiftKey={{ selected|tojson }};
+ const baseName='Shift_Transfer_'+shiftKey+'_'+stamp.replace(/\D/g,'');
+ const utf8=text=>new TextEncoder().encode(text);
+ function b64(bytes){
+  let raw='';
+  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(raw).match(/.{1,76}/g).join('\r\n')
+ }
+ async function draft(xlsx,sub,watch){
+  const tag='st'+Date.now(),outer='mixed_'+tag,inner='related_'+tag;
+  const html='<html><body style="font-family:Tahoma,Arial,sans-serif;color:#204d40"><p>เรียนทุกท่าน</p>'+
+    '<p>ขอส่งรายงาน Shift Transfer กะ '+shiftKey+' ข้อมูล ณ '+stamp+' น. (เวลาไทย)<br>รายละเอียดรายงานและรายการงานอยู่ในไฟล์ Excel ที่แนบมาครับ</p>'+
+    '<p><img alt="งานค้างแยกตาม Sub System" width="920" style="max-width:100%;height:auto" src="cid:sub.'+tag+'@shift.local"></p>'+
+    '<p><img alt="งานที่ต้องติดตาม" width="920" style="max-width:100%;height:auto" src="cid:watch.'+tag+'@shift.local"></p></body></html>';
+  const lines=['X-Unsent: 1','To: '+addresses(to),'Cc: '+addresses(cc),
+   'Subject: OSP BKK | Shift Transfer '+shiftKey+' | '+stamp+' ICT','MIME-Version: 1.0',
+   'Content-Type: multipart/mixed; boundary="'+outer+'"','','--'+outer,
+   'Content-Type: multipart/related; type="text/html"; boundary="'+inner+'"','','--'+inner,
+   'Content-Type: text/html; charset=utf-8','Content-Transfer-Encoding: base64','',b64(utf8(html))];
+  for(const [id,name,blob] of [['sub','Sub_System',sub],['watch','Follow_Up',watch]]){
+   lines.push('--'+inner,'Content-Type: image/png; name="'+name+'.png"','Content-ID: <'+id+'.'+tag+'@shift.local>',
+    'Content-Disposition: inline; filename="'+name+'.png"','Content-Transfer-Encoding: base64','',b64(new Uint8Array(await blob.arrayBuffer())))
+  }
+  lines.push('--'+inner+'--','--'+outer,'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition: attachment; filename="'+baseName+'.xlsx"','Content-Transfer-Encoding: base64','',b64(new Uint8Array(xlsx)),'--'+outer+'--','');
+  return new Blob([lines.join('\r\n')],{type:'message/rfc822'})
+ }
+ mailButton.onclick=async()=>{
+  mailButton.disabled=true;msg.textContent='กำลังเตรียมร่างอีเมล…';
+  try{
+   const response=await fetch(document.getElementById('excelLink').href,{cache:'no-store'});
+   if(response.status===409)throw Error('ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชก่อนสร้างร่างใหม่');
+   if(!response.ok||response.redirected)throw Error('โหลดรายงานไม่ได้ กรุณาตรวจสอบการเข้าสู่ระบบแล้วลองอีกครั้ง');
+   const file=await response.arrayBuffer();
+   if(new Uint8Array(file)[0]!==80)throw Error('ไฟล์ Excel ไม่ถูกต้อง กรุณาลองอีกครั้ง');
+   if(document.fonts)await document.fonts.ready;
+   const images=await Promise.all(['sub','watch'].map(id=>png(document.getElementById('mail-'+id))));
+   const eml=await draft(file,...images);
+   const a=document.createElement('a');a.href=URL.createObjectURL(eml);a.download=baseName+'.eml';
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   msg.textContent='เปิดไฟล์ .eml ที่ดาวน์โหลดด้วย Outlook ตรวจผู้รับและเอกสารก่อนกดส่ง';
+  }catch(e){msg.textContent=e.message||'สร้างร่างไม่สำเร็จ กรุณาลองใหม่'}finally{mailButton.disabled=false}
+ }
+}
+
 btn.onclick=async()=>{
  btn.disabled=true;
  try{
