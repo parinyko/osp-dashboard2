@@ -339,7 +339,7 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <section class="panel zone-group-panel">
   <div class="panel-head">
     <div class="panel-title">Job แยก Zone · กลุ่มงาน · {{ label }}</div>
-    <div class="panel-note">EDS → FBB → MBB · แยก Critical / Major / Minor · นับชุดเดียวกับ OSP Job Aging Summary</div>
+    <div class="panel-note">EDS → FBB → MBB · แยก Critical / Major / Minor · นับชุดเดียวกับตารางรายชั่วโมง</div>
   </div>
   <div class="osp-age-wrap">
     <table class="osp-age-table zone-group-table">
@@ -450,19 +450,10 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 </div>
 {% endmacro %}
 
-<section class="panel osp-age-panel">
-  <div class="panel-head">
-    <div class="panel-title">OSP Job Aging Summary</div>
-    <div class="panel-note">เรียงตามกลุ่ม EDS → FBB → MBB · Today (&lt; 1 วัน) → &lt;3 → &lt;7 → &lt;15 → Over 15 วัน</div>
-  </div>
-  {{ aging_table(osp_aging_summary, [('today', 'Today', '< 1 วัน'), ('lt3', '<3 วัน', ''), ('lt7', '<7 วัน', ''), ('lt15', '<15 วัน', ''), ('over15', 'Over 15 วัน', '')]) }}
-  <div class="osp-age-note">Transmission-OSP แยกจาก Job Title: <b>Optic LOS</b> = นอกเหนือจาก 4 รายการ · <b>BBU</b> = Node B Down · <b>RRU</b> = RRU · <b>High loss</b> = Highloss / High loss · <b>ร้องเรียน</b> = ร้องเรียน</div>
-</section>
-
 <section class="panel osp-age-panel osp-age-hours-panel">
   <div class="panel-head">
     <div class="panel-title">OSP Job Aging Summary · รายชั่วโมง</div>
-    <div class="panel-note">งานชุดเดียวกับตารางด้านบน · อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
+    <div class="panel-note">อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
   </div>
   {{ aging_table(osp_aging_hours, [('h3', '<3 hr', ''), ('h10', '3-10 hr', ''), ('h24', '10-24 hr', ''), ('over24', '>24 hr', '')], 'osp-age-hours') }}
   <div class="osp-age-note">ขอบเขตช่วง: ครบ 3 ชม. พอดีนับใน 3-10 hr · ครบ 10 ชม. นับใน 10-24 hr · ครบ 24 ชม. ขึ้นไปนับใน &gt;24 hr</div>
