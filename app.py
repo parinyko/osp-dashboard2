@@ -1499,6 +1499,9 @@ def jr_read(file, name, required):
                 header = book.parse(sheet,nrows=0)
                 keys = {str(c).strip().casefold(): c for c in header.columns}
                 if all(c.casefold() in keys for c in required):
+                    required = list(required)
+                    if "group" in keys:
+                        required.append("Group")
                     cols = [keys[c.casefold()] for c in required]
                     frame = book.parse(sheet,usecols=cols,dtype=str,keep_default_na=False)
                     return frame[cols].set_axis(required,axis=1)
@@ -1508,17 +1511,26 @@ def jr_read(file, name, required):
         raise ValueError("อ่านไฟล์ " + name + " ไม่สำเร็จ กรุณาตรวจรูปแบบไฟล์") from err
     raise ValueError(name + " ต้องมีคอลัมน์ " + ", ".join(required))
 
+def jr_group(title, supplied):
+    # Excel Map Word A2:B11, first SEARCH match. Blank final keyword maps to MBB.
+    if supplied:
+        value = str(supplied[0]).strip().upper()
+        return value if value in JR_GROUPS[1:] else None
+    text = str(title).upper()
+    return next((g for term,g in JR_WORDS if term in text), "MBB")
+
 def jr_pivot(remain, income):
     counts = {g:[[0,0,0,0,0] for _ in range(3)] for g in JR_GROUPS}
     used = [0,0]
     for source, frame in enumerate((remain, income)):
-        for job,priority,title,status in frame.itertuples(index=False,name=None):
+        for job,priority,title,status,*supplied in frame.itertuples(index=False,name=None):
             priority = clean_text(priority).capitalize()
             if not clean_text(job) or priority not in JR_PRI:
                 continue
+            group = jr_group(title, supplied)
+            if group is None:
+                continue
             used[source] += 1
-            text = str(title).upper()
-            group = next((group for term,group in JR_WORDS if term in text),"MBB")
             for key in ("All",group):
                 row = counts[key][JR_PRI.index(priority)]
                 if source:
@@ -1556,7 +1568,7 @@ def jr_save_monitor(frame, when, source, user):
     cols=["Job ID","Priority","Job Title","Status"]
     if not set(cols).issubset(frame.columns):
         raise ValueError("Job Monitor ขาดคอลัมน์ที่ใช้เก็บยอดเช้า")
-    counts,used=jr_pivot(frame[cols],pd.DataFrame())
+    counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
     jr_store(when,counts,source,user)
@@ -1606,7 +1618,15 @@ def jr_report(remain, income, user, names, backfill=None):
     prefixes = ("01","02","03","04","MME_","ME_")
     excluded = in_window & sites.str.startswith(prefixes)
     site_counts = {key:int((in_window & sites.str.startswith(key)).sum()) for key in prefixes}
-    current = income.loc[in_window & ~excluded,["JB ID","Priority","Title","Status"]]
+    current = income.loc[in_window & ~excluded,["JB ID","Priority","Title","Status"] + (["Group"] if "Group" in income else [])]
+    group_info = []
+    for label,frame in (("Job Monitor",remain),("JB Query",current)):
+        skipped = None
+        if "Group" in frame:
+            skipped = int((~frame["Group"].astype(str).str.strip().str.upper().isin(JR_GROUPS[1:])).sum())
+            if len(frame) and skipped == len(frame):
+                raise ValueError(label + " ไม่พบ Group ที่ใช้ได้ โปรดตรวจสูตรและบันทึก Excel อีกครั้ง")
+        group_info.append((label,skipped))
     counts,used = jr_pivot(remain,current)
     if not used[0] or (len(current) and not used[1]):
         raise ValueError("กรุณาตรวจรหัสงานและ Priority ในไฟล์ที่เลือก")
@@ -1619,7 +1639,7 @@ def jr_report(remain, income, user, names, backfill=None):
         if not jr_morning(when):
             raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 07:00–09:00 น.")
         jr_save_monitor(frame,when,source,user)
-    report=dict(counts=counts,used=used,received=[len(remain),len(income)],
+    report=dict(counts=counts,used=used,group_info=group_info,received=[len(remain),len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
                 latest_start=dates.max().strftime("%d/%m/%Y %H:%M:%S") if dates.notna().any() else "—",
                 window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
