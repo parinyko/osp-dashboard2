@@ -20,6 +20,14 @@
 {% endif %}
 {% if report %}
 <div class="meta"><b>Job Remain</b> · {{ report.names[0] }} ({{ report.used[0] }}/{{ report.received[0] }} แถว) &nbsp; | &nbsp; <b>Job Income</b> · {{ report.names[1] }} ({{ report.used[1] }}/{{ report.received[1] }} แถว) <br>คำนวณเมื่อ {{ report.stamp }} · {{ report.user }}</div>
+{% if report.window_start %}
+<p><b>JB Query · Start Date</b> {{ report.window_start }} – {{ report.stamp }} น. (เวลาไทย)<br>
+<small>ก่อนช่วง {{ report.before }} · หลังช่วง {{ report.future }} · อ่านวันที่ไม่ได้ {{ report.invalid }} แถว</small><br>
+{% if report.site_excluded is defined %}
+ในช่วงเวลา {{ report.window_rows }} แถว · ตัดตาม Site Access <b>{{ report.site_excluded }}</b> แถว · นับจริง <b>{{ report.used[1] }}</b> งาน<br>
+<small>{% for code,count in report.site_counts.items() %}{{ code }} ({{ count }}){% if not loop.last %} · {% endif %}{% endfor %}</small>
+{% else %}ผลเดิมยังไม่กรอง Site Access กรุณาอัปโหลดใหม่{% endif %}</p>
+{% else %}<p class="error">ผลเดิมยังไม่ได้กรองเวลา กรุณาอัปโหลดทั้งสองไฟล์ใหม่</p>{% endif %}
 <div class="filters"><select id="method" aria-label="วิธีคำนวณ"><option value="legacy">ตามสูตร Summary ต้นฉบับ</option><option value="counts">คำนวณสูตรเดียวกันทุกแถว</option></select>
 <select id="group" aria-label="กลุ่มงาน"><option value="">ทุกกลุ่ม</option>{% for g in groups[1:] %}<option>{{ g }}</option>{% endfor %}</select>
 <button onclick="window.print()">พิมพ์ / PDF</button></div>
@@ -34,7 +42,8 @@
 </table></div></section>{% endfor %}
 {% else %}<section class="empty">เลือกไฟล์ Job Monitor และ JB Query แล้วกดอัปโหลดและคำนวณ</section>{% endif %}
 <details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
-นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ ไม่มีการตัดวันที่หรือจำกัดจำนวนแถว เลือกไฟล์ที่ส่งออกตามช่วงที่ต้องการ<br>
+นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ Job Monitor นับทุกช่วงเวลา ส่วน JB Query นับจาก Start Date ตั้งแต่ 07:00 น. ของเมื่อวานถึงเวลาที่คำนวณจากไฟล์ล่าสุด ตามเวลาประเทศไทย<br>
+JB Query ตัดแถวที่ Site Access ขึ้นต้นด้วย 01, 02, 03, 04, MME_ หรือ ME_ โดยไม่แยกตัวพิมพ์เล็กและใหญ่<br>
 Old และ New นับ Job ID จาก Job Monitor ชุดเดียวกัน รวม Done(Not Leave) จึงไม่ใช่การเปรียบเทียบสองเวลา<br>
 Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
 จัดกลุ่มจากชื่อเรื่องตามลำดับ Map Word โดยใช้คำแรกที่ตรง ถ้าไม่พบให้เป็น MBB<br>
