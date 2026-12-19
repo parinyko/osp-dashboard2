@@ -6,6 +6,10 @@
 .jr .inputs input{width:100%;min-width:0}.jr label{min-width:245px}.jr .inputs strong{white-space:nowrap}.jr .meta{font-size:13px;line-height:1.8;color:#435840;overflow-wrap:anywhere}.jr .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.jr .filters button{margin-left:auto}.jr .error{color:#a0182e}.jr tr[hidden],.jr [hidden]{display:none!important}.jr .empty{padding:32px;text-align:center}.jr .pill{font-size:12px;color:#38651b;background:#e5f2d8;border-radius:15px;padding:5px 12px}
 @media(max-width:680px){.jr .inputs label{display:block}.jr input{margin-top:6px}.jr{padding:9px}}
 @media print{.ab,.jr .filters,.jr details,.jr .inputs{display:none!important}.jr section{break-inside:avoid}body{print-color-adjust:exact}.jr table{font-size:11px}.jr th{font-size:11px}}
+.jr-updates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:10px;margin:0 0 12px}
+.jr-update{background:white;border:1px solid #d6e5d1;border-left:4px solid #87aa60;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 15px;padding:11px 14px;overflow-wrap:anywhere}
+.jr-update:last-child{border-left-color:#397819}
+.jr-update strong{color:#396720}.jr-update span{color:#425646}.jr-update time{margin-left:auto;font-variant-numeric:tabular-nums}
 </style></head><body>
 {% set ab_page='remain' %}{% set ab_icon='chart' %}{% set ab_title='Job Remain All' %}{% set ab_sub='สรุปงานค้างและงานเข้า' %}
 {% if preview %}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
@@ -23,25 +27,16 @@
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
 {% endif %}
 {% if report %}
-{% if report.revision %}
-<p class="success">บันทึกแล้ว · รอบ {{ report.revision[:8] }} · {{ report.stamp }}
-{% if report.same_counts %} · ยอดทุกช่องเท่ารอบก่อนหลังกรองข้อมูล{% endif %}</p>
-{% if report.previous_total %}<p>เทียบรอบก่อน → รอบนี้ &nbsp; {% for label,i in [('Job Income',2),('Clear Job Income',3),('Job Remain (New)',4)] %}
-<b>{{ label }}</b> {{ report.previous_total[i] }} → {{ report.counts['All'][3][i] }} &nbsp; {% endfor %}</p>{% endif %}
-<p>Start Date ล่าสุดในไฟล์ JB Query ก่อนกรอง · {{ report.latest_start }}</p>
-{% endif %}
-<div class="meta"><b>Job Remain</b> · {{ report.names[0] }} ({{ report.used[0] }}/{{ report.received[0] }} แถว) &nbsp; | &nbsp; <b>Job Income</b> · {{ report.names[1] }} ({{ report.used[1] }}/{{ report.received[1] }} แถว) <br>คำนวณเมื่อ {{ report.stamp }} · {{ report.user }}</div>
-{% if report.group_info %}<p>{% for label,skipped in report.group_info %}<b>{{ label }}</b> · {% if skipped is none %}ใช้สูตร Map Word จากชื่อเรื่อง{% else %}ใช้ Group จากไฟล์ · ตัด Group ว่างหรือไม่ตรงกลุ่ม {{ skipped }} แถว{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
-{% if report.old_stamp %}<p><b>Job Remain (Old)</b> · {{ report.old_stamp }} น. · {{ report.old_source }}</p>
-{% else %}<p class="error">ไม่พบยอดวันที่ {{ report.old_day }} ช่วง 07:00–09:00 น. ช่อง Old และ Clear Old จึงแสดง — หากมีไฟล์รอบเช้า ให้เพิ่มในช่องย้อนหลังพร้อมอัปโหลดใหม่</p>{% endif %}
-{% if report.window_start %}
-<p><b>JB Query · Start Date</b> {{ report.window_start }} – {{ report.stamp }} น. (เวลาไทย)<br>
-<small>ก่อนช่วง {{ report.before }} · หลังช่วง {{ report.future }} · อ่านวันที่ไม่ได้ {{ report.invalid }} แถว</small><br>
-{% if report.site_excluded is defined %}
-ในช่วงเวลา {{ report.window_rows }} แถว · ตัดตาม Site Access <b>{{ report.site_excluded }}</b> แถว · นับจริง <b>{{ report.used[1] }}</b> งาน<br>
-<small>{% for code,count in report.site_counts.items() %}{{ code }} ({{ count }}){% if not loop.last %} · {% endif %}{% endfor %}</small>
-{% else %}ผลเดิมยังไม่กรอง Site Access กรุณาอัปโหลดใหม่{% endif %}</p>
-{% else %}<p class="error">ผลเดิมยังไม่ได้กรองเวลา กรุณาอัปโหลดทั้งสองไฟล์ใหม่</p>{% endif %}
+<div class="jr-updates">
+<div class="jr-update"><strong>Job Remain (Old)</strong>
+{% if report.old_stamp %}
+<span>อัปเดตโดย <b>{{ report.old_user or 'ไม่ระบุ' }}</b></span>
+{% if report.old_updated %}<time>{{ report.old_updated }} น.</time>{% endif %}
+{% if report.old_updated != report.old_stamp %}<span>ยอด ณ {{ report.old_stamp }} น.</span>{% endif %}
+{% else %}<span>ไม่พบยอดเช้า {{ report.old_day }}</span>{% endif %}
+</div>
+<div class="jr-update"><strong>ข้อมูลล่าสุด</strong><span>อัปเดตโดย <b>{{ report.user or 'ไม่ระบุ' }}</b></span><time>{{ report.stamp }} น.</time></div>
+</div>
 <div class="filters">
 <select id="group" aria-label="กลุ่มงาน"><option value="">ทุกกลุ่ม</option>{% for g in groups[1:] %}<option>{{ g }}</option>{% endfor %}</select>
 <button onclick="window.print()">พิมพ์ / PDF</button></div>
