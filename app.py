@@ -1835,7 +1835,8 @@ def st_line_report(data,stamp):
     rules=[
         ("Site Down / 3G Down (P1)","🔴","SITE P1 DOWN","ไม่มี Site P1 Down"),
         ("DWDM","🟠","DWDM LOS","ไม่มี DWDM LOS"),
-        ("EPL / SME / Focus","🟣","ENGLISH PREMIER LEAGUE","ไม่มี Job EPL")]
+        ("EPL / SME / Focus","🟣","ENGLISH PREMIER LEAGUE","ไม่มี Job EPL"),
+        ("Special Event · QUEEN SIRIKIT","🔵","SPECIAL EVENT · QUEEN SIRIKIT","ไม่มี Job Special Event · QUEEN SIRIKIT")]
     statuses={"on-site":"FE Onsite กำลังตรวจสอบ","departed":"FE กำลังเดินทางเข้าตรวจสอบ",
               "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
     bar="━"*28
@@ -1849,7 +1850,7 @@ def st_line_report(data,stamp):
             title=clean_text(row[8])
             if label=="EPL / SME / Focus":
                 if "[EPL PACK+++]" not in title.upper():continue
-            elif priority!="Critical":continue
+            elif label in ("Site Down / 3G Down (P1)","DWDM") and priority!="Critical":continue
             if label=="DWDM" and re.search(r"high[\s_-]*loss",title,re.I):continue
             site=names[i] if i<len(names) else ""
             wf=reasons[i] if i<len(reasons) else ""
