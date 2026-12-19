@@ -1855,10 +1855,9 @@ def st_line_report(data,stamp):
             site=names[i] if i<len(names) else ""
             wf=reasons[i] if i<len(reasons) else ""
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
-            team=team.strip() or "—"
-            if not re.match(r"team\b",team,re.I):team="Team "+team
+            team=re.sub(r"^team(?:\s+|$)", "", clean_text(team), flags=re.I) or "—"
             jobs.append("\n".join(["📍 "+(title[:5].upper() or "—")+" | "+(site or "—"),
-                                  "🔖 "+job.strip(),"👷 "+team,"📝 "+note]))
+                                  "🔖 "+job.strip()+" | Priority: "+(clean_text(priority) or "—"),"👷 "+team,"📝 "+note]))
         output.extend(["",bar,(icon+" "+heading+" ("+str(len(jobs))+")") if jobs else "🟢 "+heading,bar,
                        ("\n"+"-"*28+"\n").join(jobs) if jobs else "✅ "+empty])
     return "\n".join(output+[bar])
