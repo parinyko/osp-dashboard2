@@ -1528,9 +1528,26 @@ def jr_pivot(remain, income):
     return counts, used
 
 def jr_report(remain, income, user, names):
-    counts,used = jr_pivot(remain,income)
-    if not all(used):
-        raise ValueError("แต่ละไฟล์ต้องมีรหัสงานและ Priority เป็น Critical, Major หรือ Minor อย่างน้อย 1 งาน")
+    end = now_local().astimezone(TZ).replace(tzinfo=None)
+    start = (end - timedelta(days=1)).replace(hour=7,minute=0,second=0,microsecond=0)
+    raw = income["Start Date"].fillna("").astype(str).str.strip()
+    dates = pd.to_datetime(raw, format="%d-%b-%Y %H:%M",errors="coerce")
+    for fmt in ("%d-%b-%Y %H:%M:%S","%d-%b-%y %H:%M","%d/%m/%Y %H:%M:%S","%d/%m/%Y %H:%M",
+                "%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%d-%m-%Y %H:%M","%d-%m-%Y %H:%M:%S"):
+        missing = dates.isna()
+        if not missing.any(): break
+        dates.loc[missing] = pd.to_datetime(raw[missing],format=fmt,errors="coerce")
+    if len(raw) and dates.isna().all():
+        raise ValueError("อ่าน Start Date ใน JB Query ไม่ได้ กรุณาตรวจรูปแบบวันที่")
+    in_window = dates.between(start,end)
+    sites = income["Site Access"].fillna("").astype(str).str.strip().str.upper()
+    prefixes = ("01","02","03","04","MME_","ME_")
+    excluded = in_window & sites.str.startswith(prefixes)
+    site_counts = {key:int((in_window & sites.str.startswith(key)).sum()) for key in prefixes}
+    current = income.loc[in_window & ~excluded,["JB ID","Priority","Title","Status"]]
+    counts,used = jr_pivot(remain,current)
+    if not used[0] or (len(current) and not used[1]):
+        raise ValueError("กรุณาตรวจรหัสงานและ Priority ในไฟล์ที่เลือก")
     # Compare the original Summary sheet's E10/E11 and E22:E25 overrides.
     legacy = {k:[r[:] for r in rows] for k,rows in counts.items()}
     legacy["EDS"][0][1] = legacy["EDS"][3][1]
@@ -1538,7 +1555,10 @@ def jr_report(remain, income, user, names):
     for i,n in enumerate((0,0,0,1)):
         legacy["DWDM"][i][1] = n
     return dict(counts=counts,legacy=legacy,used=used,received=[len(remain),len(income)],
-                user=user,names=names,stamp=now_local().strftime("%d-%m-%Y %H:%M"))
+                user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
+                window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
+                future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
+                site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
 
 @app.route("/job_remain_all", methods=["GET","POST"])
 def job_remain_all():
@@ -1546,7 +1566,7 @@ def job_remain_all():
         try:
             files=[request.files.get(k) for k in ("remain","income")]
             a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"])
-            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status"])
+            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"])
             user=dict(g.user or {})
             report=jr_report(a,b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
                              [Path(f.filename).name for f in files])
