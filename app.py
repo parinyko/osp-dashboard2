@@ -1475,6 +1475,94 @@ def excel_response(frame, sheet, prefix):
     return send_file(output,as_attachment=True,download_name=filename,
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
+# Job Remain All is independent of the shared Job Monitor upload.
+JR_FILE = BASE_DIR / "job_remain_all.json"
+JR_LOCK = threading.RLock()
+JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
+            ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"),("DWDM","DWDM"))
+JR_PRI = ("Critical","Major","Minor")
+JR_GROUPS = ("All","EDS","FBB","MBB","DWDM")
+JR_CLEAR = {"done","close","report","accept","assign","initiate","reject"}
+
+def jr_read(file, name, required):
+    if not file or not file.filename.lower().endswith((".xlsx",".xls")):
+        raise ValueError("กรุณาเลือกไฟล์ Excel สำหรับ " + name)
+    try:
+        with pd.ExcelFile(file.stream) as book:
+            for sheet in book.sheet_names:
+                header = book.parse(sheet,nrows=0)
+                keys = {str(c).strip().casefold(): c for c in header.columns}
+                if all(c.casefold() in keys for c in required):
+                    cols = [keys[c.casefold()] for c in required]
+                    frame = book.parse(sheet,usecols=cols,dtype=str,keep_default_na=False)
+                    return frame[cols].set_axis(required,axis=1)
+    except ImportError as err:
+        raise ValueError("กรุณาติดตั้ง xlrd สำหรับ .xls และ openpyxl สำหรับ .xlsx") from err
+    except Exception as err:
+        raise ValueError("อ่านไฟล์ " + name + " ไม่สำเร็จ กรุณาตรวจรูปแบบไฟล์") from err
+    raise ValueError(name + " ต้องมีคอลัมน์ " + ", ".join(required))
+
+def jr_pivot(remain, income):
+    counts = {g:[[0,0,0,0,0] for _ in range(3)] for g in JR_GROUPS}
+    used = [0,0]
+    for source, frame in enumerate((remain, income)):
+        for job,priority,title,status in frame.itertuples(index=False,name=None):
+            priority = clean_text(priority).capitalize()
+            if not clean_text(job) or priority not in JR_PRI:
+                continue
+            used[source] += 1
+            text = str(title).upper()
+            group = next((group for term,group in JR_WORDS if term in text),"MBB")
+            for key in ("All",group):
+                row = counts[key][JR_PRI.index(priority)]
+                if source:
+                    row[2] += 1
+                    row[3] += int(clean_text(status).casefold() in JR_CLEAR)
+                else:
+                    row[0] += 1
+                    row[4] += 1
+    for rows in counts.values():
+        for row in rows:
+            row[1] = row[0]+row[2]-row[3]-row[4]
+        rows.append([sum(col) for col in zip(*rows)])
+    return counts, used
+
+def jr_report(remain, income, user, names):
+    counts,used = jr_pivot(remain,income)
+    if not all(used):
+        raise ValueError("แต่ละไฟล์ต้องมีรหัสงานและ Priority เป็น Critical, Major หรือ Minor อย่างน้อย 1 งาน")
+    # Compare the original Summary sheet's E10/E11 and E22:E25 overrides.
+    legacy = {k:[r[:] for r in rows] for k,rows in counts.items()}
+    legacy["EDS"][0][1] = legacy["EDS"][3][1]
+    legacy["EDS"][1][1] = 0
+    for i,n in enumerate((0,0,0,1)):
+        legacy["DWDM"][i][1] = n
+    return dict(counts=counts,legacy=legacy,used=used,received=[len(remain),len(income)],
+                user=user,names=names,stamp=now_local().strftime("%d-%m-%Y %H:%M"))
+
+@app.route("/job_remain_all", methods=["GET","POST"])
+def job_remain_all():
+    if request.method=="POST":
+        try:
+            files=[request.files.get(k) for k in ("remain","income")]
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"])
+            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status"])
+            user=dict(g.user or {})
+            report=jr_report(a,b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
+                             [Path(f.filename).name for f in files])
+            with JR_LOCK:
+                atomic_save_json(JR_FILE,report)
+            flash("คำนวณและบันทึกผลจาก 2 ไฟล์แล้ว","success")
+        except ValueError as err:
+            flash(str(err),"error")
+        except OSError:
+            app.logger.exception("Job Remain All save failed")
+            flash("บันทึกผลไม่สำเร็จ โปรดตรวจสิทธิ์โฟลเดอร์","error")
+        return redirect("/job_remain_all")
+    report=load_json_file(JR_FILE,{})
+    return render_template("job_remain_all.html", report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",))
+
+
 @app.route("/export_excel")
 def export_excel():
     if not ORIGINAL_DATA and not RAW_DATA: load_latest_excel_into_memory()
