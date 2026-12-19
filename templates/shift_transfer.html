@@ -66,9 +66,9 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% set label='Lamp Site' if name=='Lamp' else name %}
 <tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}pink{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
 <td>{% if tracking %}<button type="button" class="drill">{{ label }}</button>{% else %}{{ label }}{% endif %}</td>
-{% for val in row %}<td>{% if tracking %}<button type="button" class="drill" aria-label="{{ label }} {{ columns[loop.index] }} {{ val }}">{{ val }}</button>{% else %}{{ val }}{% endif %}</td>{% endfor %}</tr>
+{% for val in row %}<td>{% if tracking %}<button type="button" class="drill" aria-label="{{ label }} {{ columns[loop.index] }} {{ val }}">{{ "-" if val == 0 else val }}</button>{% else %}{{ "-" if val == 0 else val }}{% endif %}</td>{% endfor %}</tr>
 {% endfor %}
-{% if system %}<tr class="grand"><td>Grand Total</td><td></td><td></td>{% for n in data.total %}<td>{{ n }}</td>{% endfor %}</tr>{% endif %}
+{% if system %}<tr class="grand"><td>Grand Total</td><td></td><td></td>{% for n in data.total %}<td>{{ "-" if n == 0 else n }}</td>{% endfor %}</tr>{% endif %}
 </tbody></table></div></section>
 {% endmacro %}
 <main class="jr">
@@ -84,7 +84,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% else %}
 <div class="jr-updates"><div class="jr-update"><strong>กะ {{ selected }}</strong> {{ shift.period }} · {{ shift.state }}<span>Shift Lead　{{ shift.lead }}</span></div><div class="jr-update"><strong>ข้อมูลล่าสุด</strong> {{ report.user }}<time>{{ report.stamp }} น.</time></div></div>
 {% set cols=['รายการ','Critical','Major','Minor','รวม'] %}
-<div class="stats">{% for label in ['Job Remain','Critical','Major','Minor'] %}<article style="--stripe:{{ ['#59ae78','#ef5968','#f18a36','#e7b52b'][loop.index0] }}">{{ label }}<b>{{ data.total[loop.index0-1] }}</b></article>{% endfor %}</div>
+<div class="stats">{% for label in ['Job Remain','Critical','Major','Minor'] %}<article style="--stripe:{{ ['#59ae78','#ef5968','#f18a36','#e7b52b'][loop.index0] }}">{{ label }}<b>{{ data.total[loop.index0-1] or "-" }}</b></article>{% endfor %}</div>
 {{ panel('Critical per Shift · '+selected,['กลุ่ม','In due','Over due','กำลังดำเนินการ','ตรวจสอบเวลา','รวม','SLA'],shift.rows,true) }}
 {% if shift.invalid %}<p class="warn">ไม่นำมาคิด SLA เนื่องจากเวลา Report ผิดปกติ · {{ shift.invalid|join(', ') }}</p>{% endif %}
 {% if data.invalid_start %}<p class="warn">ไม่สามารถระบุกะของงาน Critical ได้ {{ data.invalid_start }} รายการ เนื่องจากอ่าน Start Date ไม่ได้</p>{% endif %}
@@ -116,7 +116,7 @@ document.querySelectorAll('.track').forEach(row=>row.onclick=event=>{
  const cell=event.target.closest('td');
  const priority=['','Critical','Major','Minor',''][cell?cell.cellIndex:0];
  const matches=detailMap[label].filter(r=>!priority||r[1]===priority);
- document.getElementById('jobTitle').textContent=[label,priority,matches.length+' งาน'].filter(Boolean).join(' · ');
+ document.getElementById('jobTitle').textContent=[label,priority,(matches.length||'-')+' งาน'].filter(Boolean).join(' · ');
  const list=document.getElementById('jobRows');list.replaceChildren();
  for(const values of matches){
   const tr=list.insertRow();
