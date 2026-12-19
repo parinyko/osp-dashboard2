@@ -1551,7 +1551,7 @@ def jr_morning(when):
 def jr_history_path(day):
     return JR_FILE.with_name("jr_morning_" + day.isoformat() + ".json")
 
-def jr_store(when, counts, source, user):
+def jr_store(when, counts, source, user, updated=None):
     if not jr_morning(when):
         return
     key = when.isoformat(timespec="microseconds")
@@ -1560,9 +1560,9 @@ def jr_store(when, counts, source, user):
         if load_json_file(path,{}).get("key","") >= key:
             return
         atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
-            source=source,user=user,values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
+            source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
 
-def jr_save_monitor(frame, when, source, user):
+def jr_save_monitor(frame, when, source, user, updated=None):
     if not jr_morning(when):
         return
     cols=["Job ID","Priority","Job Title","Status"]
@@ -1571,7 +1571,7 @@ def jr_save_monitor(frame, when, source, user):
     counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
-    jr_store(when,counts,source,user)
+    jr_store(when,counts,source,user,updated)
 
 def jr_apply_old(report, day):
     snapshot=load_json_file(jr_history_path(day),{})
@@ -1582,6 +1582,8 @@ def jr_apply_old(report, day):
     report["old_day"]=day.strftime("%d/%m/%Y")
     report["old_stamp"]=snapshot.get("stamp")
     report["old_source"]=snapshot.get("source")
+    report["old_user"]=snapshot.get("user")
+    report["old_updated"]=snapshot.get("updated")
     counts=report["counts"]
     for group,rows in counts.items():
         for i,row in enumerate(rows):
@@ -1638,7 +1640,7 @@ def jr_report(remain, income, user, names, backfill=None):
             raise ValueError("ระบุเวลาไฟล์ย้อนหลังเป็น HH:MM")
         if not jr_morning(when):
             raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 07:00–09:00 น.")
-        jr_save_monitor(frame,when,source,user)
+        jr_save_monitor(frame,when,source,user,end)
     report=dict(counts=counts,used=used,group_info=group_info,received=[len(remain),len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
                 latest_start=dates.max().strftime("%d/%m/%Y %H:%M:%S") if dates.notna().any() else "—",
@@ -1687,6 +1689,11 @@ def job_remain_all():
         report={}
     if report.get("old_day")=="18/12/2026" and report.get("counts"):
         jr_apply_old(report,datetime(2026,12,18).date())
+    if report.get("old_stamp") and "old_user" not in report:
+        day=datetime.strptime(report["old_stamp"],"%d/%m/%Y %H:%M:%S").date()
+        saved=load_json_file(jr_history_path(day),{})
+        if saved.get("stamp")==report["old_stamp"] and saved.get("source")==report.get("old_source"):
+            report.update(old_user=saved.get("user"),old_updated=saved.get("updated"))
     if report and "old_day" not in report:
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
