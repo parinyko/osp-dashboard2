@@ -627,6 +627,17 @@ html[data-jm=dark] #jmMenu .upload-info .jm-stamp time{color:#c2efa8}
  #jmBar #jmMenu .jh-refresh{grid-row:3;grid-column:1/-1;justify-self:center}
  #jmBar #jmMenu .ab-nav{grid-row:4}
 }
+
+td.col-title .site-down-alert {
+  display:inline-block; padding:0 5px; border-radius:5px; font-weight:800;
+  background:#ce1025; color:#fff; animation:siteDownPulse 1.7s ease-in-out infinite;
+}
+@keyframes siteDownPulse {
+  50% { background:#ffe3e6; color:#ac0016; }
+}
+@media (prefers-reduced-motion:reduce) {
+  td.col-title .site-down-alert { animation:none; }
+}
 </style></head>
 
 <body>
@@ -1161,8 +1172,24 @@ html[data-jm=dark] #jmMenu .upload-info .jm-stamp time{color:#c2efa8}
 </table>
 
 </div>
-
-
+<script>
+document.querySelectorAll('tr.job-row td.col-title').forEach(cell => {
+  const text = cell.textContent;
+  const parts = text.split(/(\bsite\s+down\b)/gi);
+  if (parts.length === 1) return;
+  const fragment = document.createDocumentFragment();
+  parts.forEach((part, index) => {
+    if (index % 2 === 0) fragment.append(part);
+    else {
+      const badge = document.createElement('span');
+      badge.className = 'site-down-alert';
+      badge.textContent = part;
+      fragment.append(badge);
+    }
+  });
+  cell.replaceChildren(fragment);
+});
+</script>
 <script>
 
 /* ==========================================
