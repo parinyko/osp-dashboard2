@@ -1098,6 +1098,11 @@ def upload_job_excel():
         finally:
             pending.unlink(missing_ok=True)
         flash(f"Upload สำเร็จ: {filename}","success")
+        try:
+            jr_save_monitor(frame, now_local().astimezone(TZ).replace(tzinfo=None),filename,username)
+        except Exception:
+            app.logger.exception("Job Monitor morning history failed")
+            flash("อัปโหลดแล้ว แต่บันทึกยอดเช้าไม่ได้","error")
         # Resource Monitor follows every upload: refresh the current 30-minute slot now
         # instead of waiting for the next :00 / :30 snapshot.
         try: save_resource_snapshot()
@@ -1527,7 +1532,65 @@ def jr_pivot(remain, income):
         rows.append([sum(col) for col in zip(*rows)])
     return counts, used
 
-def jr_report(remain, income, user, names):
+def jr_morning(when):
+    return (7,0,0) <= (when.hour,when.minute,when.second) <= (9,0,0)
+
+def jr_history_path(day):
+    return JR_FILE.with_name("jr_morning_" + day.isoformat() + ".json")
+
+def jr_store(when, counts, source, user):
+    if not jr_morning(when):
+        return
+    key = when.isoformat(timespec="microseconds")
+    path = jr_history_path(when.date())
+    with JR_LOCK:
+        if load_json_file(path,{}).get("key","") >= key:
+            return
+        atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
+            source=source,user=user,values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
+
+def jr_save_monitor(frame, when, source, user):
+    if not jr_morning(when):
+        return
+    cols=["Job ID","Priority","Job Title","Status"]
+    if not set(cols).issubset(frame.columns):
+        raise ValueError("Job Monitor ขาดคอลัมน์ที่ใช้เก็บยอดเช้า")
+    counts,used=jr_pivot(frame[cols],pd.DataFrame())
+    if not used[0] and len(frame):
+        raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
+    jr_store(when,counts,source,user)
+
+def jr_apply_old(report, day):
+    snapshot=load_json_file(jr_history_path(day),{})
+    report["old_day"]=day.strftime("%d/%m/%Y")
+    report["old_stamp"]=snapshot.get("stamp")
+    report["old_source"]=snapshot.get("source")
+    counts=report["counts"]
+    for group,rows in counts.items():
+        for i,row in enumerate(rows):
+            row[0]=snapshot["values"][group][i] if snapshot else None
+            row[1]=row[0]+row[2]-row[3]-row[4] if snapshot else None
+    legacy={k:[r[:] for r in rows] for k,rows in counts.items()}
+    if snapshot:
+        legacy["EDS"][0][1]=legacy["EDS"][3][1]
+        legacy["EDS"][1][1]=0
+        for i,n in enumerate((0,0,0,1)):
+            legacy["DWDM"][i][1]=n
+    report["legacy"]=legacy
+    return report
+
+def jr_recover_previous():
+    previous=load_json_file(JR_FILE,{})
+    if previous.get("counts") and "old_day" not in previous:
+        for fmt in ("%d/%m/%Y %H:%M:%S","%d-%m-%Y %H:%M"):
+            try:
+                when=datetime.strptime(previous["stamp"],fmt)
+            except (KeyError,ValueError):
+                continue
+            jr_store(when,previous["counts"],previous["names"][0],previous.get("user",""))
+            break
+
+def jr_report(remain, income, user, names, backfill=None):
     end = now_local().astimezone(TZ).replace(tzinfo=None)
     start = (end - timedelta(days=1)).replace(hour=7,minute=0,second=0,microsecond=0)
     raw = income["Start Date"].fillna("").astype(str).str.strip()
@@ -1548,17 +1611,23 @@ def jr_report(remain, income, user, names):
     counts,used = jr_pivot(remain,current)
     if not used[0] or (len(current) and not used[1]):
         raise ValueError("กรุณาตรวจรหัสงานและ Priority ในไฟล์ที่เลือก")
-    # Compare the original Summary sheet's E10/E11 and E22:E25 overrides.
-    legacy = {k:[r[:] for r in rows] for k,rows in counts.items()}
-    legacy["EDS"][0][1] = legacy["EDS"][3][1]
-    legacy["EDS"][1][1] = 0
-    for i,n in enumerate((0,0,0,1)):
-        legacy["DWDM"][i][1] = n
-    return dict(counts=counts,legacy=legacy,used=used,received=[len(remain),len(income)],
+    if backfill:
+        frame,clock,source=backfill
+        try:
+            when=datetime.combine(start.date(),datetime.strptime(clock,"%H:%M").time())
+        except ValueError:
+            raise ValueError("ระบุเวลาไฟล์ย้อนหลังเป็น HH:MM")
+        if not jr_morning(when):
+            raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 07:00–09:00 น.")
+        jr_save_monitor(frame,when,source,user)
+    report=dict(counts=counts,used=used,received=[len(remain),len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
                 window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
                 future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
                 site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
+    jr_recover_previous()
+    jr_store(end,counts,names[0],user)
+    return jr_apply_old(report,start.date())
 
 @app.route("/job_remain_all", methods=["GET","POST"])
 def job_remain_all():
@@ -1568,8 +1637,13 @@ def job_remain_all():
             a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"])
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"])
             user=dict(g.user or {})
+            old_file=request.files.get("old_monitor")
+            backfill=None
+            if old_file and old_file.filename:
+                backfill=(jr_read(old_file,"Job Monitor เมื่อวาน",["Job ID","Priority","Job Title","Status"]),
+                          request.form.get("old_time",""),Path(old_file.filename).name)
             report=jr_report(a,b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
-                             [Path(f.filename).name for f in files])
+                             [Path(f.filename).name for f in files],backfill)
             with JR_LOCK:
                 atomic_save_json(JR_FILE,report)
             flash("คำนวณและบันทึกผลจาก 2 ไฟล์แล้ว","success")
@@ -1580,7 +1654,10 @@ def job_remain_all():
             flash("บันทึกผลไม่สำเร็จ โปรดตรวจสิทธิ์โฟลเดอร์","error")
         return redirect("/job_remain_all")
     report=load_json_file(JR_FILE,{})
-    return render_template("job_remain_all.html", report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",))
+    if report and "old_day" not in report:
+        report={}
+        flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
+    return render_template("job_remain_all.html", yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",))
 
 
 @app.route("/export_excel")
