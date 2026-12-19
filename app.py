@@ -1864,7 +1864,10 @@ def st_workbook(report,key):
                 if isinstance(v,str):
                     cell.value=ILLEGAL_CHARACTERS_RE.sub("",v)
                     cell.data_type="s"
-                else:cell.value=v
+                else:
+                    cell.value=v
+                    if isinstance(v,int) and name in ("Overview","Critical SLA","Status","Job Aging","Tracking","Sub System"):
+                        cell.number_format='#,##0;-#,##0;"-";@' 
                 cell.font=Font(name="Tahoma",size=10,bold=i==1 or row[0] in ("Total","Grand Total"),color="FFFFFF" if i==1 else "193D35")
                 cell.fill=PatternFill("solid",fgColor=bg)
                 cell.alignment=Alignment(vertical="center",wrap_text=True,horizontal="center" if isinstance(v,(int,float)) else "left")
