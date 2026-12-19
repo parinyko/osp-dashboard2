@@ -1864,6 +1864,13 @@ def st_line_report(data,stamp):
     return "\n".join(output+[bar])
 
 
+@app.route("/site_to_site", methods=["GET"])
+def site_to_site():
+    response = send_file("templates/site_to_site.html", mimetype="text/html")
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.route("/shift_transfer", methods=["GET"])
 def shift_transfer():
     report=load_json_file(JR_FILE,{})
