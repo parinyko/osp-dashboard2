@@ -11,7 +11,7 @@
 {% if preview %}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
 <main class="jr">
 {% if not preview %}
-<form method="post" enctype="multipart/form-data" class="inputs">
+<form action="/job_remain_all" method="post" enctype="multipart/form-data" class="inputs">
 <label><strong>1 · Job Monitor</strong><input type="file" name="remain" accept=".xls,.xlsx" required></label>
 <label><strong>2 · JB Query</strong><input type="file" name="income" accept=".xls,.xlsx" required></label>
 <details style="flex-basis:100%"><summary>เพิ่มยอดย้อนหลังจากไฟล์ Job Monitor เมื่อวาน (ไม่บังคับ)</summary>
@@ -23,6 +23,13 @@
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
 {% endif %}
 {% if report %}
+{% if report.revision %}
+<p class="success">บันทึกแล้ว · รอบ {{ report.revision[:8] }} · {{ report.stamp }}
+{% if report.same_counts %} · ยอดทุกช่องเท่ารอบก่อนหลังกรองข้อมูล{% endif %}</p>
+{% if report.previous_total %}<p>เทียบรอบก่อน → รอบนี้ &nbsp; {% for label,i in [('Job Income',2),('Clear Job Income',3),('Job Remain (New)',4)] %}
+<b>{{ label }}</b> {{ report.previous_total[i] }} → {{ report.counts['All'][3][i] }} &nbsp; {% endfor %}</p>{% endif %}
+<p>Start Date ล่าสุดในไฟล์ JB Query ก่อนกรอง · {{ report.latest_start }}</p>
+{% endif %}
 <div class="meta"><b>Job Remain</b> · {{ report.names[0] }} ({{ report.used[0] }}/{{ report.received[0] }} แถว) &nbsp; | &nbsp; <b>Job Income</b> · {{ report.names[1] }} ({{ report.used[1] }}/{{ report.received[1] }} แถว) <br>คำนวณเมื่อ {{ report.stamp }} · {{ report.user }}</div>
 {% if report.old_stamp %}<p><b>Job Remain (Old)</b> · {{ report.old_stamp }} น. · {{ report.old_source }}</p>
 {% else %}<p class="error">ไม่พบยอดวันที่ {{ report.old_day }} ช่วง 07:00–09:00 น. ช่อง Old และ Clear Old จึงแสดง — หากมีไฟล์รอบเช้า ให้เพิ่มในช่องย้อนหลังพร้อมอัปโหลดใหม่</p>{% endif %}
