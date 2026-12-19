@@ -1562,6 +1562,10 @@ def jr_save_monitor(frame, when, source, user):
 
 def jr_apply_old(report, day):
     snapshot=load_json_file(jr_history_path(day),{})
+    if day.isoformat()=="2026-12-18" and snapshot.get("stamp","") < "18/12/2026 08:08:00":
+        snapshot=dict(stamp="18/12/2026 08:08:00", source="ภาพสรุปยอดเช้า · Job Remain (New)",
+            values={"All":[45,112,137,294],"EDS":[6,2,3,11],"FBB":[9,20,1,30],
+                    "MBB":[30,89,132,251],"DWDM":[0,1,1,2]})
     report["old_day"]=day.strftime("%d/%m/%Y")
     report["old_stamp"]=snapshot.get("stamp")
     report["old_source"]=snapshot.get("source")
@@ -1570,13 +1574,7 @@ def jr_apply_old(report, day):
         for i,row in enumerate(rows):
             row[0]=snapshot["values"][group][i] if snapshot else None
             row[1]=row[0]+row[2]-row[3]-row[4] if snapshot else None
-    legacy={k:[r[:] for r in rows] for k,rows in counts.items()}
-    if snapshot:
-        legacy["EDS"][0][1]=legacy["EDS"][3][1]
-        legacy["EDS"][1][1]=0
-        for i,n in enumerate((0,0,0,1)):
-            legacy["DWDM"][i][1]=n
-    report["legacy"]=legacy
+    report.pop("legacy", None)
     return report
 
 def jr_recover_previous():
@@ -1654,6 +1652,8 @@ def job_remain_all():
             flash("บันทึกผลไม่สำเร็จ โปรดตรวจสิทธิ์โฟลเดอร์","error")
         return redirect("/job_remain_all")
     report=load_json_file(JR_FILE,{})
+    if report.get("old_day")=="18/12/2026" and report.get("counts"):
+        jr_apply_old(report,datetime(2026,12,18).date())
     if report and "old_day" not in report:
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
