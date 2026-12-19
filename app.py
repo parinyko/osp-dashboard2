@@ -1752,6 +1752,7 @@ def st_build(a,b,stamp,leads):
     details={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
+    monitor_rows=[]
     a=pending_monitor(a)
     created=st_dates(a["Create Time"])
     for i,r in a.iterrows():
@@ -1761,9 +1762,11 @@ def st_build(a,b,stamp,leads):
         if pri not in JR_PRI: continue
         index=JR_PRI.index(pri)
         add(totals,"All")
-        add(status,"กำลังดำเนินการ" if r["Status"].strip().lower() in ("departed","on-site") else "รอดำเนินการ")
+        state="กำลังดำเนินการ" if r["Status"].strip().lower() in ("departed","on-site") else "รอดำเนินการ"
+        add(status,state)
         hours=(end-created[i]).total_seconds()/3600
-        add(age,buckets[5 if pd.isna(hours) or hours<0 else sum(hours>h for h in (24,72,168,360))])
+        bucket=buckets[5 if pd.isna(hours) or hours<0 else sum(hours>h for h in (24,72,168,360))]
+        add(age,bucket)
         title=r["Job Title"].upper()
         sub=r["Sub System"].strip() or "ไม่ระบุ"
         if ((sub in ("Radio-OSP","Power","Radio-ISP") and "RHUB" in title) or
@@ -1775,12 +1778,13 @@ def st_build(a,b,stamp,leads):
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
                  any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
                  title[:5] in ST_EVENTS)
-        for label,match in zip(flags,matches):
-            if match:
-                add(flags,label)
-                details[label].append([r["Job ID"],pri,sub,r["Status"],r.get("Assign to",""),
-                                       r["Create Time"],r["Zone"],r.get("District Name",""),r["Job Title"],
-                                       r.get("Reason & Remark","").strip()])
+        fields=[r["Job ID"],pri,sub,r["Status"],r.get("Assign to",""),r["Create Time"],r["Zone"],
+                r.get("District Name",""),r["Job Title"],r.get("Reason & Remark","").strip()]
+        labels=[label for label,match in zip(flags,matches) if match]
+        monitor_rows.append(fields+[state,bucket,", ".join(labels)])
+        for label in labels:
+            add(flags,label)
+            details[label].append(fields)
     start=st_dates(b["Start Date"])
     finish=st_dates(b["Report Date"])
     eligible=(b["JB ID"].str.strip().ne("") & b["Priority"].str.strip().str.upper().eq("CRITICAL") &
@@ -1792,6 +1796,7 @@ def st_build(a,b,stamp,leads):
             mask=mask & ~b["Problem Service"].str.strip().str.match(r"^[0-9]{4}")
         rows={g:[0]*5 for g in ("EDS","FBB","MBB","Total")}
         invalid=[]
+        jobs=[]
         for i,r in b[mask].iterrows():
             title=r["Title"].upper()
             if "AWN" in title or "CORP" in title:group="EDS"
@@ -1803,16 +1808,19 @@ def st_build(a,b,stamp,leads):
                 col=3
                 invalid.append(r["JB ID"])
             else:col=0 if finish[i]-start[i]<=timedelta(hours=3) else 1
+            minutes=round((finish[i]-start[i]).total_seconds()/60,2) if col<2 else None
+            jobs.append([r["JB ID"],group,"Critical",r["Status"],r["Start Date"],r["Report Date"],minutes,
+                         ("In due","Over due","กำลังดำเนินการ","ตรวจสอบเวลา")[col],r["Site Access"],r["Title"]])
             for name in (group,"Total"):
                 rows[name][col]+=1
                 rows[name][4]+=1
         for row in rows.values():
             done=sum(row[:2])
             row.append(f"{100*row[0]/done:.2f}%" if done else "—")
-        shifts[key]=dict(rows=rows,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
+        shifts[key]=dict(rows=rows,jobs=jobs,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
             period=(lo+timedelta(minutes=1)).strftime("%d/%m/%Y %H:%M")+" – "+hi.strftime("%d/%m/%Y %H:%M"),
             state="ยังไม่เริ่มกะ" if end<=lo else "ระหว่างกะ" if end<hi else "ครบช่วงเวลา")
-    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,
+    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,monitor_rows=monitor_rows,
                 subs={k:ST_TYPES.get("Lamp" if k=="Lamp Site" else k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:(item[0]=="Lamp Site",item[0].casefold()))},
                 shifts=shifts,default="PM" if end>morning else "AM",
                 invalid_start=int((eligible & start.isna()).sum()))
@@ -1825,6 +1833,81 @@ def shift_transfer():
     if selected not in ("AM","PM"):selected=data.get("default","AM")
     response=make_response(render_template("shift_transfer.html",data=data,selected=selected,
         shift=data.get("shifts",{}).get(selected),report=report))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+
+
+def st_workbook(report,key):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    data=report["shift"]
+    part=data["shifts"][key]
+    book=Workbook()
+    book.remove(book.active)
+    def sheet(name,headers,rows,widths):
+        ws=book.create_sheet(name)
+        ws.freeze_panes="B2"
+        ws.sheet_view.showGridLines=False
+        for j,width in enumerate(widths,1):
+            ws.column_dimensions[get_column_letter(j)].width=width
+        for i,row in enumerate([headers]+list(rows),1):
+            bg="204D40" if i==1 else ("F1F7F4" if i%2==0 else "FFFFFF")
+            if row[0] in ("Total","Grand Total"):bg="D9ECFF"
+            if name=="Sub System":
+                if row[0]=="Lamp Site":bg="FFE5EB"
+                elif row[0] in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
+            ws.row_dimensions[i].height=28 if i==1 else (72 if name in ("Job Remain","Follow Up","Critical Jobs") else 25)
+            for j,v in enumerate(row,1):
+                cell=ws.cell(i,j)
+                if isinstance(v,str):
+                    cell.value=ILLEGAL_CHARACTERS_RE.sub("",v)
+                    cell.data_type="s"
+                else:cell.value=v
+                cell.font=Font(name="Tahoma",size=10,bold=i==1 or row[0] in ("Total","Grand Total"),color="FFFFFF" if i==1 else "193D35")
+                cell.fill=PatternFill("solid",fgColor=bg)
+                cell.alignment=Alignment(vertical="center",wrap_text=True,horizontal="center" if isinstance(v,(int,float)) else "left")
+        if ws.max_row>1 and name!="Overview":
+            last=ws.max_row-int(name in ("Sub System","Critical SLA"))
+            ws.auto_filter.ref="A1:"+get_column_letter(len(headers))+str(max(last,1))
+    sheet("Overview",["Shift Transfer",key],[
+        ["ช่วงเวลากะ",part["period"]],["สถานะกะ",part["state"]],["Shift Lead",part["lead"]],
+        ["อัปเดตเมื่อ (ไทย)",report["stamp"]],["อัปเดตโดย",report["user"]],["Job Remain",data["total"][3]],
+        *list(zip(JR_PRI,data["total"])),["Critical ในกะ",part["rows"]["Total"][4]],["SLA",part["rows"]["Total"][5]],
+        ["เกณฑ์ SLA","Report Date − Start Date ไม่เกิน 180 นาที นับเฉพาะงานที่มีเวลาถูกต้อง"],
+        ["Critical ที่อ่าน Start Date ไม่ได้",data["invalid_start"]],["ขอบเขต","งานค้าง ณ เวลาอัปโหลด ส่วน Critical Jobs เป็นข้อมูลเฉพาะกะที่เลือก"]],
+        [36,85])
+    sheet("Critical SLA",["Group","In due","Over due","กำลังดำเนินการ","ตรวจสอบเวลา","รวม","SLA"],
+          [[g]+r for g,r in part["rows"].items()],[18,14,15,21,20,12,16])
+    cols=["Critical","Major","Minor","Grand Total"]
+    for name,field in [("Status","status"),("Job Aging","age"),("Tracking","flags")]:
+        sheet(name,[name]+cols,[[g]+r for g,r in data[field].items()],[40,15,15,15,18])
+    sheet("Sub System",["Sub System","กลุ่ม","ประเภท"]+cols,
+          [[k]+v for k,v in sorted(data["subs"].items(),key=lambda item:(-item[1][-1],item[0].casefold()))]+[["Grand Total","",""]+data["total"]],
+          [32,14,14,15,15,15,18])
+    fields=["Job ID","Priority","Sub System","Status","Assign to","Create Time","Zone","District","Job Title","Reason & Remark"]
+    widths=[24,14,26,19,30,24,32,24,75,58]
+    sheet("Job Remain",fields+["สถานะงานค้าง","Job Aging","งานที่ต้องติดตาม"],data["monitor_rows"],widths+[24,24,40])
+    sheet("Follow Up",["หมวด"]+fields,[[k]+row for k,rows in data["details"].items() for row in rows],[36]+widths)
+    sheet("Critical Jobs",["JB ID","Group","Priority","Status","Start Date","Report Date","นาที","SLA","Site Access","Title"],
+          part["jobs"],[24,13,15,20,24,24,13,24,38,80])
+    output=BytesIO()
+    book.save(output)
+    output.seek(0)
+    return output
+
+@app.route("/shift_transfer/excel",methods=["GET"])
+def shift_excel():
+    current=load_json_file(JR_FILE,{})
+    key=request.args.get("shift")
+    if not current.get("revision") or request.args.get("rev")!=current["revision"]:
+        return "ข้อมูลเปลี่ยนแล้ว กรุณารีเฟรชหน้า Shift Transfer",409
+    if key not in ("AM","PM") or "monitor_rows" not in current.get("shift",{}):
+        return "กรุณาอัปโหลดข้อมูลใหม่",400
+    output=st_workbook(current,key)
+    response=send_file(output,as_attachment=True,download_name="Shift_Transfer_"+key+".xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     response.headers["Cache-Control"]="private, no-store"
     return response
 
