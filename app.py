@@ -1657,7 +1657,7 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone","Assign to","District Name"))
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone","Assign to","District Name","Reason & Remark"))
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
@@ -1737,7 +1737,7 @@ def st_build(a,b,stamp,leads):
         row[3]+=1
     status={"รอดำเนินการ":zeros(),"กำลังดำเนินการ":zeros()}
     age={key:zeros() for key in buckets}
-    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","Special Event · QUEEN SIRIKIT")}
+    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","EPL / SME / Focus","Special Event · QUEEN SIRIKIT")}
     details={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
@@ -1761,12 +1761,14 @@ def st_build(a,b,stamp,leads):
         add(subs,sub)
         matches=("DWDM" in title,
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
+                 any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
                  title[:5] in ST_EVENTS)
         for label,match in zip(flags,matches):
             if match:
                 add(flags,label)
                 details[label].append([r["Job ID"],pri,sub,r["Status"],r.get("Assign to",""),
-                                       r["Create Time"],r["Zone"],r.get("District Name",""),r["Job Title"]])
+                                       r["Create Time"],r["Zone"],r.get("District Name",""),r["Job Title"],
+                                       r.get("Reason & Remark","").strip()])
     start=st_dates(b["Start Date"])
     finish=st_dates(b["Report Date"])
     eligible=(b["JB ID"].str.strip().ne("") & b["Priority"].str.strip().str.upper().eq("CRITICAL") &
