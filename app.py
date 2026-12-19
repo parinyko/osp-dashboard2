@@ -1823,6 +1823,8 @@ def st_build(a,b,stamp,leads):
     return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,monitor_rows=monitor_rows,
                 subs={k:ST_TYPES.get("Lamp" if k=="Lamp Site" else k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:(item[0]=="Lamp Site",item[0].casefold()))},
                 shifts=shifts,default="PM" if end>morning else "AM",
+                unassigned_jobs=[[r["JB ID"],"—","Critical",r["Status"],r["Start Date"],r["Report Date"],None,
+                                  "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
 
 @app.route("/shift_transfer", methods=["GET"])
@@ -1836,6 +1838,100 @@ def shift_transfer():
     response.headers["Cache-Control"]="private, no-store"
     return response
 
+
+def st_layout(book):
+    import math
+    from functools import lru_cache
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.cell import Cell
+    from openpyxl.cell.cell import MergedCell
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.properties import PageSetupProperties
+    @lru_cache(None)
+    def style(bg,fg,size,bold,align,link,fmt):
+        sample=Cell(book.worksheets[0],1,1)
+        sample.font=Font(name="Tahoma",size=size,bold=bold,color=fg,underline="single" if link else None)
+        sample.fill=PatternFill("solid",fgColor=bg)
+        sample.alignment=Alignment(horizontal=align,vertical="center",wrap_text=True,indent=int(align=="left"))
+        sample.border=Border(bottom=Side(style="hair",color="CADBD6"))
+        sample.number_format=fmt
+        return sample._style
+    @lru_cache(20000)
+    def lines(v,width):
+        return sum(max(1,math.ceil(len(s)*1.23/(width-4))) for s in v.split('\n'))
+    widths={"Overview":[38,86],"Critical SLA":[22,16,16,23,22,14,18],"Sub System":[34,15,16,15,16,15,20],
+            "Job Remain":[25,16,26,19,28,24,30,23,103,54,24,24,40],
+            "Critical Jobs":[25,15,16,19,25,25,14,23,36,94]}
+    widths["Job Details"]=widths["Job Remain"]
+    widths["SLA Details"]=widths["Critical Jobs"]
+    widths["Follow Up"]=[37]+widths["Job Remain"][:10]
+    colors={"Critical":("FDE5E8","9E263A"),"Major":("FFEBD7","944509"),"Minor":("FFF3C9","77560B"),
+            "In due":("DDF4E7","116343"),"Over due":("FDE5E8","9E263A"),"ตรวจสอบเวลา":("FFF1D5","86510B")}
+    for ws in book:
+        name=ws.title
+        blocks=name in ("Job Details","SLA Details")
+        detail=ws.max_column>=10
+        overview=name=="Overview"
+        sizes=widths.get(name,[41,17,17,17,22])
+        ws.sheet_view.showGridLines=False
+        ws.sheet_view.zoomScale=85 if detail else 95
+        ws.sheet_properties.tabColor="337A68" if not detail else ("7563A6" if blocks else "38648D")
+        ws.sheet_properties.pageSetUpPr=PageSetupProperties(fitToPage=True)
+        ws.page_setup.orientation="landscape"
+        ws.page_setup.paperSize=ws.PAPERSIZE_A3 if detail else ws.PAPERSIZE_A4
+        ws.page_setup.fitToHeight=0
+        ws.page_setup.fitToWidth=1
+        if not blocks: ws.print_title_rows="1:1"
+        ws.oddFooter.center.text="Shift Transfer    |    &A    |    &P / &N"
+        for j,size in enumerate(sizes,1):ws.column_dimensions[get_column_letter(j)].width=size
+        heads=[]
+        for i,row in enumerate(ws.iter_rows(),1):
+            tag=row[0].value
+            back=blocks and tag=="← กลับตาราง"
+            head=(not blocks and i==1) or (blocks and tag in ("Job ID","JB ID"))
+            if head:heads=[c.value for c in row]
+            if not tag and blocks:ws.row_dimensions[i].height=10;continue
+            total=tag in ("Total","Grand Total")
+            height=38 if head else 32 if back else 30 if detail else 34
+            for j,c in enumerate(row):
+                if isinstance(c,MergedCell):continue
+                v=c.value
+                col=heads[j] if heads else ""
+                link=bool(c.hyperlink)
+                fg="203B3A";bg="F1F7F5" if i%2==0 else "FFFFFF"
+                bold=link or total
+                size=10 if detail else 11
+                align="center"
+                if head or back:
+                    bg,fg=("174D42","FFFFFF") if not blocks or back else ("326D65","FFFFFF")
+                    bold=True;size=14 if overview else 11
+                    if back:
+                        if j==0:bg="DCEEF9"
+                        else:align="left"
+                elif overview:
+                    align="left" if j==0 or i in (13,15,16,17) else "center"
+                    if j==0:bg,fg,bold="E3F0EA","215843",True
+                    if i in (7,11,12):bg,bold,size="CFE9DE",True,13
+                    if i in (13,15,16,17):height=50
+                    if j==0 and tag in colors:bg,fg=colors[tag]
+                elif detail:
+                    if col in ("Job Title","Title","Reason & Remark","Assign to","Site Access","งานที่ต้องติดตาม","หมวด","Sub System","Zone","District"):align="left"
+                    if col in ("Job ID","JB ID"):fg,bold="185B56",True
+                    if col in ("Priority","SLA") and v in colors:
+                        bg,fg=colors[v];bold=True
+                    if col=="Reason & Remark" and v:bg="FFF5DF"
+                    if v:height=max(height,min(405,12+17*lines(str(v),sizes[j])))
+                else:
+                    if j==0:align="left";bold=True
+                    if j==len(row)-1:bg,bold="E3F3EC",True
+                    if name=="Sub System" and tag in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
+                    if name=="Sub System" and tag=="Lamp Site":bg="FFE5EB"
+                    if total:bg="D9ECFF";height=38
+                    if v==0:fg="657B78"
+                if head and col in colors:bg,fg=colors[col]
+                if link:fg="07549A"
+                c._style=style(bg,fg,size,bold,align,link,c.number_format)
+            ws.row_dimensions[i].height=height
 
 def st_workbook(report,key):
     from openpyxl import Workbook
@@ -1895,7 +1991,104 @@ def st_workbook(report,key):
     sheet("Follow Up",["หมวด"]+fields,[[k]+row for k,rows in data["details"].items() for row in rows],[36]+widths)
     sheet("Critical Jobs",["JB ID","Group","Priority","Status","Start Date","Report Date","นาที","SLA","Site Access","Title"],
           part["jobs"],[24,13,15,20,24,24,13,24,38,80])
+    # Static in-workbook links work without macros, external files or dynamic arrays.
+    from openpyxl.worksheet.hyperlink import Hyperlink
+    from openpyxl.utils import quote_sheetname
+    from copy import copy
+    monitor=data["monitor_rows"]
+    critical=part["jobs"]
+    def link(cell,target,tip):
+        cell.hyperlink=Hyperlink(ref=cell.coordinate,
+            location=quote_sheetname(target.parent.title)+"!"+target.coordinate,tooltip=tip)
+        font=copy(cell.font)
+        font.color="07549A"
+        font.underline="single"
+        cell.font=font
+    tabs={}
+    def drill(cell,selected,source="Job Remain"):
+        if not cell.value:return
+        if len(selected)!=cell.value:
+            raise ValueError("จำนวนงานไม่ตรงกับรายละเอียด "+cell.parent.title+" "+cell.coordinate)
+        parent=cell.parent
+        label=str(parent.cell(cell.row,1).value)
+        if parent.title!="Overview":
+            label+="  /  "+str(parent.cell(1,cell.column).value)
+        if source not in tabs:
+            detail=book.create_sheet("Job Details" if source=="Job Remain" else "SLA Details")
+            tabs[source]=detail
+            detail.sheet_view.showGridLines=False
+            detail.freeze_panes="B1"
+            for k,dim in book[source].column_dimensions.items():
+                detail.column_dimensions[k].width=dim.width
+        detail=tabs[source]
+        start=detail.max_row+2 if detail["A1"].value else 1
+        endcol=book[source].max_column
+        detail.merge_cells(start_row=start,start_column=2,end_row=start,end_column=endcol)
+        back=detail.cell(start,1,"← กลับตาราง")
+        back.fill=PatternFill("solid",fgColor="DBEDFA")
+        back.alignment=Alignment(horizontal="center",vertical="center")
+        link(back,cell,"กลับ "+parent.title)
+        link(cell,back,"ดูรายละเอียด "+str(len(selected))+" งาน")
+        title=detail.cell(start,2,"  "+parent.title+"   /   "+label+"   •   "+str(len(selected))+" งาน")
+        title.font=Font(name="Tahoma",size=12,bold=True,color="FFFFFF")
+        title.fill=PatternFill("solid",fgColor="204D40")
+        title.alignment=Alignment(vertical="center")
+        detail.row_dimensions[start].height=30
+        for col,head in enumerate(book[source][1],1):
+            h=detail.cell(start+1,col,head.value)
+            h._style=head._style
+        detail.row_dimensions[start+1].height=25
+        for offset,record in enumerate(selected,2):
+            detail.row_dimensions[start+offset].height=70
+            for j,v in enumerate(record,1):
+                dest=detail.cell(start+offset,j)
+                if isinstance(v,str):
+                    dest.value=ILLEGAL_CHARACTERS_RE.sub("",v)
+                    dest.data_type="s"
+                else:dest.value=v
+                dest._style=styles[offset%2]
+        bottom=detail.cell(start+len(selected)+2,1,"← กลับตาราง")
+        link(bottom,cell,"กลับ "+parent.title)
+    styles=[]
+    for shade in ("F1F7F4","FFFFFF"):
+        from openpyxl.cell import Cell
+        sample=Cell(book["Overview"],1,1)
+        sample.font=Font(name="Tahoma",size=10,color="193D35")
+        sample.alignment=Alignment(vertical="center",wrap_text=True)
+        sample.fill=PatternFill("solid",fgColor=shade)
+        styles.append(sample._style)
+    overview=book["Overview"]
+    overview["A16"]="วิธีดูรายละเอียด"
+    overview["B16"]="คลิกจำนวนที่ขีดเส้นใต้เพื่อดูรายการ แล้วคลิก ← กลับตาราง เพื่อกลับช่องเดิม"
+    overview.row_dimensions[16].height=30
+    drill(overview["B7"],monitor)
+    for i,pri in enumerate(JR_PRI,8):
+        drill(overview.cell(i,2),[r for r in monitor if r[1]==pri])
+    drill(overview["B11"],critical,"Critical Jobs")
+    if "unassigned_jobs" in data:
+        drill(overview["B14"],data["unassigned_jobs"],"Critical Jobs")
+    elif data.get("invalid_start"):
+        overview["B17"]="อัปโหลดใหม่เพื่อดูรายละเอียดงานที่อ่าน Start Date ไม่ได้"
+    for tab,field in [("Status",10),("Job Aging",11),("Sub System",2),("Tracking",12)]:
+        ws=book[tab]
+        for row in ws.iter_rows(min_row=2):
+            name=row[0].value
+            if tab=="Tracking":
+                base=[r for r in monitor if name in r[12].split(", ")]
+            elif tab=="Sub System" and name=="Grand Total":
+                base=monitor
+            else:
+                base=[r for r in monitor if r[field]==name]
+            for i,cell in enumerate(row[-4:]):
+                drill(cell,base if i==3 else [r for r in base if r[1]==JR_PRI[i]])
+    ws=book["Critical SLA"]
+    for row in ws.iter_rows(min_row=2):
+        base=[r for r in critical if row[0].value=="Total" or r[1]==row[0].value]
+        for cell in row[1:6]:
+            category=ws.cell(1,cell.column).value
+            drill(cell,base if category=="รวม" else [r for r in base if r[7]==category],"Critical Jobs")
     output=BytesIO()
+    st_layout(book)
     book.save(output)
     output.seek(0)
     return output
