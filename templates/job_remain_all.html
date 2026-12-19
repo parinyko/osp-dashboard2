@@ -1,18 +1,39 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job Remain All · OSP BKK</title>
-<style>
-
-*{box-sizing:border-box}body{margin:0;background:#f4f8f1;color:#203b2c;font:14px Tahoma,Arial,sans-serif}main{max-width:1450px;margin:auto;padding:16px}section,.inputs{background:white;border:1px solid #d6e5d1;border-radius:14px;margin-bottom:14px;overflow:hidden;box-shadow:0 3px 10px #22452808}.inputs{display:flex;align-items:center;gap:14px;padding:14px;flex-wrap:wrap}label{display:flex;flex:1;min-width:230px;align-items:center;gap:12px;font-weight:bold}input{padding:6px;border-radius:8px;border:1px solid #d1dfca;min-width:0;flex:1}input::file-selector-button,.jr button{font:inherit;border:none;border-radius:6px;padding:6px 12px;background:#e6f2dc;color:#345b21;cursor:pointer}.jr button{background:#477e21;color:white;padding:9px 14px}h2{font-size:15px;margin:0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}small{font-size:12px;font-weight:400;color:#4f6946}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:910px;text-align:center;font-variant-numeric:tabular-nums}td,th{border:1px solid #b9ccbc;padding:6px 8px}thead th{background:#eaf2e7;font-size:13px}tbody+tbody{border-top:2px solid #87a28b}tbody th{font-size:16px;color:#305f22;background:#fbfdf9;width:12%}td{width:15%}td.p{width:10%}.c0,.c4{background:#c6e5ac}.c1{background:#deedf9}.c2,.c3{background:#fce6d7}.p0{background:#ff9c9c}.p1{background:#ffc267}.p2{background:#ffe570}tr:last-child td,.c4{font-weight:bold}tr:last-child td{border-top:1px solid #96aa9a}tbody tr:hover td{box-shadow:inset 0 0 0 100px #0f42200b}details{padding:12px 15px;background:#fff7e5;border-radius:10px;color:#775018;line-height:1.7}summary{cursor:pointer}select{border:1px solid #b4ceaa;border-radius:7px;padding:5px;color:#285a28;background:white}p{line-height:1.6;margin:0 0 12px;color:#587052}@media print{.ab-nav,.inputs,button,select{display:none}main{padding:0}td,th{padding:4px}table{min-width:0}*{print-color-adjust:exact}}
-.jr .inputs input{width:100%;min-width:0}.jr label{min-width:245px}.jr .inputs strong{white-space:nowrap}.jr .meta{font-size:13px;line-height:1.8;color:#435840;overflow-wrap:anywhere}.jr .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.jr .filters button{margin-left:auto}.jr .error{color:#a0182e}.jr tr[hidden],.jr [hidden]{display:none!important}.jr .empty{padding:32px;text-align:center}.jr .pill{font-size:12px;color:#38651b;background:#e5f2d8;border-radius:15px;padding:5px 12px}
-@media(max-width:680px){.jr .inputs label{display:block}.jr input{margin-top:6px}.jr{padding:9px}}
-@media print{.ab,.jr .filters,.jr details,.jr .inputs{display:none!important}.jr section{break-inside:avoid}body{print-color-adjust:exact}.jr table{font-size:11px}.jr th{font-size:11px}}
-.jr-updates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:10px;margin:0 0 12px}
-.jr-update{background:white;border:1px solid #d6e5d1;border-left:4px solid #87aa60;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 15px;padding:11px 14px;overflow-wrap:anywhere}
-.jr-update:last-child{border-left-color:#397819}
-.jr-update strong{color:#396720}.jr-update span{color:#425646}.jr-update time{margin-left:auto;font-variant-numeric:tabular-nums}
+<script>try{if(localStorage.getItem('jrMode')==='night')document.documentElement.classList.add('night')}catch{}</script>
+<style>*{box-sizing:border-box}
+:root{--bg:#f3f6f2;--panel:white;--fg:#213a35;--sub:#526860;--line:#dce6df;--head:#224c3d;--total:#edf3ef;--new:#eef8e8;--accent:#256238;--btn:#356b39;--on:white;--bad:#b52b40;--warn:#ffe5eb}
+html.night{color-scheme:dark;--bg:#101c29;--panel:#192937;--fg:#eaf0f8;--sub:#afc3ce;--line:#304251;--head:#25394a;--total:#213746;--new:#183436;--accent:#8de0c7;--btn:#8de0c7;--on:#133435;--bad:#ffbac4;--warn:#532d3a}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px Arial,"IBM Plex Sans Thai",Tahoma,sans-serif;font-variant-numeric:tabular-nums}
+.night .ab,.night .ab-nav a{background:var(--panel);color:var(--fg);border-color:var(--line)}
+.night .ab-nav a.active,.night .ab-nav a:hover,.night .ab-brand b,.night .ab-brand small,.night .ab-brand .ab-i{color:var(--accent);background:var(--panel)}
+.jr{max-width:1450px;margin:auto;padding:16px}
+.jr section,.inputs,.jr-update,.stats article,.jr details,#jrTheme,.jr select,.jr input{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);padding:10px 14px}
+.jr section{padding:0;overflow:hidden;margin-bottom:14px}
+.inputs,.filters,.jr-update,.inputs label,.jr button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.inputs{margin-bottom:12px}.inputs label{flex:1;min-width:min(250px,100%)}.inputs input{min-width:0;width:100%;flex:1;padding:6px}
+.jr details{color:var(--sub);line-height:1.7}.inputs details{order:2;padding:2px;border:0;font-size:13px}
+.jr summary,button,select{cursor:pointer}.jr select{padding:7px 12px}.jr button,input::file-selector-button{background:var(--btn);color:var(--on);font:inherit;font-weight:600;border:none;border-radius:8px;padding:8px 14px}
+input::file-selector-button{background:var(--total);color:var(--accent);padding:4px 8px}
+#jrTheme{border-radius:50%;width:38px;height:38px;padding:0;font-size:20px}
+.jr button:hover,#jrTheme:hover{filter:brightness(1.1)}.jr button:disabled{opacity:.65}
+.jr-updates,.stats{display:grid;gap:10px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+.jr-update{border-left:4px solid #87aa60;font-size:13px;overflow-wrap:anywhere}.jr-update:last-child{border-left-color:#449c78}.jr-update strong{color:var(--accent)}.jr-update time{margin-left:auto}
+.stats{grid-template-columns:repeat(5,1fr)}.stats article{border-top:3px solid var(--stripe);color:var(--sub);font-size:13px}.stats b{display:block;margin-top:5px;font-size:25px;color:var(--fg)}
+.filters{margin:12px 0}.filters button{margin-left:auto}.jr .error{color:var(--bad)}#copyNote{font-size:13px;color:var(--accent)}
+.scroll{overflow:auto}.jr table{width:100%;min-width:930px;border-collapse:collapse;text-align:center}.jr th,.jr td{padding:6px 9px;border-bottom:1px solid var(--line)}
+.jr thead th{background:var(--head);color:white;font-size:13px;padding:12px 8px;white-space:nowrap}
+.jr tbody th{border-right:1px solid var(--line);color:var(--accent);width:9%}.jr td{width:16%}.jr td.p{width:11%}
+.p:not(.p3)::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#ef5968}.p.p1::before{background:#f18a36}.p.p2::before{background:#e7b52b}
+.jr td.c4{background:var(--new);font-weight:bold;color:var(--accent)}.jr tr:last-child td{background:var(--total);font-weight:bold}.jr tr:last-child .c4{background:var(--btn);color:var(--on)}
+.jr tr:hover td{box-shadow:inset 0 0 0 100px #87aa601a}.jr .neg{background:var(--warn);color:var(--bad);padding:2px 8px;border-radius:6px;font-weight:bold}
+.jr [hidden],.meter{display:none!important}.night .jr .c4{background:var(--new);color:var(--accent)}.night .meter{display:inline-block!important;width:44%;height:6px;border-radius:5px;margin-left:12px;background:#344957;vertical-align:middle;overflow:hidden}.meter i{display:block;height:100%;background:#7bdac1}
+.jr .empty{padding:32px;text-align:center}
+@media(max-width:760px){.jr{padding:8px}.stats{grid-template-columns:repeat(2,1fr)}.stats article:last-child{grid-column:span 2}.inputs label{flex-basis:100%}.jr-update time{margin-left:0}.jr tbody th{position:sticky;left:0;background:var(--panel)}}
 </style></head><body>
 {% set ab_page='remain' %}{% set ab_icon='chart' %}{% set ab_title='Job Remain All' %}{% set ab_sub='สรุปงานค้างและงานเข้า' %}
-{% if preview %}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
+{% set ab_actions %}<button id="jrTheme" type="button" aria-label="เปลี่ยนโหมดสี">☀️</button>{% endset %}
+{% if preview %}{{ ab_actions }}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
 <main class="jr">
 {% if not preview %}
 <form action="/job_remain_all" method="post" enctype="multipart/form-data" class="inputs">
@@ -37,17 +58,20 @@
 </div>
 <div class="jr-update"><strong>ข้อมูลล่าสุด</strong><span>อัปเดตโดย <b>{{ report.user or 'ไม่ระบุ' }}</b></span><time>{{ report.stamp }} น.</time></div>
 </div>
+{% set titles=['Job Remain (Old)','Clear Job Remain (Old)','Job Income','Clear Job Income','Job Remain (New)'] %}
+{% set total=report.counts['All'][3] %}
+<div class="stats" aria-label="ยอดรวมทุกกลุ่ม">{% for title in titles %}{% set v=total[loop.index0] %}
+<article style="--stripe:{{ ['#8cb099','#6e9ed5','#efab5f','#ca8874','#52bb84'][loop.index0] }}">{{ title }}<b>{{ v if v is not none else '—' }}</b></article>{% endfor %}</div>
 <div class="filters">
 <select id="group" aria-label="กลุ่มงาน"><option value="">ทุกกลุ่ม</option>{% for g in groups[1:] %}<option>{{ g }}</option>{% endfor %}</select>
-<button onclick="window.print()">พิมพ์ / PDF</button></div>
-{% for block in [groups[:1],groups[1:]] %}
-<section><h2>{{ 'ภาพรวมทุกกลุ่ม' if loop.first else 'แยกตามกลุ่มงาน' }}</h2>
-<div class="scroll"><table><thead><tr><th>{{ report.stamp }}</th><th>Priority</th>
-{% for title in ['Job Remain (Old)','Clear Job Remain (Old)','Job Income','Clear Job Income','Job Remain (New)'] %}<th class="c{{ loop.index0 }}">{{ title }}</th>{% endfor %}</tr></thead>
-{% for g in block %}<tbody data-group="{{ g }}">
+<span id="copyNote" role="status"></span>
+<button type="button" id="copyImage"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="7" width="15" height="15" rx="2"/><path d="M4 17H2V2h15v2M7 19l5-5 3 3 3-3 4 4"/><circle cx="12" cy="11" r="1"/></svg>คัดลอกรูปภาพ</button></div>
+<section><div class="scroll"><table aria-label="Job Remain All"><thead><tr><th>Group</th><th>Priority</th>
+{% for title in titles %}<th>{{ title }}</th>{% endfor %}</tr></thead>
+{% for g in groups %}<tbody data-group="{{ g }}">
 {% for priority in priorities %}{% set i=loop.index0 %}<tr>{% if loop.first %}<th rowspan="4" scope="rowgroup">{{ g }}</th>{% endif %}<td class="p p{{ i }}">{{ priority }}</td>
-{% for val in report.counts[g][i] %}<td class="c{{ loop.index0 }}">{{ val if val is not none else "—" }}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
-</table></div></section>{% endfor %}
+{% for val in report.counts[g][i] %}<td class="c{{ loop.index0 }}">{% if val is not none and val < 0 %}<span class="neg">{{ val }}</span>{% else %}{{ val if val is not none else '—' }}{% endif %}{% if loop.last %}<span class="meter" aria-hidden="true"><i style="width:{{ (100*val/total[4]) if total[4] else 0 }}%"></i></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
+</table></div></section>
 {% else %}<section class="empty">เลือกไฟล์ Job Monitor และ JB Query แล้วกดอัปโหลดและคำนวณ</section>{% endif %}
 <details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
 นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ Job Monitor นับทุกช่วงเวลา ส่วน JB Query นับจาก Start Date ตั้งแต่ 07:00 น. ของเมื่อวานถึงเวลาที่คำนวณจากไฟล์ล่าสุด ตามเวลาประเทศไทย<br>
@@ -57,10 +81,79 @@ Income นับ JB ID จาก JB Query ส่วน Clear Job Income นั�
 ถ้ามีคอลัมน์ Group ให้นับเฉพาะ EDS, FBB, MBB และ DWDM หากไม่มีคอลัมน์นี้ให้ค้นจาก Job Title หรือ Title ตามลำดับ Map Word ใช้คำแรกที่ตรง หากไม่พบให้เป็น MBB<br>
 Clear Job Remain (Old) = Old + Income − Clear Job Income − New เป็นค่าคำนวณ ไม่ใช่การตรวจปิดงานจากรหัสงานรายตัว
 </details></main>
-{% if report %}<script>
+<script>
+(()=>{
+const root=document.documentElement,theme=document.getElementById('jrTheme');
+function apply(night){
+ root.classList.toggle('night',night);
+ theme.textContent=night?'🌙':'☀️';
+ theme.title=night?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';
+ theme.setAttribute('aria-label',theme.title);
+}
+apply(root.classList.contains('night'));
+theme.onclick=()=>{apply(!root.classList.contains('night'));try{localStorage.setItem('jrMode',root.classList.contains('night')?'night':'day')}catch{}};
 const group=document.getElementById('group');
+if(!group)return;
+const blocks=[...document.querySelectorAll('.jr tbody')],btn=document.getElementById('copyImage'),note=document.getElementById('copyNote');
 function render(){
- document.querySelectorAll('[data-group]').forEach(b=>b.hidden=!!group.value&&b.dataset.group!=='All'&&b.dataset.group!==group.value);
+ blocks.forEach(b=>b.hidden=!!group.value&&b.dataset.group!=='All'&&b.dataset.group!==group.value);
+ note.textContent='';
 }
 group.onchange=render;render();
-</script>{% endif %}</body></html>
+function imageBlob(){
+ const dark=root.classList.contains('night'),style=getComputedStyle(root),color=k=>style.getPropertyValue('--'+k).trim();
+ const visible=blocks.filter(b=>!b.hidden),canvas=document.createElement('canvas');
+ canvas.width=2520;canvas.height=2*(160+visible.length*148);
+ const ctx=canvas.getContext('2d');ctx.scale(2,2);
+ function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+ function text(v,x,y,size,c,bold=false,align='center',max=205){
+  ctx.fillStyle=c;ctx.textAlign=align;ctx.textBaseline='middle';
+  ctx.font=(bold?'bold ':'')+size+'px Arial,"IBM Plex Sans Thai",Tahoma,sans-serif';
+  ctx.fillText(v,x,y,max)
+ }
+ box(0,0,1260,canvas.height/2,color('bg'));
+ text('Job Remain All',24,31,24,color('accent'),true,'left',400);
+ text(group.value?'All  /  '+group.value:'ทุกกลุ่ม',1236,31,16,color('sub'),true,'right');
+ document.querySelectorAll('.jr-update').forEach((el,i)=>{
+  const x=24+i*612;box(x,56,600,36,color('panel'));
+  text([...el.children].map(v=>v.textContent.trim()).join('   ·   '),x+12,74,14,color('fg'),false,'left',576)
+ });
+ const xs=[76,198,370,563,755,938,1138];
+ box(24,105,1212,40,color('head'));
+ document.querySelectorAll('.jr thead th').forEach((th,i)=>text(th.textContent,xs[i],125,15,'white',true));
+ visible.forEach((block,k)=>{
+  const top=145+k*148;
+  box(24,top,1212,144,color('panel'));text(block.dataset.group,76,top+72,17,color('accent'),true);
+  [...block.rows].forEach((row,i)=>{
+   const y=top+i*36;
+   if(i===3)box(132,y,1104,36,color('total'));
+   box(1040,y,196,36,color(i===3&&!dark?'btn':'new'));
+   box(132,y+35,1104,1,color('line'));
+   if(i<3)box(150,y+14,8,8,['#ef5968','#f18a36','#e7b52b'][i]);
+   row.querySelectorAll('td').forEach((td,j)=>{
+    const v=td.textContent.trim(),last=j===5;
+    text(v,xs[j+1]-(last&&dark?38:0),y+18,16,Number(v)<0?color('bad'):last?color(i===3&&!dark?'on':'accent'):color('fg'),last||i===3);
+    if(last&&dark){box(1138,y+15,76,6,'#344957');box(1138,y+15,76*parseFloat(td.querySelector('i').style.width)/100,6,color('accent'))}
+   })
+  })
+ });
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/png'))
+}
+btn.onclick=async()=>{
+ btn.disabled=true;note.textContent='กำลังสร้างภาพ…';
+ try{
+  const png=imageBlob();
+  try{
+   await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+   note.textContent='คัดลอกรูปภาพแล้ว กด Ctrl + V เพื่อวาง';
+  }catch{
+   const link=document.createElement('a');link.href=URL.createObjectURL(await png);
+   link.download='Job_Remain_'+(group.value||'All')+'.png';link.click();
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+   note.textContent='คัดลอกไม่ได้ จึงดาวน์โหลดไฟล์ PNG แทน';
+  }
+ }catch{note.textContent='สร้างภาพไม่สำเร็จ กรุณาลองอีกครั้ง'}
+ finally{btn.disabled=false}
+}
+})();
+</script></body></html>
