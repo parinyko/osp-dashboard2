@@ -1668,7 +1668,7 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark","Reason by WF"))
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark","Reason by WF","Site Name"))
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
@@ -1751,6 +1751,7 @@ def st_build(a,b,stamp,leads):
     flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","EPL / SME / Focus","Special Event · QUEEN SIRIKIT")}
     details={key:[] for key in flags}
     wf_reasons={key:[] for key in flags}
+    site_names={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
     monitor_rows=[]
@@ -1786,6 +1787,7 @@ def st_build(a,b,stamp,leads):
         for label in labels:
             add(flags,label)
             details[label].append(fields)
+            site_names[label].append(clean_text(r.get("Site Name","")))
             wf_reasons[label].append(clean_text(r.get("Reason by WF","")))
     start=st_dates(b["Start Date"])
     finish=st_dates(b["Report Date"])
@@ -1822,12 +1824,44 @@ def st_build(a,b,stamp,leads):
         shifts[key]=dict(rows=rows,jobs=jobs,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
             period=(lo+timedelta(minutes=1)).strftime("%d/%m/%Y %H:%M")+" – "+hi.strftime("%d/%m/%Y %H:%M"),
             state="ยังไม่เริ่มกะ" if end<=lo else "ระหว่างกะ" if end<hi else "ครบช่วงเวลา")
-    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,wf_reasons=wf_reasons,monitor_rows=monitor_rows,
+    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,wf_reasons=wf_reasons,site_names=site_names,has_sites="Site Name" in a,monitor_rows=monitor_rows,
                 subs={k:ST_TYPES.get("Lamp" if k=="Lamp Site" else k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:(item[0]=="Lamp Site",item[0].casefold()))},
                 shifts=shifts,default="PM" if end>morning else "AM",
                 unassigned_jobs=[[r["JB ID"],"—","Critical",r["Status"],r["Start Date"],r["Report Date"],None,
                                   "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
+
+def st_line_report(data,stamp):
+    rules=[
+        ("Site Down / 3G Down (P1)","🔴","SITE P1 DOWN","ไม่มี Site P1 Down"),
+        ("DWDM","🟠","DWDM LOS","ไม่มี DWDM LOS"),
+        ("EPL / SME / Focus","🟣","ENGLISH PREMIER LEAGUE","ไม่มี Job EPL")]
+    statuses={"on-site":"FE Onsite กำลังตรวจสอบ","departed":"FE กำลังเดินทางเข้าตรวจสอบ",
+              "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
+    bar="━"*28
+    output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
+    for label,icon,heading,empty in rules:
+        jobs=[]
+        names=data.get("site_names",{}).get(label,[])
+        reasons=data.get("wf_reasons",{}).get(label,[])
+        for i,row in enumerate(data.get("details",{}).get(label,[])):
+            job,priority,_,status,team=row[:5]
+            title=clean_text(row[8])
+            if label=="EPL / SME / Focus":
+                if "[EPL PACK+++]" not in title.upper():continue
+            elif priority!="Critical":continue
+            if label=="DWDM" and re.search(r"high[\s_-]*loss",title,re.I):continue
+            site=names[i] if i<len(names) else ""
+            wf=reasons[i] if i<len(reasons) else ""
+            note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
+            team=team.strip() or "—"
+            if not re.match(r"team\b",team,re.I):team="Team "+team
+            jobs.append("\n".join(["📍 "+(title[:5].upper() or "—")+" | "+(site or "—"),
+                                  "🔖 "+job.strip(),"👷 "+team,"📝 "+note]))
+        output.extend(["",bar,(icon+" "+heading+" ("+str(len(jobs))+")") if jobs else "🟢 "+heading,bar,
+                       ("\n"+"-"*28+"\n").join(jobs) if jobs else "✅ "+empty])
+    return "\n".join(output+[bar])
+
 
 @app.route("/shift_transfer", methods=["GET"])
 def shift_transfer():
@@ -1836,7 +1870,8 @@ def shift_transfer():
     selected=request.args.get("shift","").upper()
     if selected not in ("AM","PM"):selected=data.get("default","AM")
     response=make_response(render_template("shift_transfer.html",data=data,selected=selected,
-        shift=data.get("shifts",{}).get(selected),report=report))
+        shift=data.get("shifts",{}).get(selected),report=report,
+        line_report=st_line_report(data,report.get("stamp","")) if data.get("details") else ""))
     response.headers["Cache-Control"]="private, no-store"
     return response
 
