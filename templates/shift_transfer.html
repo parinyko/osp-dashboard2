@@ -43,13 +43,32 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 .jr .note{color:var(--sub);line-height:1.65;font-size:13px;margin:8px 14px;overflow-wrap:anywhere}
 .jr .warn{color:var(--bad);background:var(--warn);padding:8px 14px;border-radius:8px;overflow-wrap:anywhere}
 @media(max-width:1080px){.split{grid-template-columns:100%;gap:0}}@media(max-width:650px){.jr .stats{grid-template-columns:1fr 1fr}}
+
+:root{--gold:#ffcb05;--yellow:#ffff00;--ink:#202109;--grand:#d9ecff;--navy:#143f64}
+.jr .gold td{background:var(--gold)!important;color:var(--ink)!important}
+.jr .yellow td{background:var(--yellow)!important;color:var(--ink)!important}
+.jr .grand td{background:var(--grand)!important;color:var(--navy)!important;font-weight:bold!important}
+.jr button.drill{background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:4px;margin:auto;display:inline-block}
+.jr .track{cursor:pointer}.jr .track:hover td{background:var(--total)}
+#jobs{width:min(1220px,96vw);max-height:88vh;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:15px}
+#jobs::backdrop{background:#08192599}#jobs .scroll{max-height:63vh}#jobs thead{position:sticky;top:0}#jobs td{white-space:nowrap;text-align:left}#jobs td:last-child{white-space:normal;min-width:350px;overflow-wrap:anywhere;font-weight:normal;color:var(--fg)}
 </style></head><body>
 {% set ab_page='shift' %}{% set ab_icon='clock' %}{% set ab_title='Shift Transfer' %}{% set ab_sub='ส่งมอบงานประจำกะ' %}
 {% set ab_actions %}<button type="button" id="jrTheme">☀️</button>{% endset %}
 {% include "_app_bar.html" %}
 {% macro panel(title,columns,rows,wide=false) %}
 <section><h2>{{ title }}</h2><div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
-<tbody>{% for name,row in rows.items() %}<tr class="{{ 'sum' if name=='Total' else '' }}"><td>{{ name }}</td>{% for val in row %}<td>{{ val }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ columns|length }}">ไม่มีงานในกลุ่มนี้</td></tr>{% endfor %}</tbody></table></div></section>
+<tbody>
+{% set tracking=title=='งานที่ต้องติดตาม' %}
+{% set system=columns[0]=='Sub System' %}
+{% for name,row in rows.items() %}
+{% set label='Lamp Site' if name=='Lamp' else name %}
+<tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}yellow{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
+<td>{% if tracking %}<button type="button" class="drill">{{ label }}</button>{% else %}{{ label }}{% endif %}</td>
+{% for val in row %}<td>{% if tracking %}<button type="button" class="drill" aria-label="{{ label }} {{ columns[loop.index] }} {{ val }}">{{ val }}</button>{% else %}{{ val }}{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+{% if system %}<tr class="grand"><td>Grand Total</td><td></td><td></td>{% for n in data.total %}<td>{{ n }}</td>{% endfor %}</tr>{% endif %}
+</tbody></table></div></section>
 {% endmacro %}
 <main class="jr">
 <div class="filters">
@@ -65,9 +84,11 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% if shift.invalid %}<p class="warn">ไม่นำมาคิด SLA เนื่องจากเวลา Report ผิดปกติ · {{ shift.invalid|join(', ') }}</p>{% endif %}
 {% if data.invalid_start %}<p class="warn">ไม่สามารถระบุกะของงาน Critical ได้ {{ data.invalid_start }} รายการ เนื่องจากอ่าน Start Date ไม่ได้</p>{% endif %}
 <p class="note">การสลับกะมีผลกับ Critical per Shift เท่านั้น ยอดงานค้างและอายุงานอ้างอิง Job Monitor ณ เวลาอัปโหลดล่าสุด</p>
-<div class="split"><div>{{ panel('สถานะงานค้าง',cols,data.status) }}{{ panel('งานที่ต้องติดตาม · อาจซ้ำกัน',cols,data.flags) }}</div>
+<div class="split"><div>{{ panel('สถานะงานค้าง',cols,data.status) }}{% if data.details is defined %}{{ panel('งานที่ต้องติดตาม',cols,data.flags) }}{% else %}<p class="warn">อัปโหลดไฟล์ทั้งสองอีกครั้งผ่าน Job Remain All เพื่อดูงานที่ต้องติดตามและรายละเอียด P1</p>{% endif %}</div>
 {{ panel('Job Aging',cols,data.age) }}</div>
-{{ panel('งานค้างแยกตาม Sub System',['Sub System','กลุ่ม','ประเภท','Critical','Major','Minor','รวม'],data.subs,true) }}
+{{ panel('งานค้างแยกตาม Sub System',['Sub System','กลุ่ม','ประเภท','Critical','Major','Minor','Grand Total'],data.subs,true) }}
+<dialog id="jobs" aria-labelledby="jobTitle"><div class="filters"><h2 id="jobTitle"></h2><button type="button" id="closeJobs">ปิด ×</button></div>
+<div class="scroll"><table><thead><tr>{% for field in ['Job ID','Priority','Sub System','Status','Assign to','Create Time','Zone','District','Job Title'] %}<th>{{ field }}</th>{% endfor %}</tr></thead><tbody id="jobRows"></tbody></table></div></dialog>
 <details><summary>วิธีคำนวณและช่วงเวลา</summary>
 AM เริ่มหลัง 17:30 ของเมื่อวานถึง 08:30 วันนี้ ตัด Problem Service ที่ขึ้นต้นด้วยตัวเลข 4 หลักตามแมโคร AM ส่วน PM เริ่มหลัง 08:30 ถึง 17:30 วันนี้ นับถึงเวลาอัปโหลดตามเวลาไทย ข้อมูลอาจไม่ครบหากไฟล์ส่งออกมาระหว่างกะ<br>
 นับเฉพาะ Critical ตาม Start Date ตัด Site Access ที่ขึ้นต้นด้วย 01, 02, 03, 04, MME_ และ ME_ จัดกลุ่ม Title ตาม AWN หรือ CORP เป็น EDS และ FIX เป็น FBB ที่เหลือตัด Network Group ที่มี Other แล้วจัดเป็น MBB<br>
@@ -82,6 +103,23 @@ setMode(root.classList.contains('night'));
 mode.onclick=()=>{setMode(!root.classList.contains('night'));try{localStorage.setItem('jrMode',root.classList.contains('night')?'night':'day')}catch{}};
 const btn=document.getElementById('copy'), msg=document.getElementById('msg');
 if(!btn)return;
+const detailMap={{ data.details|default({})|tojson }};
+const modal=document.getElementById('jobs');
+document.getElementById('closeJobs').onclick=()=>modal.close();
+document.querySelectorAll('.track').forEach(row=>row.onclick=event=>{
+ const label=row.dataset.label;
+ const cell=event.target.closest('td');
+ const priority=['','Critical','Major','Minor',''][cell?cell.cellIndex:0];
+ const matches=detailMap[label].filter(r=>!priority||r[1]===priority);
+ document.getElementById('jobTitle').textContent=[label,priority,matches.length+' งาน'].filter(Boolean).join(' · ');
+ const list=document.getElementById('jobRows');list.replaceChildren();
+ for(const values of matches){
+  const tr=list.insertRow();
+  for(const v of values)tr.insertCell().textContent=v||'—';
+ }
+ if(!matches.length){const c=list.insertRow().insertCell();c.colSpan=9;c.textContent='ไม่มีงานในกลุ่มนี้'}
+ modal.showModal();modal.querySelector('.scroll').scrollTo(0,0)
+});
 const items=sel=>[...document.querySelectorAll(sel)];
 function png(){
  const blocks=items('.jr section'),warnings=items('.jr .warn');
@@ -102,9 +140,10 @@ function png(){
  for(const b of blocks){
  text(b.querySelector('h2').textContent,24,y+19,1140,'accent',19);y+=34;
  for(const [i,r] of [...b.querySelectorAll('tr')].entries()){
- box(y,29,i===0?'head':r.classList.contains('sum')?'total':'panel');
+ const special=['gold','yellow','grand'].find(k=>r.classList.contains(k));
+ box(y,29,special||(i===0?'head':r.classList.contains('sum')?'total':'panel'));
  const w=900/Math.max(1,r.cells.length-1);
- [...r.cells].forEach((c,j)=>text(c.innerText,j?290+(j-1)*w:32,y+21,j?w-10:250,i===0?'onHeader':'fg',15));
+ [...r.cells].forEach((c,j)=>text(c.innerText,j?290+(j-1)*w:32,y+21,j?w-10:250,special?(special==='grand'?'navy':'ink'):i===0?'onHeader':'fg',15));
  y+=30
  }
  y+=21
