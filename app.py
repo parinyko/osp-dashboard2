@@ -1563,12 +1563,21 @@ def jr_store(when, counts, source, user, updated=None):
         atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
             source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
 
+def pending_monitor(frame):
+    if "Zone" not in frame:
+        raise ValueError("Job Monitor ต้องมีคอลัมน์ Zone เพื่อกรองงานค้าง")
+    zone=frame["Zone"].fillna("").astype(str).str.strip().str.upper()
+    status=frame["Status"].fillna("").astype(str).str.strip().str.casefold()
+    excluded=zone.isin(("", "RC10-BKK","RC10-NTB","RC10-PTT","RC10-SPK","CSL DATA CENTER","ZONE_SILA1"))
+    return frame.loc[~excluded & status.ne("done(not leave)")]
+
 def jr_save_monitor(frame, when, source, user, updated=None):
     if not jr_morning(when):
         return
     cols=["Job ID","Priority","Job Title","Status"]
     if not set(cols).issubset(frame.columns):
         raise ValueError("Job Monitor ขาดคอลัมน์ที่ใช้เก็บยอดเช้า")
+    frame=pending_monitor(frame)
     counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
@@ -1605,6 +1614,8 @@ def jr_recover_previous():
             break
 
 def jr_report(remain, income, user, names, backfill=None):
+    received_monitor=len(remain)
+    remain=pending_monitor(remain).drop(columns=["Zone"])
     end = now_local().astimezone(TZ).replace(tzinfo=None)
     start = (end - timedelta(days=1)).replace(hour=7,minute=0,second=0,microsecond=0)
     raw = income["Start Date"].fillna("").astype(str).str.strip()
@@ -1631,7 +1642,7 @@ def jr_report(remain, income, user, names, backfill=None):
                 raise ValueError(label + " ไม่พบ Group ที่ใช้ได้ โปรดตรวจสูตรและบันทึก Excel อีกครั้ง")
         group_info.append((label,skipped))
     counts,used = jr_pivot(remain,current)
-    if not used[0] or (len(current) and not used[1]):
+    if (len(remain) and not used[0]) or (len(current) and not used[1]):
         raise ValueError("กรุณาตรวจรหัสงานและ Priority ในไฟล์ที่เลือก")
     if backfill:
         frame,clock,source=backfill
@@ -1642,7 +1653,7 @@ def jr_report(remain, income, user, names, backfill=None):
         if not jr_morning(when):
             raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 07:00–09:00 น.")
         jr_save_monitor(frame,when,source,user,end)
-    report=dict(counts=counts,used=used,group_info=group_info,received=[len(remain),len(income)],
+    report=dict(counts=counts,used=used,group_info=group_info,received=[received_monitor,len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
                 latest_start=dates.max().strftime("%d/%m/%Y %H:%M:%S") if dates.notna().any() else "—",
                 window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
@@ -1657,15 +1668,15 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone","Assign to","District Name","Reason & Remark"))
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark"))
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
             backfill=None
             if old_file and old_file.filename:
-                backfill=(jr_read(old_file,"Job Monitor เมื่อวาน",["Job ID","Priority","Job Title","Status"]),
+                backfill=(jr_read(old_file,"Job Monitor เมื่อวาน",["Job ID","Priority","Job Title","Status","Zone"]),
                           request.form.get("old_time",""),Path(old_file.filename).name)
-            base_cols=["Job ID","Priority","Job Title","Status"]+(["Group"] if "Group" in a else [])
+            base_cols=["Job ID","Priority","Job Title","Status","Zone"]+(["Group"] if "Group" in a else [])
             report=jr_report(a[base_cols],b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
                              [Path(f.filename).name for f in files],backfill)
             form=getattr(request,"form",{})
@@ -1741,10 +1752,11 @@ def st_build(a,b,stamp,leads):
     details={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
+    a=pending_monitor(a)
     created=st_dates(a["Create Time"])
     for i,r in a.iterrows():
-        if not r["Job ID"].strip() or r["Status"].strip().lower()=="done(not leave)":continue
-        if r["Zone"].strip().upper() in ("","RC10-BKK","RC10-NTB","RC10-PTT","RC10-SPK","CSL DATA CENTER","ZONE_SILA1"):continue
+        if not clean_text(r["Job ID"]):continue
+        if "Group" in a and not jr_group(r["Job Title"],[r["Group"]]):continue
         pri=r["Priority"].strip().capitalize()
         if pri not in JR_PRI: continue
         index=JR_PRI.index(pri)
