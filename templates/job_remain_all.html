@@ -1,0 +1,55 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Remain All · OSP BKK</title>
+<style>
+
+*{box-sizing:border-box}body{margin:0;background:#f4f8f1;color:#203b2c;font:14px Tahoma,Arial,sans-serif}main{max-width:1450px;margin:auto;padding:16px}section,.inputs{background:white;border:1px solid #d6e5d1;border-radius:14px;margin-bottom:14px;overflow:hidden;box-shadow:0 3px 10px #22452808}.inputs{display:flex;align-items:center;gap:14px;padding:14px;flex-wrap:wrap}label{display:flex;flex:1;min-width:230px;align-items:center;gap:12px;font-weight:bold}input{padding:6px;border-radius:8px;border:1px solid #d1dfca;min-width:0;flex:1}input::file-selector-button,.jr button{font:inherit;border:none;border-radius:6px;padding:6px 12px;background:#e6f2dc;color:#345b21;cursor:pointer}.jr button{background:#477e21;color:white;padding:9px 14px}h2{font-size:15px;margin:0;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}small{font-size:12px;font-weight:400;color:#4f6946}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:910px;text-align:center;font-variant-numeric:tabular-nums}td,th{border:1px solid #b9ccbc;padding:6px 8px}thead th{background:#eaf2e7;font-size:13px}tbody+tbody{border-top:2px solid #87a28b}tbody th{font-size:16px;color:#305f22;background:#fbfdf9;width:12%}td{width:15%}td.p{width:10%}.c0,.c4{background:#c6e5ac}.c1{background:#deedf9}.c2,.c3{background:#fce6d7}.p0{background:#ff9c9c}.p1{background:#ffc267}.p2{background:#ffe570}tr:last-child td,.c4{font-weight:bold}tr:last-child td{border-top:1px solid #96aa9a}tbody tr:hover td{box-shadow:inset 0 0 0 100px #0f42200b}details{padding:12px 15px;background:#fff7e5;border-radius:10px;color:#775018;line-height:1.7}summary{cursor:pointer}.flag{box-shadow:inset 0 0 0 2px #cc8219}select{border:1px solid #b4ceaa;border-radius:7px;padding:5px;color:#285a28;background:white}p{line-height:1.6;margin:0 0 12px;color:#587052}@media print{.ab-nav,.inputs,button,select{display:none}main{padding:0}td,th{padding:4px}table{min-width:0}*{print-color-adjust:exact}}
+.jr .inputs input{width:100%;min-width:0}.jr label{min-width:245px}.jr .inputs strong{white-space:nowrap}.jr .meta{font-size:13px;line-height:1.8;color:#435840;overflow-wrap:anywhere}.jr .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.jr .filters button{margin-left:auto}.jr .error{color:#a0182e}.jr tr[hidden],.jr [hidden]{display:none!important}.jr .empty{padding:32px;text-align:center}.jr .pill{font-size:12px;color:#38651b;background:#e5f2d8;border-radius:15px;padding:5px 12px}
+@media(max-width:680px){.jr .inputs label{display:block}.jr input{margin-top:6px}.jr{padding:9px}}
+@media print{.ab,.jr .filters,.jr details,.jr .inputs{display:none!important}.jr section{break-inside:avoid}body{print-color-adjust:exact}.jr table{font-size:11px}.jr th{font-size:11px}}
+</style></head><body>
+{% set ab_page='remain' %}{% set ab_icon='chart' %}{% set ab_title='Job Remain All' %}{% set ab_sub='สรุปงานค้างและงานเข้า' %}
+{% if preview %}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
+<main class="jr">
+{% if not preview %}
+<form method="post" enctype="multipart/form-data" class="inputs">
+<label><strong>1 · Job Monitor</strong><input type="file" name="remain" accept=".xls,.xlsx" required></label>
+<label><strong>2 · JB Query</strong><input type="file" name="income" accept=".xls,.xlsx" required></label>
+<button type="submit">อัปโหลดและคำนวณ</button>
+</form>
+{% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
+{% endif %}
+{% if report %}
+<div class="meta"><b>Job Remain</b> · {{ report.names[0] }} ({{ report.used[0] }}/{{ report.received[0] }} แถว) &nbsp; | &nbsp; <b>Job Income</b> · {{ report.names[1] }} ({{ report.used[1] }}/{{ report.received[1] }} แถว) <br>คำนวณเมื่อ {{ report.stamp }} · {{ report.user }}</div>
+<div class="filters"><select id="method" aria-label="วิธีคำนวณ"><option value="legacy">ตามสูตร Summary ต้นฉบับ</option><option value="counts">คำนวณสูตรเดียวกันทุกแถว</option></select>
+<select id="group" aria-label="กลุ่มงาน"><option value="">ทุกกลุ่ม</option>{% for g in groups[1:] %}<option>{{ g }}</option>{% endfor %}</select>
+<button onclick="window.print()">พิมพ์ / PDF</button></div>
+<p id="note"></p>
+{% for block in [groups[:1],groups[1:]] %}
+<section><h2>{{ 'ภาพรวมทุกกลุ่ม' if loop.first else 'แยกตามกลุ่มงาน' }}<small class="methodLabel"></small></h2>
+<div class="scroll"><table><thead><tr><th>{{ report.stamp }}</th><th>Priority</th>
+{% for title in ['Job Remain (Old)','Clear Job Remain (Old)','Job Income','Clear Job Income','Job Remain (New)'] %}<th class="c{{ loop.index0 }}">{{ title }}</th>{% endfor %}</tr></thead>
+{% for g in block %}<tbody data-group="{{ g }}">
+{% for priority in priorities %}{% set i=loop.index0 %}<tr>{% if loop.first %}<th rowspan="4" scope="rowgroup">{{ g }}</th>{% endif %}<td class="p p{{ i }}">{{ priority }}</td>
+{% for val in report.legacy[g][i] %}<td class="c{{ loop.index0 }}" {% if loop.index0==1 %}data-legacy="{{ val }}" data-counts="{{ report.counts[g][i][1] }}"{% endif %}>{{ val }}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
+</table></div></section>{% endfor %}
+{% else %}<section class="empty">เลือกไฟล์ Job Monitor และ JB Query แล้วกดอัปโหลดและคำนวณ</section>{% endif %}
+<details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
+นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ ไม่มีการตัดวันที่หรือจำกัดจำนวนแถว เลือกไฟล์ที่ส่งออกตามช่วงที่ต้องการ<br>
+Old และ New นับ Job ID จาก Job Monitor ชุดเดียวกัน รวม Done(Not Leave) จึงไม่ใช่การเปรียบเทียบสองเวลา<br>
+Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
+จัดกลุ่มจากชื่อเรื่องตามลำดับ Map Word โดยใช้คำแรกที่ตรง ถ้าไม่พบให้เป็น MBB<br>
+Clear Job Remain (Old) = Old + Income − Clear Job Income − New เป็นค่าคำนวณ ไม่ใช่การตรวจปิดงานจากรหัสงานรายตัว
+</details></main>
+{% if report %}<script>
+const method=document.getElementById('method'),group=document.getElementById('group');
+function render(){
+ document.querySelectorAll('[data-group]').forEach(b=>b.hidden=!!group.value&&b.dataset.group!=='All'&&b.dataset.group!==group.value);
+ document.querySelectorAll('[data-counts]').forEach(td=>{
+ td.textContent=td.dataset[method.value];
+ td.classList.toggle('flag',method.value==='legacy'&&td.dataset.counts!==td.dataset.legacy);
+ });
+ document.querySelectorAll('.methodLabel').forEach(e=>e.textContent=method.selectedOptions[0].textContent);
+ document.getElementById('note').textContent=method.value==='legacy'?'Old และ New ใช้ยอดชุดเดียวกัน · ตามต้นฉบับ EDS Critical อ้าง Total, EDS Major เป็น 0 และ DWDM กำหนด 0 / 0 / 0 / 1 กรอบส้มแสดงค่าที่ต่างจากสูตรปกติ':'Old และ New ใช้ยอดชุดเดียวกัน · ใช้สูตรเดียวกันทุกกลุ่มโดยไม่กำหนดค่าคงที่';
+}
+method.onchange=group.onchange=render;render();
+</script>{% endif %}</body></html>
