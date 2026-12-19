@@ -31,6 +31,7 @@
 <p>Start Date ล่าสุดในไฟล์ JB Query ก่อนกรอง · {{ report.latest_start }}</p>
 {% endif %}
 <div class="meta"><b>Job Remain</b> · {{ report.names[0] }} ({{ report.used[0] }}/{{ report.received[0] }} แถว) &nbsp; | &nbsp; <b>Job Income</b> · {{ report.names[1] }} ({{ report.used[1] }}/{{ report.received[1] }} แถว) <br>คำนวณเมื่อ {{ report.stamp }} · {{ report.user }}</div>
+{% if report.group_info %}<p>{% for label,skipped in report.group_info %}<b>{{ label }}</b> · {% if skipped is none %}ใช้สูตร Map Word จากชื่อเรื่อง{% else %}ใช้ Group จากไฟล์ · ตัด Group ว่างหรือไม่ตรงกลุ่ม {{ skipped }} แถว{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}
 {% if report.old_stamp %}<p><b>Job Remain (Old)</b> · {{ report.old_stamp }} น. · {{ report.old_source }}</p>
 {% else %}<p class="error">ไม่พบยอดวันที่ {{ report.old_day }} ช่วง 07:00–09:00 น. ช่อง Old และ Clear Old จึงแสดง — หากมีไฟล์รอบเช้า ให้เพิ่มในช่องย้อนหลังพร้อมอัปโหลดใหม่</p>{% endif %}
 {% if report.window_start %}
@@ -58,7 +59,7 @@
 JB Query ตัดแถวที่ Site Access ขึ้นต้นด้วย 01, 02, 03, 04, MME_ หรือ ME_ โดยไม่แยกตัวพิมพ์เล็กและใหญ่<br>
 Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 07:00–09:00 น. New ใช้ยอดไฟล์ปัจจุบัน ทั้งคู่รวม Done(Not Leave)<br>
 Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
-จัดกลุ่มจากชื่อเรื่องตามลำดับ Map Word โดยใช้คำแรกที่ตรง ถ้าไม่พบให้เป็น MBB<br>
+ถ้ามีคอลัมน์ Group ให้นับเฉพาะ EDS, FBB, MBB และ DWDM หากไม่มีคอลัมน์นี้ให้ค้นจาก Job Title หรือ Title ตามลำดับ Map Word ใช้คำแรกที่ตรง หากไม่พบให้เป็น MBB<br>
 Clear Job Remain (Old) = Old + Income − Clear Job Income − New เป็นค่าคำนวณ ไม่ใช่การตรวจปิดงานจากรหัสงานรายตัว
 </details></main>
 {% if report %}<script>
