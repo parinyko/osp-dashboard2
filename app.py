@@ -1481,6 +1481,7 @@ def excel_response(frame, sheet, prefix):
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 # Job Remain All is independent of the shared Job Monitor upload.
+import uuid
 JR_FILE = BASE_DIR / "job_remain_all.json"
 JR_LOCK = threading.RLock()
 JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
@@ -1620,6 +1621,7 @@ def jr_report(remain, income, user, names, backfill=None):
         jr_save_monitor(frame,when,source,user)
     report=dict(counts=counts,used=used,received=[len(remain),len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
+                latest_start=dates.max().strftime("%d/%m/%Y %H:%M:%S") if dates.notna().any() else "—",
                 window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
                 future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
                 site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
@@ -1642,22 +1644,35 @@ def job_remain_all():
                           request.form.get("old_time",""),Path(old_file.filename).name)
             report=jr_report(a,b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
                              [Path(f.filename).name for f in files],backfill)
+            report["revision"]=uuid.uuid4().hex
             with JR_LOCK:
+                previous=load_json_file(JR_FILE,{})
+                report["same_counts"]=previous.get("counts")==report["counts"]
+                report["previous_total"]=previous.get("counts",{}).get("All",[None])[-1]
                 atomic_save_json(JR_FILE,report)
-            flash("คำนวณและบันทึกผลจาก 2 ไฟล์แล้ว","success")
+                if load_json_file(JR_FILE,{}).get("revision")!=report["revision"]:
+                    raise OSError("Report verification failed")
+            return redirect("/job_remain_all?upload="+report["revision"])
         except ValueError as err:
             flash(str(err),"error")
         except OSError:
             app.logger.exception("Job Remain All save failed")
             flash("บันทึกผลไม่สำเร็จ โปรดตรวจสิทธิ์โฟลเดอร์","error")
-        return redirect("/job_remain_all")
+        return redirect("/job_remain_all?upload=failed")
     report=load_json_file(JR_FILE,{})
+    upload=request.args.get("upload")
+    if upload and upload!=report.get("revision"):
+        flash("อัปโหลดไม่สำเร็จ กรุณาตรวจไฟล์ทั้งสองแล้วลองอีกครั้ง" if upload=="failed" else
+              "รายงานที่โหลดไม่ตรงกับรอบอัปโหลด อาจมีการอัปโหลดรอบใหม่ กรุณาเปิดหน้าล่าสุดอีกครั้ง","error")
+        report={}
     if report.get("old_day")=="18/12/2026" and report.get("counts"):
         jr_apply_old(report,datetime(2026,12,18).date())
     if report and "old_day" not in report:
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
-    return render_template("job_remain_all.html", yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",))
+    response=make_response(render_template("job_remain_all.html", yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
 
 
 @app.route("/export_excel")
