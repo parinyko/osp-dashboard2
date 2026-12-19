@@ -1657,7 +1657,7 @@ def job_remain_all():
     if request.method=="POST":
         try:
             files=[request.files.get(k) for k in ("remain","income")]
-            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone"))
+            a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status"],("Sub System","Create Time","Zone","Assign to","District Name"))
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
             old_file=request.files.get("old_monitor")
@@ -1737,7 +1737,8 @@ def st_build(a,b,stamp,leads):
         row[3]+=1
     status={"รอดำเนินการ":zeros(),"กำลังดำเนินการ":zeros()}
     age={key:zeros() for key in buckets}
-    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down","Special Event · QUEEN SIRIKIT")}
+    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","Special Event · QUEEN SIRIKIT")}
+    details={key:[] for key in flags}
     subs={}
     totals={"All":zeros()}
     created=st_dates(a["Create Time"])
@@ -1756,10 +1757,16 @@ def st_build(a,b,stamp,leads):
         if ((sub in ("Radio-OSP","Power","Radio-ISP") and "RHUB" in title) or
             (sub=="Radio-OSP" and any(k in title for k in ("_L1","_L2","_L3","_L4","_L5","_L6","_L7","_L8","_R3","_R4")))):
             sub="Radio-OSP" if "VSWR" in title or "GNSS" in title else "Lamp"
+        if sub.casefold() in ("lamp","lamp site"):sub="Lamp Site"
         add(subs,sub)
-        if "DWDM" in title:add(flags,"DWDM")
-        if "SITE DOWN" in title or "3G DOWN" in title:add(flags,"Site Down / 3G Down")
-        if title[:5] in ST_EVENTS:add(flags,"Special Event · QUEEN SIRIKIT")
+        matches=("DWDM" in title,
+                 ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
+                 title[:5] in ST_EVENTS)
+        for label,match in zip(flags,matches):
+            if match:
+                add(flags,label)
+                details[label].append([r["Job ID"],pri,sub,r["Status"],r.get("Assign to",""),
+                                       r["Create Time"],r["Zone"],r.get("District Name",""),r["Job Title"]])
     start=st_dates(b["Start Date"])
     finish=st_dates(b["Report Date"])
     eligible=(b["JB ID"].str.strip().ne("") & b["Priority"].str.strip().str.upper().eq("CRITICAL") &
@@ -1791,8 +1798,8 @@ def st_build(a,b,stamp,leads):
         shifts[key]=dict(rows=rows,invalid=invalid,lead=leads.get(key) or "ไม่ระบุ",
             period=(lo+timedelta(minutes=1)).strftime("%d/%m/%Y %H:%M")+" – "+hi.strftime("%d/%m/%Y %H:%M"),
             state="ยังไม่เริ่มกะ" if end<=lo else "ระหว่างกะ" if end<hi else "ครบช่วงเวลา")
-    return dict(total=totals["All"],status=status,age=age,flags=flags,
-                subs={k:ST_TYPES.get(k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:-item[1][3])},
+    return dict(total=totals["All"],status=status,age=age,flags=flags,details=details,
+                subs={k:ST_TYPES.get("Lamp" if k=="Lamp Site" else k,["—","—"])+v for k,v in sorted(subs.items(),key=lambda item:(item[0]=="Lamp Site",item[0].casefold()))},
                 shifts=shifts,default="PM" if end>morning else "AM",
                 invalid_start=int((eligible & start.isna()).sum()))
 
