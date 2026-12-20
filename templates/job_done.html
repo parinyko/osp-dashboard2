@@ -165,7 +165,7 @@ main,section,.panel,.dwdm-panel,.repair-layout>div,.split>section,.dwdm-charts>s
 }
 </style>
 </head>
-<body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button onclick="location.reload()" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
+<body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button id="jdReload" type="button" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
 <header><div class="wrap hero"><div><div class="brand">OSP BKK</div><h1>OSP Subcauses for Improvement</h1><p>วิเคราะห์งานตาม SUBCAUSE2 และ SUBSYSTEM</p></div></div></header>
 <style>
 .dwdm-nav {display:flex;gap:.5rem;flex-wrap:wrap;padding-block:12px}
@@ -2715,30 +2715,92 @@ function mergeImport(name,jobs) {
 
 setupMultiFilters();
 const sectionList = [["B-101-1-1", ["Huawei core"], ["CWDCM → SUKEM"]], ["B-101-2-1", ["Huawei core"], ["CWDCM → SUKEM"]], ["B-102-1-1", ["Huawei core"], ["BPLEM → SUKEM"]], ["B-102-2-1", ["Huawei core"], ["BPLEM → SUKEM"]], ["B-103-1-1", ["Huawei core"], ["BPLEM → XYRVM"]], ["B-103-1-2", ["Huawei core"], ["CWDCM → XYRVM"]], ["B-103-2-1", ["Huawei core"], ["XYRVM → BPLEM"]], ["B-103-2-2", ["Huawei core"], ["CWDCM → XYRVM"]], ["B-104-1-1", ["Huawei core"], ["CWDCM → TWAEM"]], ["B-104-2-1", ["Huawei core"], ["TWAEM → CWDCM"]], ["B-105-1-1", ["Huawei core"], ["TWAEM → WCNMM"]], ["B-105-1-2", ["Huawei core"], ["BPLEM → WCNMM"]], ["B-105-2-1", ["Huawei core"], ["WCNMM → TWAEM"]], ["B-105-2-2", ["Huawei core"], ["BPLEM → WCNMM"]], ["B-106-1-1", ["Huawei core"], ["RSTEM → SUKEM"]], ["B-106-2-1", ["Huawei core"], ["SUKEM → RSTEM"]], ["B-107-1-1", ["Huawei core"], ["BPLEM → XYRKM"]], ["B-107-1-2", ["Huawei core"], ["LLK7M → XYRKM"]], ["B-107-1-3", ["Huawei core"], ["LLK7M → TLS1M"]], ["B-107-2-1", ["Huawei core"], ["BPLEM → XYRKM"]], ["B-107-2-2", ["Huawei core"], ["LLK7M → XYRKM"]], ["B-107-2-3", ["Huawei core"], ["LLK7M → TLS2M"]], ["B-107-3-1", ["Huawei core"], ["XYRKM → BPLEM"]], ["B-107-3-2", ["Huawei core"], ["LLK7M → XYRKM"]], ["B-107-3-3", ["Huawei core"], ["TLS1M → LLK7M"]], ["B-107-4-1", ["Huawei core"], ["XYRKM → BPLEM"]], ["B-107-4-2", ["Huawei core"], ["LLK7M → XYRKM"]], ["B-107-4-3", ["Huawei core"], ["TLS2M → LLK7M"]], ["B-108-1-1", ["Huawei core"], ["BKKYM → TWAEM"]], ["B-108-1-2", ["Huawei core"], ["BKKYM → WSDTM"]], ["B-108-1-3", ["Huawei core"], ["TLS1M → WSDTM"]], ["B-108-2-1", ["Huawei core"], ["BKKYM → TWAEM"]], ["B-108-2-2", ["Huawei core"], ["WSDTM → BKKYM"]], ["B-108-2-3", ["Huawei core"], ["TLS1M → WSDTM"]], ["B-109-1-1", ["Huawei core"], ["CWDCM → TLS1M"]], ["B-109-2-1", ["Huawei core"], ["CWDCM → TLS2M"]], ["B-109-3-1", ["Huawei core"], ["TLS1M → CWDCM"]], ["B-109-4-1", ["Huawei core"], ["TLS2M → CWDCM"]], ["B-116-1-1", ["Huawei core"], ["RSTEM → TLS1M"]], ["B-116-2-1", ["Huawei core"], ["RSTEM → TLS2M"]], ["B-116-3-1", ["Huawei core"], ["TLS1M → RSTEM"]], ["B-116-4-1", ["Huawei core"], ["TLS2M → RSTEM"]], ["B-117-1-1", ["Huawei core"], ["CWDCM → CWDCM"]], ["B-118-1-1", ["Huawei core"], ["BPLEM → BPLEM"]], ["B-119-1-1", ["Huawei core"], ["TLS2M → TLS1M"]], ["B-120-1-1", ["Huawei core"], ["CBWTM → CWDCM"]], ["B-121-1-1", ["Huawei core"], ["CBWTM → BPLEM"]], ["B-122-1-1", ["Huawei core"], ["CBWTM → TCLRM"]], ["B-123-1-1", ["Huawei core"], ["TCLRM → RSTEM"]], ["B-124-1-1", ["Huawei core"], ["TCLRM → SUKEM"]], ["B-125-1-1", ["Huawei core"], ["SUKEM → XYRRM"]], ["B-125-2-1", ["Huawei core"], ["SUKEM → XYRRM"]], ["B-126-1-1", ["Huawei core"], ["TWAEM → TWAEM"]], ["B-127-1-1", ["Huawei core"], ["TTHR9 → CWDCM"]], ["B-128-1-1", ["Huawei core"], ["TTHR9 → BPLEM"]], ["B-129-1-1", ["Huawei core"], ["TTHR9 → TCLRM"]], ["B-130-1-1", ["Huawei core"], ["TLS1M → TLS1M"]], ["B-131-1-1", ["Huawei core"], ["TCCBN → BPLEM"]], ["B-132-1-1", ["Huawei core"], ["TCCBN → TCLRM"]], ["B-133-1-1", ["Huawei core"], ["TCCBN → CBWTM"]], ["B-134-1-1", ["Huawei core"], ["TLS1M → TLS2M"]], ["B-135-1-1", ["Huawei core"], ["TLS2M → TLS2M"]], ["B-136-1-1", ["Huawei core"], ["CWDCM → CWDCM"]], ["B-137-1-1", ["Huawei core"], ["SILA1 → SILA1"]], ["B-138-1-1", ["Huawei core"], ["BPLEM → BPLEM"]], ["B-191-1-1", ["Huawei core"], ["JMTWP → TLS2M"]], ["B-192-1-1", ["Huawei core"], ["JMTWP → SUKEM"]], ["B-193-1-1", ["Huawei core"], ["JMTWP → CWDCM"]], ["B-194-1-1", ["Huawei core"], ["TCLRM → TCLRM"]], ["B-301-1-1", ["Nokia core"], ["BPLEM → TCLRM"]], ["B-302-1-1", ["Nokia core"], ["TCLRM → CWDCM"]], ["B-332-1-1", ["Nokia core"], ["LLK7M → TLS1M"]], ["B-333-1-1", ["Nokia core"], ["TLS1M → XTRSM"]], ["B-333-1-2", ["Nokia core"], ["XTRSM → TCLRM"]], ["B-334-1-1", ["Nokia core"], ["GSADC → SK70M"]], ["B-334-1-2", ["Nokia core"], ["CWDCM → SK70M"]], ["B-335-1-1", ["Nokia core"], ["GSADC → BPLEM"]], ["B-336-1-1", ["Nokia core"], ["GSADC → TCLRM"]], ["B-337-1-1", ["Nokia core"], ["TIDMT → CWDCM"]], ["B-338-1-1", ["Nokia core"], ["TLS1M → TIDMT"]], ["B-339-1-1", ["Nokia core"], ["TIDMT → TCLRM"]], ["B-340-1-1", ["Nokia core"], ["STTBK → BPLEM"]], ["B-341-1-1", ["Nokia core"], ["SUKEM → TCLRM"]], ["B-342-1-1", ["Nokia core"], ["DMAC3 → CWDCM"]], ["B-343-1-1", ["Nokia core"], ["DMAC3 → TLS1M"]], ["B-344-1-1", ["Nokia core"], ["DMAC3 → LLK7M"]], ["B-345-1-1", ["Nokia core"], ["XYRKM → BPLEM"]], ["B-345-1-2", ["Nokia core"], ["LLK7M → XYRKM"]], ["B-501-1-1", ["Nokia core"], ["CWDCM → TWAEM"]], ["B-501-2-1", ["Nokia core"], ["CWDCM → TWAEM"]], ["B-502-1-1", ["Nokia core"], ["BPLEM → CWDCM"]], ["B-502-2-1", ["Nokia core"], ["BPLEM → XYEMM"]], ["B-502-2-2", ["Nokia core"], ["XYEMM → CWDCM"]], ["B-503-1-1", ["Nokia core"], ["WCNMM → TWAEM"]], ["B-503-1-2", ["Nokia core"], ["BPLEM → WCNMM"]], ["B-503-2-1", ["Nokia core"], ["WCNMM → TWAEM"]], ["B-503-2-2", ["Nokia core"], ["WCNMM → BPLEM"]], ["B-504-1-1", ["Nokia core"], ["NMI4M → TLS1M"]], ["B-504-1-2", ["Nokia core"], ["BPLEM → NMI4M"]], ["B-505-1-1", ["Nokia core"], ["SUKEM → CWDCM"]], ["B-505-2-1", ["Nokia core"], ["SUKEM → CWDCM"]], ["B-506-1-1", ["Nokia core"], ["SUKEM → BPLEM"]], ["B-506-2-1", ["Nokia core"], ["BPLEM → SUKEM"]], ["B-507-1-1", ["Nokia core"], ["TLS1M → CWDCM"]], ["B-508-1-1", ["Nokia core"], ["SUKEM → TLS1M"]], ["B-511-1-1", ["Nokia core"], ["TLS2M → CWDCM"]], ["B-512-1-1", ["Nokia core"], ["TLS2M → SUKEM"]], ["B-513-1-1", ["Nokia core"], ["SUKEM → CWDCM"]], ["B-517-1-1", ["Nokia core"], ["BKKYM → TWAEM"]], ["B-517-1-2", ["Nokia core"], ["WSDTM → BKKYM"]], ["B-517-1-3", ["Nokia core"], ["WSDTM → TLS2M"]], ["B-520-1-1", ["Nokia core"], ["XYRKM → BPLEM"]], ["B-520-1-2", ["Nokia core"], ["LLK7M → XYRKM"]], ["B-520-1-3", ["Nokia core"], ["TLS2M → LLK7M"]], ["B-521-1-1", ["Nokia core"], ["TCCBN → BPLEM"]], ["B-522-1-1", ["Nokia core"], ["TCCBN → SUKEM"]], ["B-523-1-1", ["Nokia core"], ["TCCBN → XYSCM"]], ["B-523-1-2", ["Nokia core"], ["XYSCM → XBMTM"]], ["B-523-1-3", ["Nokia core"], ["XBMTM → TWAEM"]], ["B-524-1-1", ["Nokia core"], ["BPLEM → TTHR9"]], ["B-525-1-1", ["Nokia core"], ["TTHR9 → STTBK"]], ["B-526-1-1", ["Nokia core"], ["TTHR9 → TWAEM"]], ["B-527-1-1", ["Nokia core"], ["STTBK → SUKEM"]], ["B-530-1-1", ["Nokia core"], ["SUKEM → XYRRM"]], ["B-530-1-2", ["Nokia core"], ["XPRVM → XYRRM"]], ["B-530-1-3", ["Nokia core"], ["XPRVM → TWAEM"]], ["B-801-1-1", ["ZTE Core"], ["CWDCM → TWAEM"]], ["B-802-1-1", ["ZTE Core"], ["BPLEM → XYRVM"]], ["B-802-1-2", ["ZTE Core"], ["XYRVM → CWDCM"]], ["B-803-1-1", ["ZTE Core"], ["TWAEM → WCNMM"]], ["B-803-1-2", ["ZTE Core"], ["BPLEM → WCNMM"]], ["B-804-1-1", ["ZTE Core"], ["NMI4M → TLS1M"]], ["B-804-1-2", ["ZTE Core"], ["BPLEM → NMI4M"]], ["B-805-1-1", ["ZTE Core"], ["CWDCM → SUKEM"]], ["B-806-1-1", ["ZTE Core"], ["BPLEM → SUKEM"]], ["B-807-1-1", ["ZTE Core"], ["CWDCM → TLS1M"]], ["B-808-1-1", ["ZTE Core"], ["SUKEM → TLS1M"]], ["B-811-1-1", ["ZTE Core"], ["CWDCM → TLS2M"]], ["B-812-1-1", ["ZTE Core"], ["SUKEM → TLS2M"]], ["B-817-1-1", ["ZTE Core"], ["TWAEM → BKKYM"]], ["B-817-1-2", ["ZTE Core"], ["BKKYM → WSDTM"]], ["B-817-1-3", ["ZTE Core"], ["WSDTM → TLS2M"]], ["B-820-1-1", ["ZTE Core"], ["BPLEM → XYRKM"]], ["B-820-1-2", ["ZTE Core"], ["XYRKM → LLK7M"]], ["B-820-1-3", ["ZTE Core"], ["LLK7M → TLS2M"]], ["B-899-1-1", ["ZTE Core"], ["TLS1M → TLS2M"]], ["B-CIMB101-1-1", ["Huawei core"], ["BTHLP → S643M"]], ["B-CIMB102-1-1", ["Huawei core"], ["BTHLP → S643M"]], ["B-CSL101-1-1", ["Huawei core"], ["CBWTM → CSLTC"]], ["B-CSL102-1-1", ["Huawei core"], ["CSLTC → SUKEM"]], ["B-CSL103-1-1", ["Huawei core"], ["CBWTM → ITSCM"]], ["B-CSL104-1-1", ["Huawei core"], ["ITSCM → SCHMM"]], ["B-CSL104-1-2", ["Huawei core"], ["SCHMM → SUKEM"]], ["B-CSL106-1-1", ["Huawei core"], ["SUKEM → CBWTM"]], ["B-CSL107-1-1", ["Huawei core"], ["SUKEM → CWDCM"]], ["B-CSL108-1-1", ["Huawei core"], ["CWDCM → CBWTM"]], ["B-ECBK2606723101-1-1", ["Huawei core"], ["LMTMM → TLS1M"]], ["B-ECBK2606723102-1-1", ["Huawei core"], ["LMTMM → TLS1M"]], ["B-EVNET101-1-1", ["Huawei core"], ["CWDCM → TIDMT"]], ["B-EVNET102-1-1", ["Huawei core"], ["CWDCM → TIDMT"]], ["B-GPF101-1-1", ["Huawei core"], ["CWDCM → ADLHP"]], ["B-GPF102-1-1", ["Huawei core"], ["CWDCM → ADLHP"]], ["B-KBANK101-1-1", ["Huawei core"], ["KTBCP → XYRVM"]], ["B-KBANK101-1-2", ["Huawei core"], ["XYRVM → TFBKM"]], ["B-KBANK102-1-1", ["Huawei core"], ["CWDCM → XYBPM"]], ["B-KBANK102-1-2", ["Huawei core"], ["XYBPM → TFBKM"]], ["B-KBANK103-1-1", ["Huawei core"], ["XYPNM → TFBKM"]], ["B-KBANK103-1-2", ["Huawei core"], ["XYPNM → SUKEM"]], ["B-KBANK104-1-1", ["Huawei core"], ["XYONM → TFBKM"]], ["B-KBANK104-1-2", ["Huawei core"], ["XYONM → SUKEM"]], ["B-KBANK105-1-1", ["Huawei core"], ["XYBPM → TFBKM"]], ["B-KBANK105-1-2", ["Huawei core"], ["XYBPM → KTBCP"]], ["B-KBANK106-1-1", ["Huawei core"], ["XYEMM → TFBKM"]], ["B-KBANK106-1-2", ["Huawei core"], ["XYEMM → KTBCP"]], ["B-KBANK107-1-1", ["Huawei core"], ["CWDCM → KTBCP"]], ["B-KBANK108-1-1", ["Huawei core"], ["KTBCP → TCLRM"]], ["B-KBANK109-1-1", ["Huawei core"], ["KTBCP → TCLRM"]], ["B-KTBCS101-1-1", ["Huawei core"], ["KTBCS → CGDPT"]], ["B-KTBCS102-1-1", ["Huawei core"], ["KTBCS → ITMXC"]], ["B-KTBCS103-1-1", ["Huawei core"], ["KTBCS → CWDCM"]], ["B-KTBCS104-1-1", ["Huawei core"], ["ITMXC → CGDPT"]], ["B-RIS101-1-1", ["Huawei core"], ["SUKEM → CTSMM"]], ["B-RIS102-1-1", ["Huawei core"], ["SUKEM → CTSMM"]], ["B-RIS103-1-1", ["Huawei core"], ["SUKEM → XYPNM"]], ["B-RIS103-1-2", ["Huawei core"], ["XYPNM → CTSMM"]], ["B-TCCBN101-1-1", ["Huawei core"], ["TCCBN → BPLEM"]], ["B-TCCBN102-1-1", ["Huawei core"], ["TCCBN → BPLEM"]], ["B-TESCO101-1-1", ["Huawei core"], ["SUKEM → LTSPP"]], ["B-TESCO102-1-1", ["Huawei core"], ["SUKEM → LTSPP"]], ["B-TIDBN101-1-1", ["Huawei core"], ["TIDBN → SILA1"]], ["B-TIDBN102-1-1", ["Huawei core"], ["TIDBN → BPLEM"]], ["B-TIDBN103-1-1", ["Huawei core"], ["BPLEM → SILA1"]], ["B-TIDMT101-1-1", ["Huawei core"], ["TIDMT → CWDCM"]], ["B-TIDMT102-1-1", ["Huawei core"], ["TIDMT → CWDCM"]], ["B-TRIPETCH101-1-1", ["Huawei core"], ["TIPSM → TCLRM"]], ["B-TRIPETCH102-1-1", ["Huawei core"], ["TIPSM → TCLRM"]], ["C-101-1-1", ["Huawei core"], ["ASAYM → TLS1M"]], ["C-102-1-2", ["Huawei core"], ["NNTGM → RSK8M"]], ["C-102-1-3", ["Huawei core"], ["MNTVM → RSK8M"]], ["C-102-1-4", ["Huawei core"], ["BPLEM → MNTVM"]], ["C-103-1-1", ["Huawei core"], ["CPTLM → CWDCM"]], ["C-103-1-2", ["Huawei core"], ["CPTLM → NKY2M"]], ["C-103-2-1", ["Huawei core"], ["CPTLM → CWDCM"]], ["C-103-2-2", ["Huawei core"], ["CPTLM → NKY2M"]], ["C-104-1-1", ["Huawei core"], ["RIKGM → TWAEM"]], ["C-104-2-1", ["Huawei core"], ["RIKGM → TWAEM"]], ["C-109-1-1", ["Huawei core"], ["TAPGM → TWAEM"]], ["C-109-2-1", ["Huawei core"], ["TAPGM → TWAEM"]], ["C-111-1-1", ["Huawei core"], ["ASAYM → CWDCM"]], ["C-111-2-1", ["Huawei core"], ["ASAYM → CWDCM"]], ["C-115-1-1", ["Huawei core"], ["KNCDM → XYRRM"]], ["C-115-2-1", ["Huawei core"], ["KNCDM → XYRRM"]], ["C-301-1-1", ["Nokia core"], ["CPTLM → CWDCM"]], ["C-301-1-2", ["Nokia core"], ["NKY2M → CPTLM"]], ["C-331-1-1", ["Nokia core"], ["TAPGM → TWAEM"]], ["C-361-1-1", ["Nokia core"], ["XMKSM → BPLEM"]], ["C-501-1-1", ["Nokia core"], ["ASAYM → CWDCM"]], ["C-502-1-1", ["Nokia core"], ["CPTLM → CWDCM"]], ["C-502-1-2", ["Nokia core"], ["NKY2M → CPTLM"]], ["C-503-1-1", ["Nokia core"], ["RIKGM → TWAEM"]], ["C-504-1-1", ["Nokia core"], ["ASAYM → TLS1M"]], ["C-516-1-1", ["Nokia core"], ["ASAYM → TLS2M"]], ["C-519-1-1", ["Nokia core"], ["HNK1M → TLS1M"]], ["C-801-1-1", ["ZTE Core"], ["ASAYM → CWDCM"]], ["C-802-1-1", ["ZTE Core"], ["CPTLM → CWDCM"]], ["C-802-1-2", ["ZTE Core"], ["CPTLM → NKY2M"]], ["C-803-1-1", ["ZTE Core"], ["RIKGM → TWAEM"]], ["C-804-1-1", ["ZTE Core"], ["ASAYM → TLS1M"]], ["C-816-1-1", ["ZTE Core"], ["ASAYM → TLS2M"]], ["C-819-1-1", ["ZTE Core"], ["TLS1M → HNK1M"]], ["E-101-1-1", ["Huawei core"], ["TWAEM → XYRRM"]], ["E-102-1-1", ["Huawei core"], ["BPLEM → MWGWM"]], ["E-104-1-1", ["Huawei core"], ["SUKEM → SW53M"]], ["E-104-2-1", ["Huawei core"], ["SUKEM → SW53M"]], ["E-109-1-1", ["Huawei core"], ["MWRPM → SUKEM"]], ["E-109-1-2", ["Huawei core"], ["MWRPM → SILA1"]], ["E-109-2-1", ["Huawei core"], ["MWRPM → SUKEM"]], ["E-109-2-2", ["Huawei core"], ["SILA1 → MWRPM"]], ["E-110-1-1", ["Huawei core"], ["CWDCM → SK70M"]], ["E-110-1-2", ["Huawei core"], ["SILA1 → SK70M"]], ["E-111-1-1", ["Huawei core"], ["BPLEM → SILA1"]], ["E-111-2-1", ["Huawei core"], ["SILA1 → BPLEM"]], ["E-123-1-1", ["Huawei core"], ["RSTEM → SW53M"]], ["E-123-2-1", ["Huawei core"], ["SW53M → RSTEM"]], ["E-126-1-1", ["Huawei core"], ["MCLTM → XYRRM"]], ["E-126-1-2", ["Huawei core"], ["MCLTM → MWRPM"]], ["E-126-1-3", ["Huawei core"], ["MWCSM → MWRPM"]], ["E-127-1-1", ["Huawei core"], ["BGTPM → SW53M"]], ["E-128-1-1", ["Huawei core"], ["CWDCM → SK70M"]], ["E-128-1-2", ["Huawei core"], ["SK70M → MWGWM"]], ["E-502-1-1", ["Nokia core"], ["SK70M → CWDCM"]], ["E-502-1-2", ["Nokia core"], ["SILA1 → SK70M"]], ["E-503-1-1", ["Nokia core"], ["SUKEM → MWRPM"]], ["E-504-1-2", ["Nokia core"], ["TNSTM → SW53M"]], ["E-506-1-1", ["Nokia core"], ["SK70M → CWDCM"]], ["E-506-1-2", ["Nokia core"], ["MWGWM → SK70M"]], ["E-507-1-1", ["Nokia core"], ["MWRPM → SUKEM"]], ["E-508-1-1", ["Nokia core"], ["RSTEM → TLS2M"]], ["E-508-1-2", ["Nokia core"], ["RSTEM → SW53M"]], ["E-801-1-1", ["ZTE Core"], ["BPLEM → SILA1"]], ["E-802-1-1", ["ZTE Core"], ["SILA1 → SK70M"]], ["E-802-1-2", ["ZTE Core"], ["CWDCM → SK70M"]], ["E-803-1-1", ["ZTE Core"], ["MWRPM → SUKEM"]], ["E-803-1-2", ["ZTE Core"], ["MWRPM → SILA1"]], ["E-804-1-2", ["ZTE Core"], ["BGTPM → SW53M"]], ["E-808-1-1", ["ZTE Core"], ["TLS2M → RSTEM"]], ["E-808-1-2", ["ZTE Core"], ["RSTEM → SW53M"]], ["MBK-100-1-1", ["Metro BKK"], ["TWAE02 → TWAE01"]], ["MBK-101-1-1", ["Metro BKK"], ["XYBY → TWAE02"]], ["MBK-102-1-1", ["Metro BKK"], ["XWS202 → XYBY02"]], ["MBK-104-1-1", ["Metro BKK"], ["XBMT → XYBK"]], ["MBK-105-1-1", ["Metro BKK"], ["XPRV → XBMT"]], ["MBK-106-1-1", ["Metro BKK"], ["XPRV → TWAE01"]], ["MBK-107-1-1", ["Metro BKK"], ["XWS202 → TWAE01"]], ["MBK-110-1-1", ["Metro BKK"], ["XWS202 → XYBP"]], ["MBK-111-1-1", ["Metro BKK"], ["XYBP → XYTP"]], ["MBK-112-1-1", ["Metro BKK"], ["XYTP → XYBK"]], ["MBK-200-1-1", ["Metro BKK"], ["CWDC → CWDC02"]], ["MBK-201-1-1", ["Metro BKK"], ["SCHQ → CWDC02"]], ["MBK-202-1-1", ["Metro BKK"], ["SCHQ → XYSSM"]], ["MBK-203-1-1", ["Metro BKK"], ["XYAS → XYRR"]], ["MBK-204-1-1", ["Metro BKK"], ["XYRR → XSYJ"]], ["MBK-205-1-1", ["Metro BKK"], ["XYRV → SCT2"]], ["MBK-206-1-1", ["Metro BKK"], ["SCT2 → CWDC"]], ["MBK-207-1-1", ["Metro BKK"], ["XYAS → XYSSM"]], ["MBK-208-1-1", ["Metro BKK"], ["XYSC → XSYJ"]], ["MBK-209-1-1", ["Metro BKK"], ["XYRV → XYSC"]], ["MBK-210-1-1", ["Metro BKK"], ["SCHQ → SCT2"]], ["MBK-211-1-1", ["Metro BKK"], ["XYRV → XYAS"]], ["MBK-300-1-1", ["Metro BKK"], ["BPL02 → BPL01"]], ["MBK-301-1-1", ["Metro BKK"], ["XYTS → BPL02"]], ["MBK-302-1-1", ["Metro BKK"], ["XYTS → XYPN"]], ["MBK-303-1-1", ["Metro BKK"], ["XYKK → XYPN"]], ["MBK-304-1-1", ["Metro BKK"], ["XYKK → BPL01"]], ["MBK-401-1-1", ["Metro BKK"], ["XSK3 → SUKE02"]], ["MBK-403-1-1", ["Metro BKK"], ["XLKS → XMRK"]], ["MBK-404-1-1", ["Metro BKK"], ["XLKS → SUKE01"]], ["MBK-406", ["Metro BKK"], ["XLKS → SCHQ"]], ["MBK-410-1-1", ["Metro BKK"], ["XYLK → XMRK"]], ["MBK-411-1-1", ["Metro BKK"], ["XYRK → XYLK"]], ["MBK-412-1-1", ["Metro BKK"], ["XSK3 → XYRK"]], ["MBK-500-1-1", ["Metro BKK"], ["TLS1 → TLS1"]], ["MBK-501-1-1", ["Metro BKK"], ["XTRS → TLS1"]], ["MBK-502-1-1", ["Metro BKK"], ["RSTE → XTRS"]], ["MBK-503-1-1", ["Metro BKK"], ["RSTE → TLS1"]], ["MBK400-1-1", ["Metro BKK"], ["SUKE02 → SUKE01"]], ["X-501-1-1", ["Nokia core"], ["SUKEM → BKSMM"]], ["X-501-1-2", ["Nokia core"], ["BKSMM → VHD1M"]], ["X-502-1-1", ["Nokia core"], ["BPLEM → SW53M"]], ["X-502-1-2", ["Nokia core"], ["BBKNM → SW53M"]], ["X-801-1-1", ["ZTE Core"], ["BKSMM → SUKEM"]], ["X-801-1-2", ["ZTE Core"], ["BKSMM → VHD1M"]], ["X-802-1-1", ["ZTE Core"], ["BPLEM → SW53M"]], ["X-802-1-2", ["ZTE Core"], ["BBKNM → SW53M"]]];
+const reloadButton=byId('jdReload');
+const forceMonthly=history.state?.reloadMonthly===true;
+if(forceMonthly)history.replaceState({...history.state,reloadMonthly:false},'');
+reloadButton.onclick=()=>{
+ history.replaceState({...history.state,reloadMonthly:true},'');
+ location.reload();
+};
+async function openMonthlyCache(secret){
+ if(!secret || !globalThis.indexedDB || !globalThis.crypto?.subtle)return null;
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g),v=>parseInt(v,16)),'AES-GCM',false,['encrypt','decrypt']);
+ const db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('osp-job-done-v1',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('years');
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=req.onblocked=()=>reject(Error('Cache unavailable'));
+ });
+ db.onversionchange=()=>db.close();
+ const access=(mode,fn)=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('years',mode);
+   const req=fn(tx.objectStore('years'));
+   tx.oncomplete=()=>resolve(req.result);
+   tx.onabort=()=>reject(tx.error);
+ });
+ const encoder=new TextEncoder();
+ const params=(iv,version)=>({name:'AES-GCM',iv,additionalData:encoder.encode(version)});
+ return {
+  close:()=>db.close(),
+  async get(id,version){
+    const saved=await access('readonly',store=>store.get(id));
+    if(saved?.version!==version)return null;
+    const plain=await crypto.subtle.decrypt(params(saved.iv,version),key,saved.bytes);
+    const {jobs,skipped,tabs}=JSON.parse(new TextDecoder().decode(new Uint8Array(plain,0,saved.size)));
+    let offset=saved.size;
+    for(const tab of tabs)tab.blocks=tab.blocks.map(length=>{
+      const data=new Uint8Array(plain,offset,length);offset+=length;return data.slice();
+    });
+    if(!tabs.length||offset!==plain.byteLength||!Object.keys(jobs).length)return null;
+    return {jobs,skipped,tabs};
+  },
+  async put(id,version,result){
+    const tabs=result.tabs.map(t=>({...t,blocks:t.blocks.map(b=>b.length)}));
+    const meta=encoder.encode(JSON.stringify({...result,tabs}));
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const plain=await new Blob([meta,...result.tabs.flatMap(t=>t.blocks)]).arrayBuffer();
+    const bytes=await crypto.subtle.encrypt(params(iv,version),key,plain);
+    await access('readwrite',store=>store.put({version,iv,size:meta.length,bytes},id));
+  }
+ };
+}
 const monthlyReady = (async()=>{
  const status=byId('monthlyState');
+ let cache=null, hits=0;
  try {
   const options={cache:'no-store',redirect:'error'};
   const manifest=await fetch('/api/job_done/sources',options);
   if(!manifest.ok)throw Error(manifest.status===401?'กรุณาเข้าสู่ระบบใหม่':'เปิดรายการไฟล์ไม่ได้ กรุณาตรวจสอบ app.py');
-  const {files}=await manifest.json();
+  const {files,cacheKey}=await manifest.json();
+  cache=await openMonthlyCache(cacheKey).catch(()=>null);
   if(!files.length)throw Error('ไม่พบ Data Job done ใน MONTHLY_EXCEL_DIR');
   const jobs=Object.create(null), warnings=[],loaded=[];
   let skipped=0,updated=0;
-  for(const {key,name} of files){
+  for(const {key,name,version,modified} of files){
    status.textContent='กำลังอ่าน '+name;
    try{
-    const res=await fetch('/api/job_done/workbook?source='+encodeURIComponent(key),options);
-    if(!res.ok)throw Error('อ่านไฟล์ไม่ได้');
-    const result=await readExcel(await res.blob());
-    const file=decodeURIComponent(res.headers.get('X-Workbook')||encodeURIComponent(name));
+    let result=null;
+    const tag='1:'+version;
+    if(cache && version && !forceMonthly){
+      result=await cache.get(key,tag).catch(()=>null);
+    }
+    if(result)hits++;
+    else {
+      status.textContent='กำลังโหลด '+name;
+      const res=await fetch('/api/job_done/workbook?source='+encodeURIComponent(key)+(version?'&version='+encodeURIComponent(version):''),options);
+      if(!res.ok)throw Error(res.status===409?'ไฟล์เพิ่งเปลี่ยน กรุณาโหลดอีกครั้ง':'อ่านไฟล์ไม่ได้');
+      result=await readExcel(await res.blob());
+      updated=Math.max(updated,Date.parse(res.headers.get('Last-Modified'))||0);
+      if(cache && version)await cache.put(key,tag,result).catch(()=>warnings.push('บันทึก Cache ไม่ได้'));
+    }
+    const file=name;
     const sourceIndex=exportSources.push({name:file,tabs:result.tabs})-1;
     for(const row of Object.values(result.jobs))row[21].unshift(sourceIndex);
     mergeImport(file,result.jobs);
     Object.assign(jobs,result.jobs);
     skipped+=result.skipped;
     loaded.push(file);
-    updated=Math.max(updated,Date.parse(res.headers.get('Last-Modified'))||0);
+    updated=Math.max(updated,modified||0);
    }catch(err){warnings.push(name+' — '+err.message)}
    finally{worker?.terminate();worker=undefined}
   }
@@ -2746,14 +2808,14 @@ const monthlyReady = (async()=>{
   rebuild();
   const years=new Set(Object.values(jobs).map(row=>row[0]));
   for(const y of [2025,2026])if(!years.has(y))warnings.push('ไม่พบข้อมูล REPORT_DATE ปี '+y);
-  status.textContent=['Monthly Report',...loaded,updated?new Date(updated).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'',skipped?'ข้ามวันที่ไม่ถูกต้อง '+skipped+' แถว':'',...warnings].filter(Boolean).join(' · ');
+  status.textContent=['Monthly Report',hits?'Cache '+hits+'/'+files.length+' ไฟล์':(!cache?'ไม่ได้ใช้ Cache':''),...loaded,updated?new Date(updated).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'',skipped?'ข้ามวันที่ไม่ถูกต้อง '+skipped+' แถว':'',...warnings].filter(Boolean).join(' · ');
   if(warnings.length)status.style.color='#ffdc87';
   return jobs;
  }catch(e){
   status.textContent='โหลด Monthly Report ไม่สำเร็จ · '+e.message;
   setStatus(status.textContent,true);
   throw e;
- }finally{worker?.terminate();worker=undefined;}
+ }finally{cache?.close();worker?.terminate();worker=undefined;}
 })();
 monthlyReady.catch(()=>{});
 function dwdmRows(records){
