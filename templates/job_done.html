@@ -168,6 +168,7 @@ main,section,.panel,.dwdm-panel,.repair-layout>div,.split>section,.dwdm-charts>s
 <body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button id="jdReload" type="button" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
 <header><div class="wrap hero"><div><div class="brand">OSP BKK</div><h1>OSP Subcauses for Improvement</h1><p>วิเคราะห์งานตาม SUBCAUSE2 และ SUBSYSTEM</p></div></div></header>
 <style>
+#dwdm.access-mode .section-summary tr > :is(:nth-child(2),:nth-child(3)){display:none}
 .dwdm-nav {display:flex;gap:.5rem;flex-wrap:wrap;padding-block:12px}
 .dwdm-nav a, #dwdm button {border:1px solid #cbe1d4;border-radius:8px;padding:.55rem .8rem;background:white;color:#195131;text-decoration:none;cursor:pointer}
 .dwdm-nav a[aria-current] {background:#195131;color:white;border-color:#195131}
@@ -452,6 +453,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 <nav class="wrap dwdm-nav" aria-label="หน้าแดชบอร์ด">
   <a href="#osp-dashboard" id="osp-nav">OSP Subcauses for Improvement</a>
   <a href="#dwdm-fault-monitoring" id="dwdm-nav">DWDM Fault Monitoring</a>
+  <a href="#wdm-ipran-access" id="access-nav">WDM &amp; IPRAN Access</a>
   <a href="#analyze-problems-osp" id="analyze-osp-nav">Analyze Problems OSP</a>
 <a href="#team-performance-page" id="team-performance-nav">Team &amp; Company Performance</a></nav>
 
@@ -545,7 +547,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 </section>
 </div></div></main>
 <main class="wrap" id="dwdm" hidden>
-  <h2>DWDM Fault Monitoring</h2>
+  <h2 id="monitor-heading">DWDM Fault Monitoring</h2>
   <div class="dashboard-sidebar-layout"><aside class="ana-filter-shell dashboard-filter-shell" aria-label="ตัวกรอง DWDM"><button type="button" class="ana-filter-toggle" aria-controls="dwdm-filter-panel" aria-expanded="false" onclick="const open=this.parentElement.classList.toggle('filters-open');this.setAttribute('aria-expanded',String(open))">☰ ตัวกรอง</button><section id="dwdm-filter-panel" class="dwdm-panel ana-filter-panel"><h3>ตัวกรอง</h3>
     <div class="dwdm-filters ana-filters">
       <label>ค้นหา TITLE <input id="dwdm-search" type="search" placeholder="พิมพ์ข้อความหรือรหัส Section ใน TITLE"></label>
@@ -591,12 +593,12 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
       <p id="dwdm-undated"></p>
     </section>
   </div>
-<section class="dwdm-panel" style="margin:16px 0"><div class="dwdm-chart-head"><h3>Job Done Per Day · จำนวนงานตามวันที่สร้าง</h3><label>เดือน <select id="dwdm-daily-month"></select></label></div><p class="hint" id="dwdm-daily-note"></p><div id="dwdm-daily-chart" style="overflow-x:auto"></div></section>
+<section class="dwdm-panel" style="margin:16px 0"><div class="dwdm-chart-head"><h3>Job Done Per Day · จำนวนงานตาม REPORT_DATE</h3><label>เดือน <select id="dwdm-daily-month"></select></label></div><p class="hint" id="dwdm-daily-note"></p><div id="dwdm-daily-chart" style="overflow-x:auto"></div></section>
 
   <section class="dwdm-panel">
     <div class="dwdm-chart-head"><h3>จำนวนงานตาม Section Name</h3><label>เรียงตาม <select id="dwdm-section-sort"><option value="total:desc">จำนวนรวม มากไปน้อย</option><option value="total:asc">จำนวนรวม น้อยไปมาก</option><option value="fault:desc">Fault มากไปน้อย</option><option value="fault:asc">Fault น้อยไปมาก</option><option value="plan:desc">Plan มากไปน้อย</option><option value="plan:asc">Plan น้อยไปมาก</option></select></label></div>
-    <p>จับคู่รหัส Section Name จากทุกชีตกับรหัสที่ปรากฏใน TITLE โดยตรง งานเดียวอาจอยู่ได้หลาย Section</p>
-    <div class="dwdm-scroll"><table>
+    <p id="section-info">จับคู่รหัส Section Name จากทุกชีตกับรหัสที่ปรากฏใน TITLE โดยตรง งานเดียวอาจอยู่ได้หลาย Section</p>
+    <div class="dwdm-scroll"><table class="section-summary">
       <thead><tr><th scope="col">Section Name</th><th scope="col">Site to Site</th><th scope="col">Equipment</th><th scope="col">Fault</th><th scope="col">Plan</th><th scope="col">จำนวนรวม</th></tr></thead>
       <tbody id="dwdm-counts"></tbody>
     </table></div>
@@ -1126,7 +1128,7 @@ function writeDetails({sources,selection,page}){
  ['JB_ID','REPORT_DATE','PRIORITY_ID','SUBSYSTEM','TITLE','SITE_CODE','ZONE_BY_SITE','ASSIGN_TO','WFM_COMPANY','SUBCAUSE2'].forEach(add);
  for(const source of sources)for(const tab of source.tabs)tab.headers.forEach(add);
  const headers=[...columns.values(),'Source File'];
- if(page==='DWDM')headers.push('DWDM Section Name');
+ if(page==='DWDM'||page==='WDM_IPRAN_Access')headers.push(page==='DWDM'?'DWDM Section Name':'Section Name');
  const letters=n=>n<26?String.fromCharCode(65+n):letters(Math.floor(n/26)-1)+letters(n%26);
  const cols=headers.map((h,i)=>({key:norm(h),letter:letters(i),width:/TITLE|REMARK|SOLUTION|TASKDESC|^REPORT$/.test(norm(h))?55:Math.min(44,Math.max(23,h.length+6))}));
  const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1158,7 +1160,7 @@ function writeDetails({sources,selection,page}){
        const values=[];
        idx.forEach((j,i)=>{values[j]=row[i]});
        values[columns.size]=name;
-       if(page==='DWDM')values[columns.size+1]=selected.get(key);
+       if(page==='DWDM'||page==='WDM_IPRAN_Access')values[columns.size+1]=selected.get(key);
        emit(values,date1904);
      }
    }
@@ -1172,6 +1174,7 @@ xButton.onclick=async()=>{
  if(exporting)return;
  const key=Object.keys(exportNames).find(k=>!byId(k).hidden);
  const view=exportViews.get(key);
+ const page=key==='dwdm'&&byId('access-nav').hasAttribute('aria-current')?'WDM_IPRAN_Access':exportNames[key];
  if(!view?.length)return;
  exporting=true;xButton.disabled=true;xButton.textContent='กำลังสร้าง Excel…';
  let w,url;
@@ -1186,7 +1189,7 @@ xButton.onclick=async()=>{
    const code=byId('excel-lib').textContent+'\nself.onmessage=e=>{try{self.postMessage(('+writeDetails.toString()+')(e.data))}catch(err){self.postMessage({error:err.message})}}';
    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    w=new Worker(url);
-   const page=exportNames[key];
+
    const result=await new Promise((resolve,reject)=>{
      w.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
      w.onerror=e=>reject(Error(e.message));
@@ -2860,7 +2863,17 @@ const monthlyReady = (async()=>{
  }finally{cache?.close();worker?.terminate();worker=undefined;}
 })();
 monthlyReady.catch(()=>{});
-function dwdmRows(records){
+function accessSections(title){
+ const text=String(title??'').toUpperCase().replace(/[‐‑‒–—−]/g,'-');
+ const pattern=/(?:^|[^A-Z0-9])((?:H\d{3}|W\d{3}(?:_\d+(?:-\d+)?)?))(?![A-Z0-9])/g;
+ return [...new Set(Array.from(text.matchAll(pattern),m=>m[1]))];
+}
+function accessData(records){
+ const rows=dwdmRows(records,true).filter(r=>r[3].length);
+ const codes=[...new Set(rows.flatMap(r=>r[3]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ return [codes.map(code=>[code,[],[]]),rows];
+}
+function dwdmRows(records,access=false){
  const lookup=new Map(sectionList.map(([name])=>[name.toUpperCase(),name]));
  const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const pattern=new RegExp([...lookup.keys()].filter(Boolean).sort((a,b)=>b.length-a.length).map(esc).join('|'),'g');
@@ -2869,7 +2882,7 @@ function dwdmRows(records){
   d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));
   const y=d.getUTCFullYear(),week=Math.ceil(((d-Date.UTC(y,0,1))/86400000+1)/7);
   const text=r[17].toUpperCase().replace(/[‐‑‒–—−]/g,'-').replace(/\s*-\s*/g,'-');
-  return [String(r[0]),id,r[17],[...new Set((text.match(pattern)||[]).map(v=>lookup.get(v)))],r[14][0],iso.slice(0,7),y+'-W'+String(week).padStart(2,'0')];
+  return [String(r[0]),id,r[17],access?accessSections(r[17]):[...new Set((text.match(pattern)||[]).map(v=>lookup.get(v)))],r[14][0],iso.slice(0,7),y+'-W'+String(week).padStart(2,'0')];
  });
 }
 </script>
@@ -2882,7 +2895,7 @@ function dwdmRows(records){
   const analysis = get('analyze-problems-osp');
   const pages = [
     [dashboard, get('osp-nav')],
-    [monitor, get('dwdm-nav')],
+    [monitor, get('dwdm-nav')], [monitor, get('access-nav')],
     [analysis, get('analyze-osp-nav')], [get('team-performance-page'), get('team-performance-nav')]
   ];
   const search = get('dwdm-search');
@@ -2903,8 +2916,25 @@ function dwdmRows(records){
   const format = new Intl.NumberFormat('th-TH');
   let sections, jobs, filtered, periodJobs, page;
 
-  let jobDataPromise;
+  const datasets=new Map(),filters=new Map();
+  const originalInfo=get('section-info').textContent;
+  let activeMode='',generation=0;
+  function saveFilters(){
+    return {q:search.value,type:titleType.value,section:section.value,year:year.value,
+      months:[...selectedMonths],week:week.value,granularity:granularity.value,
+      sort:get('dwdm-section-sort').value,priorities:[...monitor.querySelectorAll('.dwdm-priority-toggle')].map(n=>n.checked)};
+  }
+  function restoreFilters(f={}){
+    search.value=f.q||'';titleType.value=f.type||'';section.value=f.section||'';year.value=f.year||'';
+    selectedMonths.clear();(f.months||[]).forEach(m=>selectedMonths.add(m));syncMultiField('dwdm-month');
+    granularity.value=f.granularity||'month';
+    get('dwdm-section-sort').value=f.sort||'total:desc';
+    monitor.querySelectorAll('.dwdm-priority-toggle').forEach((n,i)=>n.checked=f.priorities?.[i]??true);
+    refreshPeriods();week.value=f.week||'';
+    get('dwdm-daily-month').replaceChildren();
+  }
   async function showPage() {
+    const revision=++generation;
     const [currentPage, currentLink] = pages.find(([, link]) => link.hash === location.hash) ?? pages[0];
     for (const [pageElement, link] of pages) {
       pageElement.hidden = pageElement !== currentPage;
@@ -2912,24 +2942,35 @@ function dwdmRows(records){
       else link.removeAttribute('aria-current');
     }
     document.title = currentLink.textContent;updateExport();
-    if (currentPage === monitor && !jobs) {
-      get('dwdm-status').textContent = 'กำลังโหลดข้อมูลงาน DWDM …';
-      try {
-        jobDataPromise ??= monthlyReady.then(records=>[sectionList,dwdmRows(records)]);
-        const [sectionData, jobData] = await jobDataPromise;
-        if (monitor.hidden || jobs) return;
-        sections = sectionData;
-        periodJobs = jobData.filter(job => isJobId(job[1]) && !/^none$/i.test(String(job[4] ?? "").trim()));
-        jobs = periodJobs.filter(job => job[3].length > 0);
-      } catch {
-        get('dwdm-status').textContent = 'เปิดข้อมูล DWDM ไม่สำเร็จ กรุณาใช้เบราว์เซอร์รุ่นล่าสุด';
-        return;
+    const access=currentLink===get('access-nav');
+    const mode=access?'access':'dwdm';
+    if(currentPage===monitor && activeMode!==mode){
+      if(activeMode)filters.set(activeMode,saveFilters());
+      const title=access?'WDM & IPRAN Access':'DWDM';
+      get('monitor-heading').textContent=currentLink.textContent;
+      get('dwdm-repair-title').textContent='แผนที่ตำแหน่งงาน '+title;
+      monitor.querySelector('aside').setAttribute('aria-label','ตัวกรอง '+title);
+      get('section-info').textContent=access?'Section Name จาก TITLE เช่น H123, W123, W123_1 หรือ W123_1-2 · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
+      monitor.classList.toggle('access-mode',access);
+      setExport('dwdm',[]);
+      get('dwdm-status').textContent='กำลังโหลดข้อมูลงาน '+title+' …';
+      try{
+        const records=await monthlyReady;
+        if(revision!==generation||monitor.hidden)return;
+        if(!datasets.has(mode))datasets.set(mode,access?accessData(records):[sectionList,dwdmRows(records)]);
+        const [sectionData,jobData]=datasets.get(mode);
+        sections=sectionData;
+        periodJobs=jobData.filter(job=>isJobId(job[1])&&!/^none$/i.test(String(job[4]??'').trim()));
+        jobs=periodJobs.filter(job=>job[3].length>0);
+        section.replaceChildren(new Option('ทุก Section',''));
+        for(const [name,sheets] of sections)section.add(new Option(access?name:name+' · '+sheets.join(', '),name));
+        restoreFilters(filters.get(mode));
+        activeMode=mode;
+        update();
+        dwdmRepairView.resize();
+      }catch(error){
+        get('dwdm-status').textContent='เปิดข้อมูล '+title+' ไม่สำเร็จ · '+error.message;
       }
-      for (const [name, sheets] of sections) {
-        section.add(new Option(name + ' · ' + sheets.join(', '), name));
-      }
-      refreshPeriods();
-      update();
     } else if (currentPage === monitor) {
       dwdmRepairView.resize();
       renderCharts();
