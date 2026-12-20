@@ -1924,6 +1924,104 @@ def job_done_version(book):
     return hashlib.sha256(tag.encode()).hexdigest()
 
 
+# Job History uses the same annual workbooks and version checks as Job Done.
+_history_lock = threading.Lock()
+_history_cache = dict(version=None, rows=[], busy=False, errors=[])
+
+
+def _history_read(path):
+    from contextlib import closing
+    import openpyxl
+    with closing(openpyxl.load_workbook(path, read_only=True, data_only=True)
+                 if path.suffix.lower() != ".xls" else pd.ExcelFile(path)) as book:
+        legacy = isinstance(book, pd.ExcelFile)
+        names = book.sheet_names if legacy else book.sheetnames
+        sheets = [n for n in names if re.match(r"Data Job done", n, re.I)] or names[:1]
+        for name in sheets:
+            if legacy:
+                frame = book.parse(name, header=None).fillna("")
+                rows = frame.itertuples(index=False, name=None)
+            else:
+                rows = book[name].values
+            for _ in range(30):
+                cols = {re.sub(r"[ _-]", "", str(h).upper()): i for i,h in enumerate(next(rows, ()))}
+                if all(k in cols for k in ("REPORTDATE","JBID","TITLE","REPORT","ASSIGNTO")):
+                    break
+            else:
+                raise ValueError("Missing Job History columns")
+            indexes = [cols.get(k) for k in ("JBID","TITLE","REPORT","ASSIGNTO","SITECODE")]
+            for row in rows:
+                fields = tuple(str(row[i] or "").strip() if i is not None and i<len(row) else "" for i in indexes)
+                if fields[0].lower() in ("", "none", "nan", "jb_id"):
+                    continue
+                date = row[cols["REPORTDATE"]]
+                if isinstance(date,(int,float)):
+                    date = openpyxl.utils.datetime.from_excel(date)
+                if isinstance(date,str):
+                    for fmt in ("%m/%d/%Y %I:%M:%S %p","%Y-%m-%d %H:%M:%S","%d/%m/%Y %H:%M","%d/%m/%Y"):
+                        try:
+                            date = datetime.strptime(date.strip(),fmt)
+                            break
+                        except ValueError:
+                            continue
+                    else:
+                        date = pd.to_datetime(date,errors="coerce")
+                stamp = date.strftime("%Y-%m-%d %H:%M") if pd.notna(date) and hasattr(date,"strftime") else ""
+                yield (stamp, *fields)
+
+
+def _history_build(version):
+    jobs, errors = {}, []
+    try:
+        for path, _ in version:
+            try:
+                for item in list(_history_read(path)):
+                    key = item[1].upper()
+                    if key not in jobs or jobs[key][0] <= item[0]:
+                        jobs[key] = item
+            except Exception:
+                app.logger.exception("Job History read failed")
+                errors.append(path.name)
+        data = sorted(jobs.values(), reverse=True)
+        with _history_lock:
+            _history_cache.update(version=version, rows=data, errors=errors)
+    finally:
+        with _history_lock:
+            _history_cache["busy"] = False
+
+
+@app.route("/job_history")
+def job_history():
+    return render_template("job_history.html")
+
+
+@app.route("/api/job_history")
+def job_history_search():
+    version = tuple((p,job_done_version(p)) for p in job_done_sources().values())
+    with _history_lock:
+        if version != _history_cache["version"] or (request.args.get("retry") and _history_cache["errors"]):
+            if not _history_cache["busy"]:
+                _history_cache["busy"] = True
+                threading.Thread(target=_history_build,args=(version,),daemon=True).start()
+            return jsonify(loading=True), 202, {"Cache-Control":"no-store"}
+        data, errors = _history_cache["rows"], _history_cache["errors"]
+    terms = request.args.get("q","")[:200].casefold().split()
+    start, end = request.args.get("start",""), request.args.get("end","")
+    found = []
+    for row in data:
+        day = row[0][:10]
+        if (start and day < start) or (end and (not day or day > end)):
+            continue
+        if terms:
+            haystack = " ".join(row).casefold()
+            if not all(t in haystack for t in terms):
+                continue
+        found.append(row)
+    page = max(1,min(request.args.get("page",1,type=int),(len(found)+49)//50))
+    return jsonify(rows=[r[:5] for r in found[(page-1)*50:page*50]], page=page,
+                   count=len(found),errors=errors,files=len(version)), 200, {"Cache-Control":"private, no-store"}
+
+
 @app.route("/api/job_done/sources")
 def job_done_manifest():
     token = request.cookies.get(acc.SESSION_COOKIE)
