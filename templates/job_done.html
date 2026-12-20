@@ -2915,7 +2915,23 @@ function accessLinks(title){
    if(site)add(codes[0],site[1]);
   }
  }
- return links;
+ const named=new Map();
+ for(const [code,sites] of links){
+  if(code.startsWith('RAG_')||!sites.size){
+   named.set(code,sites);
+   continue;
+  }
+  const pairedSites=new Set();
+  for(const link of sites)if(link.includes(' → ')){
+   for(const site of link.split(' → '))pairedSites.add(site);
+  }
+  for(const link of sites){
+   if(pairedSites.has(link))continue;
+   const key=code+'_'+link.replace(' → ','-');
+   named.set(key,new Set([link]));
+  }
+ }
+ return named;
 }
 function accessType(code){return code.startsWith('RAG_')?'AGG':code.startsWith('H')?'IPRAN':'WDM Access'}
 function siteText(pairs){
@@ -3025,7 +3041,7 @@ function dwdmRows(records,access=false){
       get('monitor-heading').textContent=currentLink.textContent;
       get('dwdm-repair-title').textContent='แผนที่ตำแหน่งงาน '+title;
       monitor.querySelector('aside').setAttribute('aria-label','ตัวกรอง '+title);
-      get('section-info').textContent=access?'IPRAN = H123 · WDM Access = W123, W123_1 หรือ W123_1-2 · AGG = RAG ถึง RAG · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
+      get('section-info').textContent=access?'IPRAN เช่น H957_XYPPM-SKP6M · WDM Access เช่น W037_1_XSK3M-LP80M · AGG = RAG ถึง RAG · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
       monitor.classList.toggle('access-mode',access);
       setExport('dwdm',[]);
       get('dwdm-status').textContent='กำลังโหลดข้อมูลงาน '+title+' …';
