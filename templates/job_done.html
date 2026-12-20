@@ -165,7 +165,7 @@ main,section,.panel,.dwdm-panel,.repair-layout>div,.split>section,.dwdm-charts>s
 }
 </style>
 </head>
-<body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button onclick="location.reload()" style="margin-left:auto;padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
+<body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button onclick="location.reload()" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
 <header><div class="wrap hero"><div><div class="brand">OSP BKK</div><h1>OSP Subcauses for Improvement</h1><p>วิเคราะห์งานตาม SUBCAUSE2 และ SUBSYSTEM</p></div></div></header>
 <style>
 .dwdm-nav {display:flex;gap:.5rem;flex-wrap:wrap;padding-block:12px}
@@ -1087,6 +1087,118 @@ const fmt = n => number.format(n);
 const missing = '(ไม่ระบุ)';
 const palette = ['#3974df','#088476','#8b5dd0','#cc741c','#be4874','#137793','#637b29','#a94d2f','#4b61ab','#5d7183'];
 const stores = new Map();
+const exportSources=[], exportViews=new Map();
+const exportNames={'osp-dashboard':'OSP_Subcauses',dwdm:'DWDM','analyze-problems-osp':'Analyze_OSP','team-performance-page':'Team_Performance'};
+const xButton=byId('jdExport');
+let exporting=false;
+function updateExport(){
+ if(exporting)return;
+ const key=Object.keys(exportNames).find(k=>!byId(k).hidden);
+ const count=exportViews.get(key)?.length||0;
+ xButton.disabled=!count;
+ xButton.textContent='↓ Export Excel ('+count.toLocaleString('en-US')+')';
+}
+function setExport(key,ids){
+ exportViews.set(key,ids);
+ updateExport();
+}
+function writeDetails({sources,selection,page}){
+ const {Zip,ZipDeflate,strToU8,unzlibSync,strFromU8}=fflate;
+ const output=[];
+ const zip=new Zip((error,chunk)=>{if(error)throw error;output.push(chunk)});
+ function entry(name,text){
+   const f=new ZipDeflate(name,{level:2});zip.add(f);
+   if(text!=null)f.push(strToU8(text),true);
+   return f;
+ }
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const mime='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+ entry('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+mime+'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+mime+'styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+mime+'worksheet+xml"/></Types>');
+ entry('_rels/.rels','<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ entry('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="'+page+'" sheetId="1" r:id="rId1"/></sheets></workbook>');
+ entry('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>');
+ entry('xl/styles.xml','<styleSheet xmlns="'+ns+'"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm:ss"/><numFmt numFmtId="165" formatCode="[h]:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF155342"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">'+[0,0,164,165,0].map((n,i)=>'<xf xfId="0" numFmtId="'+n+'" fontId="'+(i===1?1:0)+'" fillId="'+(i===1?2:0)+'" borderId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="'+(i===4?1:0)+'"/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+ const selected=new Map(selection.map(([file,tab,index,extra])=>[file+':'+tab+':'+index,extra]));
+ const columns=new Map(),norm=v=>v.trim().toUpperCase().replace(/[ _-]/g,'');
+ const add=h=>{if(!columns.has(norm(h)))columns.set(norm(h),h)};
+ ['JB_ID','REPORT_DATE','PRIORITY_ID','SUBSYSTEM','TITLE','SITE_CODE','ZONE_BY_SITE','ASSIGN_TO','WFM_COMPANY','SUBCAUSE2'].forEach(add);
+ for(const source of sources)for(const tab of source.tabs)tab.headers.forEach(add);
+ const headers=[...columns.values(),'Source File'];
+ if(page==='DWDM')headers.push('DWDM Section Name');
+ const letters=n=>n<26?String.fromCharCode(65+n):letters(Math.floor(n/26)-1)+letters(n%26);
+ const cols=headers.map((h,i)=>({key:norm(h),letter:letters(i),width:/TITLE|REMARK|SOLUTION|TASKDESC|^REPORT$/.test(norm(h))?55:Math.min(44,Math.max(23,h.length+6))}));
+ const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const sheet=entry('xl/worksheets/sheet1.xml');
+ const range='A1:'+cols.at(-1).letter+(selection.length+1);
+ let buf='<worksheet xmlns="'+ns+'"><dimension ref="'+range+'"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>'+cols.map((c,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+c.width+'" customWidth="1"/>').join('')+'</cols><sheetData>';
+ let n=0;
+ function emit(values,offset=false){
+   n++;buf+='<row r="'+n+'" ht="'+(n===1?28:34)+'" customHeight="1">';
+   values.forEach((v,i)=>{
+     if(v==null||v==='')return;
+     const c=cols[i],ref=c.letter+n;
+     if(typeof v==='number'&&Number.isFinite(v)){
+       const style=/DATE$|^CREATETIME$/.test(c.key)?2:/^(CREATETOASSIGN|ASSIGNTOACCEPT|ACCEPTTODEPART|DEPARTTOONSITE|ONSITETODONE)$/.test(c.key)?3:0;
+       buf+='<c r="'+ref+'" s="'+style+'"><v>'+(style===2&&offset?v+1462:v)+'</v></c>';
+     }else buf+='<c r="'+ref+'" s="'+(n===1?1:c.width===55?4:0)+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+   });
+   buf+='</row>';
+   if(buf.length>262144){sheet.push(strToU8(buf),false);buf=''}
+ }
+ emit(headers);
+ sources.forEach(({name,tabs},f)=>tabs.forEach(({headers:head,blocks,date1904},t)=>{
+   const idx=head.map(h=>cols.findIndex(c=>c.key===norm(h)));
+   let pos=0;
+   for(const block of blocks){
+     for(const row of JSON.parse(strFromU8(unzlibSync(block)))){
+       const key=f+':'+t+':'+pos++;
+       if(!selected.has(key))continue;
+       const values=[];
+       idx.forEach((j,i)=>{values[j]=row[i]});
+       values[columns.size]=name;
+       if(page==='DWDM')values[columns.size+1]=selected.get(key);
+       emit(values,date1904);
+     }
+   }
+ }));
+ if(n!==selection.length+1)throw Error('จำนวนงานไม่ตรงกับตัวกรอง');
+ sheet.push(strToU8(buf+'</sheetData><autoFilter ref="'+range+'"/></worksheet>'),true);
+ zip.end();
+ return new Blob(output,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+xButton.onclick=async()=>{
+ if(exporting)return;
+ const key=Object.keys(exportNames).find(k=>!byId(k).hidden);
+ const view=exportViews.get(key);
+ if(!view?.length)return;
+ exporting=true;xButton.disabled=true;xButton.textContent='กำลังสร้าง Excel…';
+ let w,url;
+ try{
+   const records=await monthlyReady;
+   const normalized=new Map(Object.keys(records).map(id=>[id.toUpperCase(),id]));
+   const selection=view.map(item=>{
+     const [id,extra]=Array.isArray(item)?item:[item,''];
+     const r=records[key==='analyze-problems-osp'?normalized.get(id):id];
+     return [...r[21],extra];
+   });
+   const code=byId('excel-lib').textContent+'\nself.onmessage=e=>{try{self.postMessage(('+writeDetails.toString()+')(e.data))}catch(err){self.postMessage({error:err.message})}}';
+   url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+   w=new Worker(url);
+   const page=exportNames[key];
+   const result=await new Promise((resolve,reject)=>{
+     w.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
+     w.onerror=e=>reject(Error(e.message));
+     w.postMessage({page,sources:exportSources,selection});
+   });
+   const link=document.createElement('a');
+   link.href=URL.createObjectURL(result);link.download=page+'_'+selection.length+'_jobs.xlsx';
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+ }catch(e){alert('สร้าง Excel ไม่สำเร็จ · '+e.message)}
+ finally{w?.terminate();if(url)URL.revokeObjectURL(url);exporting=false;updateExport()}
+};
+
 const isJobId = id => Boolean(String(id ?? '').trim()) &&
   !/^(?:JOB[\s_-]*)?NONE$/i.test(String(id).trim());
 async function readDashboardData(element) {
@@ -2297,6 +2409,7 @@ function render() {
   const causeMatch = row=>matches(state.mainGroup,row[13]) && matches(state.cause,row[2]);
   const systemMatch = row=>matches(state.system,row[3]);
   const selected = base.filter(row=>causeMatch(row) && systemMatch(row) && wfmMatch(row));
+  setExport('osp-dashboard',selected.map(r=>r[6]));
   byId('total').textContent = fmt(selected.length);
   for (const value of [2025,2026]) byId('y'+value).textContent = fmt(selected.filter(row=>row[0]===value).length);
   const filters = byId('filters');
@@ -2437,7 +2550,7 @@ function readJobSheets(buffer) {
       const heads = row.map(normalize);
       if (['JBID','SUBCAUSE2','SUBSYSTEM'].every(key=>heads.includes(key))) {
         keep = new Set();
-        heads.forEach((head,index)=>{if(relevant.has(head)) keep.add(index);});
+        heads.forEach((head,index)=>{if(head) keep.add(index);});
         rows.push(row);
       } else if (++inspected>=30) break;
     }
@@ -2467,7 +2580,7 @@ function parseExcel(buffer) {
   const thaiShort = 'มค กพ มีค เมย พค มิย กค สค กย ตค พย ธค'.split(' ');
   const clean = value => String(value??'').trim();
   const normalize = value=>clean(value).toUpperCase().replace(/[\s_-]/g,'');
-  const jobs = Object.create(null);
+  const jobs = Object.create(null),tabs=[];
   let skipped = 0, found = false;
   for (const data of source.data) {
     const header = data.slice(0,30).findIndex(row=>{
@@ -2507,6 +2620,20 @@ function parseExcel(buffer) {
     const latAt=column(...geo.lat), lngAt=column(...geo.lng), combinedAt=column(...geo.combined);
     if (dateAt<0) continue;
     found = true;
+    const headers=[], indexes=[], seen=new Set(), blocks=[];
+    data[header].forEach((cell,i)=>{
+      let title=clean(cell);
+      if(!title)return;
+      let k=1;
+      while(seen.has(normalize(title)))title=clean(cell)+' ('+(++k)+')';
+      seen.add(normalize(title));headers.push(title);indexes.push(i);
+    });
+    const tabIndex=tabs.push({headers,blocks,date1904:source.date1904})-1;
+    let batch=[],position=0;
+    function flush(){
+      if(batch.length)blocks.push(fflate.zlibSync(fflate.strToU8(JSON.stringify(batch)),{level:1}));
+      batch=[];
+    }
     for (const row of data.slice(header+1)) {
       const id = clean(row[idAt]);
       if (!isJobId(id) || /^none$/i.test(clean(row[analysisColumns[0]]))) continue;
@@ -2538,12 +2665,15 @@ function parseExcel(buffer) {
         continue;
       }
       const [lat,lng] = parseRepairCoordinates(row[latAt],row[lngAt],row[combinedAt]);
-      jobs[id] = [year,month,clean(row[causeAt]),clean(row[systemAt]),clean(row[zoneAt]),clean(row[siteAt]),lat ?? null,lng ?? null,createdDate,clean(row[tempPerAt]),clean(row[solutionAt]),clean(row[cableTypeAt]),clean(row[companyAt]),clean(row[assignToAt]),analysisColumns.map(i=>clean(row[i])),createHourFromExcel(row[createAt],source.date1904),createHourFromExcel(value,source.date1904),clean(row[titleAt]),phases.map(i=>minutes(row[i])),stamp(row[onsiteAt]),stamp(value)];
+      jobs[id] = [year,month,clean(row[causeAt]),clean(row[systemAt]),clean(row[zoneAt]),clean(row[siteAt]),lat ?? null,lng ?? null,createdDate,clean(row[tempPerAt]),clean(row[solutionAt]),clean(row[cableTypeAt]),clean(row[companyAt]),clean(row[assignToAt]),analysisColumns.map(i=>clean(row[i])),createHourFromExcel(row[createAt],source.date1904),createHourFromExcel(value,source.date1904),clean(row[titleAt]),phases.map(i=>minutes(row[i])),stamp(row[onsiteAt]),stamp(value),[tabIndex,position++]];
+      batch.push(indexes.map(i=>row[i]));
+      if(batch.length===256)flush();
     }
+    flush();
   }
   if (!found) throw new Error('ต้องมีคอลัมน์ JB_ID, SUBCAUSE2, SUBSYSTEM และREPORT_DATE');
   if (!Object.keys(jobs).length) throw new Error('ไม่พบรายการงานที่มีปีและเดือน');
-  return {jobs,skipped};
+  return {jobs,skipped,tabs};
 }
 let worker;
 function readExcel(file) {
@@ -2602,6 +2732,8 @@ const monthlyReady = (async()=>{
     if(!res.ok)throw Error('อ่านไฟล์ไม่ได้');
     const result=await readExcel(await res.blob());
     const file=decodeURIComponent(res.headers.get('X-Workbook')||encodeURIComponent(name));
+    const sourceIndex=exportSources.push({name:file,tabs:result.tabs})-1;
+    for(const row of Object.values(result.jobs))row[21].unshift(sourceIndex);
     mergeImport(file,result.jobs);
     Object.assign(jobs,result.jobs);
     skipped+=result.skipped;
@@ -2675,7 +2807,7 @@ function dwdmRows(records){
       if (link === currentLink) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    document.title = currentLink.textContent;
+    document.title = currentLink.textContent;updateExport();
     if (currentPage === monitor && !jobs) {
       get('dwdm-status').textContent = 'กำลังโหลดข้อมูลงาน DWDM …';
       try {
@@ -2821,6 +2953,8 @@ function dwdmRows(records){
   const priorities = ['Critical', 'Major', 'Minor'];
   function renderCharts({keepPriorityChart = false} = {}) {
     if (!filtered) return;
+    const enabled=new Set([...monitor.querySelectorAll('.dwdm-priority-toggle:checked')].map(x=>x.value));
+    setExport('dwdm',filtered.filter(r=>enabled.size===3||enabled.has(r[4])).map(r=>[r[1],r[3].join(', ')]));
     const totals = [0, 0, 0];
     const weekly = granularity.value === 'week';
     const periodIndex = weekly ? 6 : 5;
@@ -3956,6 +4090,7 @@ function dwdmRows(records){
     const monthlyScope = monthlyTeamScope.filter(job=>(!province || job.province===province) && (!year || job.year===year) && selected(job));
     renderMonthly(monthlyScope,year,0,0);
     const nwJobs = renderNotWaive(filtered);
+    setExport('analyze-problems-osp',(nwJobs||filtered).map(j=>j.id));
     renderCreateHourChart(get('create-hour'),nwJobs || filtered,job=>job.createHour,job=>job.reportHour);
     renderDaily(nwJobs || filtered, monthlyTeamScope.filter(job=>(!province || job.province===province) && selected(job)));
     const kpis = get('kpis');
@@ -4504,7 +4639,7 @@ function renderFirstOnsite() {
   }
 }
 
-function render(){if(!ready)return;updateFilterControls(filterJobs());const sets=selected;let s=stats(active);let t=s.total;const completeStages=stats(active.filter(row=>totalTime(row)!==null)).s;$('tp-overall').innerHTML=`<h3>ภาพรวมเวลา Job ≤ ${totalLimit} นาที</h3><div class="tp-kpi"><div class="tp-panel"><b>ไม่เกิน ${totalLimit} นาที</b><strong style="color:#166534">${num(t.ok)} งาน</strong><div>${t.n?num(pct(t.ok,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เกิน ${totalLimit} นาที</b><strong style="color:#b91c1c">${num(t.over)} งาน</strong><div>${t.n?num(pct(t.over,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เวลาเฉลี่ยรวม</b><strong>${num(t.avg)} นาที</strong><div>ข้อมูลครบ ${num(t.n)} งาน</div></div></div><p class="tp-hint">เวลารวม = ${names.join(' + ')} · คิด % จากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · ข้อมูลไม่ครบ ${num(t.missing)} งาน</p>`;$('tp-status').textContent=num(active.length)+' Jobs · ข้อมูลปี 2025–2026';$('tp-kpi').innerHTML=s.s.map((v,i)=>`<div class="tp-panel" style="--tp-stage-color:${colors[i]}"><b>${names[i]}</b><small>เกิน ${lim[i]} นาที</small><strong style="color:${v.over?'#a52626':'#21623b'}">${num(v.over)} งาน</strong><div>${v.n?num(pct(v.over,v.n))+'% เกินเกณฑ์ จาก '+num(v.n)+' งาน':'ไม่มีข้อมูลเวลา'}</div><small>เฉลี่ย ${num(completeStages[i].avg)} นาที · เวลาครบ 4 ขั้นตอน ${num(t.n)} งาน</small></div>`).join('');$('tp-status').textContent=`ทั้งหมด ${num(s.n)} งาน · มีปัญหาอย่างน้อยหนึ่งขั้นตอน ${num(s.bad)} งาน · SLA Before ${num(s.b)}% / After ${num(s.c)}%`;let ix=+$('tp-group').value,g=group(active,r=>r[ix]);let sort=$('tp-sort').value;const compareGroups=(a,b)=>sort.startsWith('time')?timeCmp(a,b,sort):sort==='rate'?(b.bad/b.n-a.bad/a.n):b[sort]-a[sort];g.sort(compareGroups);$('tp-table').innerHTML=table(['ทีม / บริษัท','งานรวม','เวลาเฉลี่ยรวม (นาที)\nเกณฑ์ '+totalLimit,...names.map((name,i)=>name+'\nเกณฑ์ '+lim[i]+' นาที'),'ปัญหาหลัก'],g.map((x,i)=>{return '<tr><td><button aria-pressed="'+sets[ix===3?3:2].has(x.k)+'" style="'+(sets[ix===3?3:2].has(x.k)?'background:#166534;color:white;font-weight:bold':'')+'" data-tp="'+i+'">'+esc(x.k)+'</button></td>'+td(num(x.n))+averageTimeCell(x.total,totalLimit)+x.complete.map((stage,i)=>averageTimeCell(stage,lim[i])).join('')+performanceIssueCell(x.complete)+'</tr>'}));$('tp-table').querySelectorAll('button').forEach(b=>b.onclick=()=>{toggleFilter(ix,g[+b.dataset.tp].k)});renderTop15(ix,g);renderMonthlyTrend();renderFirstOnsite();renderCreateHourChart($('tp-create-hour'),active,row=>row[17],row=>row[16] ? Number(row[16].slice(11,13)) : null);let delayed=active.filter(r=>bad(r)||totalTime(r)>totalLimit);renderDelayCauses(delayed);page=Math.min(page,Math.max(0,Math.ceil(delayed.length/50)-1));$('tp-detail').innerHTML=table(['Job ID','วันที่','บริษัท','ทีม','Priority','เวลารวม (นาที)',...names,'SUBCAUSE2','Over Due'],delayed.slice(page*50,page*50+50).map(r=>'<tr>'+[r[0],r[1],r[2],r[3],r[6]].map(v=>td(v)).join('')+td(num(totalTime(r)),totalTime(r)>totalLimit?'tp-bad':'')+lim.map((l,i)=>td(num(r[11+i]),r[11+i]>l?'tp-bad':'')).join('')+td(r[7])+td(delayCause(r))+'</tr>'));$('tp-page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(delayed.length/50));$('tp-prev').disabled=page===0;$('tp-next').disabled=(page+1)*50>=delayed.length}async function init(){if(ready||root.hidden)return;try{data=Object.entries(await monthlyReady).map(([id,r])=>[id,r[8].split('/').reverse().join('-'),r[12],r[13],r[4],r[3],r[14][0],r[2],r[14][11],r[14][1],r[14][12]||r[14][10],...r[18],r[19],r[20],r[15]]);data=data.filter(r=>!['Ex-Press Data Network','Ex-Press Data Network (Old)'].includes(r[2])||String(r[3]||'').trim().startsWith('Ex'));filterKeys = data.map(row=>fields.map(([,getValue])=>getValue(row)||'ไม่ระบุ'));
+function render(){if(!ready)return;updateFilterControls(filterJobs());setExport('team-performance-page',active.map(r=>r[0]));const sets=selected;let s=stats(active);let t=s.total;const completeStages=stats(active.filter(row=>totalTime(row)!==null)).s;$('tp-overall').innerHTML=`<h3>ภาพรวมเวลา Job ≤ ${totalLimit} นาที</h3><div class="tp-kpi"><div class="tp-panel"><b>ไม่เกิน ${totalLimit} นาที</b><strong style="color:#166534">${num(t.ok)} งาน</strong><div>${t.n?num(pct(t.ok,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เกิน ${totalLimit} นาที</b><strong style="color:#b91c1c">${num(t.over)} งาน</strong><div>${t.n?num(pct(t.over,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เวลาเฉลี่ยรวม</b><strong>${num(t.avg)} นาที</strong><div>ข้อมูลครบ ${num(t.n)} งาน</div></div></div><p class="tp-hint">เวลารวม = ${names.join(' + ')} · คิด % จากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · ข้อมูลไม่ครบ ${num(t.missing)} งาน</p>`;$('tp-status').textContent=num(active.length)+' Jobs · ข้อมูลปี 2025–2026';$('tp-kpi').innerHTML=s.s.map((v,i)=>`<div class="tp-panel" style="--tp-stage-color:${colors[i]}"><b>${names[i]}</b><small>เกิน ${lim[i]} นาที</small><strong style="color:${v.over?'#a52626':'#21623b'}">${num(v.over)} งาน</strong><div>${v.n?num(pct(v.over,v.n))+'% เกินเกณฑ์ จาก '+num(v.n)+' งาน':'ไม่มีข้อมูลเวลา'}</div><small>เฉลี่ย ${num(completeStages[i].avg)} นาที · เวลาครบ 4 ขั้นตอน ${num(t.n)} งาน</small></div>`).join('');$('tp-status').textContent=`ทั้งหมด ${num(s.n)} งาน · มีปัญหาอย่างน้อยหนึ่งขั้นตอน ${num(s.bad)} งาน · SLA Before ${num(s.b)}% / After ${num(s.c)}%`;let ix=+$('tp-group').value,g=group(active,r=>r[ix]);let sort=$('tp-sort').value;const compareGroups=(a,b)=>sort.startsWith('time')?timeCmp(a,b,sort):sort==='rate'?(b.bad/b.n-a.bad/a.n):b[sort]-a[sort];g.sort(compareGroups);$('tp-table').innerHTML=table(['ทีม / บริษัท','งานรวม','เวลาเฉลี่ยรวม (นาที)\nเกณฑ์ '+totalLimit,...names.map((name,i)=>name+'\nเกณฑ์ '+lim[i]+' นาที'),'ปัญหาหลัก'],g.map((x,i)=>{return '<tr><td><button aria-pressed="'+sets[ix===3?3:2].has(x.k)+'" style="'+(sets[ix===3?3:2].has(x.k)?'background:#166534;color:white;font-weight:bold':'')+'" data-tp="'+i+'">'+esc(x.k)+'</button></td>'+td(num(x.n))+averageTimeCell(x.total,totalLimit)+x.complete.map((stage,i)=>averageTimeCell(stage,lim[i])).join('')+performanceIssueCell(x.complete)+'</tr>'}));$('tp-table').querySelectorAll('button').forEach(b=>b.onclick=()=>{toggleFilter(ix,g[+b.dataset.tp].k)});renderTop15(ix,g);renderMonthlyTrend();renderFirstOnsite();renderCreateHourChart($('tp-create-hour'),active,row=>row[17],row=>row[16] ? Number(row[16].slice(11,13)) : null);let delayed=active.filter(r=>bad(r)||totalTime(r)>totalLimit);renderDelayCauses(delayed);page=Math.min(page,Math.max(0,Math.ceil(delayed.length/50)-1));$('tp-detail').innerHTML=table(['Job ID','วันที่','บริษัท','ทีม','Priority','เวลารวม (นาที)',...names,'SUBCAUSE2','Over Due'],delayed.slice(page*50,page*50+50).map(r=>'<tr>'+[r[0],r[1],r[2],r[3],r[6]].map(v=>td(v)).join('')+td(num(totalTime(r)),totalTime(r)>totalLimit?'tp-bad':'')+lim.map((l,i)=>td(num(r[11+i]),r[11+i]>l?'tp-bad':'')).join('')+td(r[7])+td(delayCause(r))+'</tr>'));$('tp-page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(delayed.length/50));$('tp-prev').disabled=page===0;$('tp-next').disabled=(page+1)*50>=delayed.length}async function init(){if(ready||root.hidden)return;try{data=Object.entries(await monthlyReady).map(([id,r])=>[id,r[8].split('/').reverse().join('-'),r[12],r[13],r[4],r[3],r[14][0],r[2],r[14][11],r[14][1],r[14][12]||r[14][10],...r[18],r[19],r[20],r[15]]);data=data.filter(r=>!['Ex-Press Data Network','Ex-Press Data Network (Old)'].includes(r[2])||String(r[3]||'').trim().startsWith('Ex'));filterKeys = data.map(row=>fields.map(([,getValue])=>getValue(row)||'ไม่ระบุ'));
 createFilters();
 $('tp-onsite-sort').onchange = $('tp-onsite-time-sort').onchange = renderFirstOnsite;
 $('tp-reset').onclick=()=>{
