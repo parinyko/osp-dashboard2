@@ -1773,7 +1773,7 @@ def st_build(a,b,stamp,leads):
         title=r["Job Title"].upper()
         sub=r["Sub System"].strip() or "ไม่ระบุ"
         if ((sub in ("Radio-OSP","Power","Radio-ISP") and "RHUB" in title) or
-            (sub=="Radio-OSP" and any(k in title for k in ("_L1","_L2","_L3","_L4","_L5","_L6","_L7","_L8","_R3","_R4")))):
+            (sub=="Radio-OSP" and any(k in title for k in ("_L1","_L2","_L3","_L4","_L5","_L6","_L7","_L8","_R")))):
             sub="Radio-OSP" if "VSWR" in title or "GNSS" in title else "Lamp"
         if sub.casefold() in ("lamp","lamp site"):sub="Lamp Site"
         add(subs,sub)
