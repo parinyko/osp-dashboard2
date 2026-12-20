@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job History · OSP BKK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f8f3;color:#233d35;font:14px "IBM Plex Sans Thai",sans-serif}
+main{max-width:1650px;margin:24px auto;padding:0 2%}h1{font-size:23px;margin:0;color:#365c24}
+form,section{border:1px solid #dae5d6;background:white;border-radius:13px;box-shadow:0 4px 14px #23451a06;margin-top:14px;overflow:hidden}
+form,footer,.summary{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:15px}
+label{display:grid;gap:4px;font-weight:600}label:first-child{flex:1;min-width:min(300px,100%)}
+main input,main button{font:inherit;padding:7px 12px;height:40px;border:1px solid #cddbc8;border-radius:8px;color:inherit;background:white;min-width:0}
+main button{cursor:pointer;font-weight:600}main button:hover{background:#eef7e6}main button[type=submit]{background:#487e20;color:white}main button:disabled{opacity:.45;cursor:default}
+.summary,footer{align-items:center;justify-content:space-between}footer{justify-content:center}
+.scroll{overflow:auto;max-height:65vh}table{width:100%;min-width:970px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+th,td{text-align:left;padding:11px 14px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;border-bottom:1px solid #e3ebe1}
+th{position:sticky;top:0;background:#214c3e;color:white}
+td:nth-child(2){color:#376b22;font-weight:600}tr:nth-child(even){background:#f8fbf6}tr:hover{background:#eef7e6}
+#notice{color:#985214}small{color:#63756c}
+</style></head><body>
+{% set ab_page='history' %}{% set ab_title='Job History' %}{% set ab_icon='clock' %}{% set ab_sub='Monthly Report' %}{% include '_app_bar.html' %}
+<main>
+<h1>ค้นหาประวัติการซ่อม</h1>
+<small>ข้อมูลจาก Monthly Report · เรียงตามวันที่แก้ไขล่าสุด</small>
+<form id="filters">
+<label>คำค้น<input type="search" name="q" maxlength="200" placeholder="รหัส Site, Job, Title, Report หรือชื่อทีม"></label>
+<label>ตั้งแต่วันที่<input type="date" name="start"></label><label>ถึงวันที่<input type="date" name="end"></label>
+<button type="submit">ค้นหา</button><button type="reset">ล้างตัวกรอง</button>
+</form>
+<section><div class="summary" aria-live="polite"><strong id="result"></strong><span id="notice"></span><button id="retry" hidden>ลองใหม่</button></div>
+<div class="scroll"><table><colgroup><col style="width:155px"><col style="width:155px"><col style="width:26%"><col><col style="width:16%"></colgroup>
+<thead><tr><th>วันที่แก้ไข</th><th>Job</th><th>Title</th><th>Report</th><th>ชื่อทีม</th></tr></thead><tbody></tbody></table></div>
+<footer><button id="prev">ก่อนหน้า</button><span id="pages"></span><button id="next">ถัดไป</button></footer>
+</section></main>
+<script>
+const el=id=>document.getElementById(id), form=el('filters'), body=document.querySelector('main tbody');
+let seq=0,page=1,params='';
+function search(){
+ const q=new URLSearchParams(new FormData(form));
+ if(q.get('end')&&q.get('start')>q.get('end')){el('notice').textContent='กรุณาตรวจสอบช่วงวันที่';return}
+ params=q.toString();load(1)
+}
+async function load(n,retry=false){
+ const token=++seq;
+ el('prev').disabled=el('next').disabled=el('retry').hidden=true;
+ body.replaceChildren();el('pages').textContent=el('notice').textContent='';
+ el('result').textContent='กำลังค้นหา…';
+ try{
+ const res=await fetch('/api/job_history?'+params+'&page='+n+(retry?'&retry=1':''),{cache:'no-store'});
+ if(token!==seq)return;
+ if(res.status===202){el('result').textContent='กำลังเตรียมข้อมูล Monthly Report…';setTimeout(()=>{if(token===seq)load(n)},2000);return}
+ if(!res.ok)throw Error(res.status===401?'กรุณาเข้าสู่ระบบใหม่':'อ่านข้อมูลไม่สำเร็จ');
+ const data=await res.json();if(token!==seq)return;
+ page=data.page;
+ const total=Math.ceil(data.count/50);
+ el('result').textContent=data.count?data.count.toLocaleString()+' งาน':!data.files?'ไม่พบไฟล์ Monthly Report':data.errors.length?'อ่านข้อมูลได้ไม่ครบ':'ไม่พบงานที่ตรงกับคำค้น';
+ if(data.errors.length||!data.files){el('notice').textContent=data.errors.join(', ');el('retry').hidden=false}
+ for(const [date,...rest] of data.rows){
+ const row=body.insertRow();
+ for(const value of [date?date.slice(0,10).split('-').reverse().join('/')+date.slice(10):'',...rest])row.insertCell().textContent=value||'-'
+ }
+ document.querySelector('main .scroll').scrollTop=0;
+ el('pages').textContent=total?'หน้า '+page+' / '+total:'–';
+ el('prev').disabled=page<=1;el('next').disabled=page>=total
+ }catch(e){if(token===seq){el('result').textContent=e.message;el('retry').hidden=false}}
+}
+form.onsubmit=e=>{e.preventDefault();search()};form.onreset=()=>setTimeout(search,0);
+el('prev').onclick=()=>load(page-1);el('next').onclick=()=>load(page+1);el('retry').onclick=()=>load(1,true);search()
+</script></body></html>

@@ -38,6 +38,7 @@
     <a href="{{ href }}" title="{{ label }}" aria-label="{{ label }}"{% if ab_page == key %} class="on" aria-current="page"{% endif %}><svg class="ab-i" aria-hidden="true"><use href="#ab-{{ icon }}"/></svg><span>{{ label }}</span></a>
     {%- endfor %}
     {% if monthly_report_url %}<a href="{{ monthly_report_url }}" title="Monthly Report" aria-label="Monthly Report"><svg class="ab-i" aria-hidden="true"><use href="#ab-doc"/></svg><span>Monthly Report</span></a>{% endif %}
+<a {% if ab_page == 'history' %}class="on" aria-current="page"{% endif %} href="/job_history" title="Job History" aria-label="Job History"><svg class="ab-i" aria-hidden="true"><use href="#ab-clock"/></svg><span>Job History</span></a>
   </nav>
   <span class="ab-grow"></span>
   {{ ab_actions or '' }}
