@@ -1516,12 +1516,18 @@ def jr_read(file, name, required, optional=()):
     raise ValueError(name + " ต้องมีคอลัมน์ " + ", ".join(required))
 
 def jr_group(title, supplied):
-    # Excel Map Word A2:B11, first SEARCH match. Blank final keyword maps to MBB.
-    if supplied:
-        value = str(supplied[0]).strip().upper()
-        return value if value in JR_GROUPS[1:] else None
+    # Keep the same eligibility check as Shift Transfer.
+    value = str(supplied[0]).strip().upper() if supplied else None
+    if supplied and value not in JR_GROUPS[1:]:
+        return None
     text = str(title).upper()
+    if "DWDM" in text:
+        return "DWDM"
+    if value and value != "DWDM":
+        return value
+    # A DWDM label without the title keyword falls back to Map Word.
     return next((g for term,g in JR_WORDS if term in text), "MBB")
+
 
 def jr_pivot(remain, income):
     counts = {g:[[0,0,0,0,0] for _ in range(3)] for g in JR_GROUPS}
