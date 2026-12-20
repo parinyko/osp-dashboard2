@@ -1486,7 +1486,7 @@ import uuid
 JR_FILE = BASE_DIR / "job_remain_all.json"
 JR_LOCK = threading.RLock()
 JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
-            ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"),("DWDM","DWDM"))
+            ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"))
 JR_PRI = ("Critical","Major","Minor")
 JR_GROUPS = ("All","EDS","FBB","MBB","DWDM")
 JR_CLEAR = {"done","close","report","accept","assign","initiate","reject"}
@@ -1514,7 +1514,9 @@ def jr_read(file, name, required, optional=()):
     raise ValueError(name + " ต้องมีคอลัมน์ " + ", ".join(required))
 
 def jr_group(title, supplied):
-    # Excel Map Word A2:B11, first SEARCH match. Blank final keyword maps to MBB.
+    # DWDM in the title overrides both the workbook Group and other mapping terms.
+    if "DWDM" in str(title).upper():
+        return "DWDM"
     if supplied:
         value = str(supplied[0]).strip().upper()
         return value if value in JR_GROUPS[1:] else None
@@ -1638,7 +1640,8 @@ def jr_report(remain, income, user, names, backfill=None):
     for label,frame in (("Job Monitor",remain),("JB Query",current)):
         skipped = None
         if "Group" in frame:
-            skipped = int((~frame["Group"].astype(str).str.strip().str.upper().isin(JR_GROUPS[1:])).sum())
+            titles = frame["Job Title" if label == "Job Monitor" else "Title"]
+            skipped = sum(jr_group(t, [g]) is None for t,g in zip(titles, frame["Group"]))
             if len(frame) and skipped == len(frame):
                 raise ValueError(label + " ไม่พบ Group ที่ใช้ได้ โปรดตรวจสูตรและบันทึก Excel อีกครั้ง")
         group_info.append((label,skipped))
@@ -1760,7 +1763,8 @@ def st_build(a,b,stamp,leads):
     created=st_dates(a["Create Time"])
     for i,r in a.iterrows():
         if not clean_text(r["Job ID"]):continue
-        if "Group" in a and not jr_group(r["Job Title"],[r["Group"]]):continue
+        work_group = jr_group(r["Job Title"], [r["Group"]] if "Group" in a else [])
+        if work_group is None:continue
         pri=r["Priority"].strip().capitalize()
         if pri not in JR_PRI: continue
         index=JR_PRI.index(pri)
@@ -1777,7 +1781,7 @@ def st_build(a,b,stamp,leads):
             sub="Radio-OSP" if "VSWR" in title or "GNSS" in title else "Lamp"
         if sub.casefold() in ("lamp","lamp site"):sub="Lamp Site"
         add(subs,sub)
-        matches=("DWDM" in title,
+        matches=(work_group=="DWDM",
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
                  any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
                  title[:5] in ST_EVENTS)
