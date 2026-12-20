@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import collections
+import hashlib
 import json
 import os
 import re
@@ -1891,9 +1892,26 @@ def job_done_sources():
     return {key: entry[2] for key, entry in sorted(latest.items(), key=lambda pair:pair[1])}
 
 
+def job_done_version(book):
+    stat = book.stat()
+    tag = f"{book.name}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}"
+    return hashlib.sha256(tag.encode()).hexdigest()
+
+
 @app.route("/api/job_done/sources")
 def job_done_manifest():
-    response = jsonify(files=[dict(key=k, name=p.name) for k,p in job_done_sources().items()])
+    token = request.cookies.get(acc.SESSION_COOKIE)
+    if not token or not g.user:
+        return jsonify(error="login_required"), 401
+    cache_key = hashlib.sha256(("job-done-cache:v1:" + token).encode()).hexdigest()
+    files = []
+    for k, p in job_done_sources().items():
+        try:
+            files.append(dict(key=k, name=p.name, version=job_done_version(p),
+                              modified=int(p.stat().st_mtime * 1000)))
+        except FileNotFoundError:
+            continue
+    response = jsonify(files=files, cacheKey=cache_key)
     response.headers["Cache-Control"] = "private, no-store"
     return response
 
@@ -1904,6 +1922,9 @@ def job_done_workbook():
     book = sources.get(request.args.get("source", next(reversed(sources), "")))
     if not book:
         return jsonify(error="monthly_workbook_unavailable"), 404
+    version = job_done_version(book)
+    if request.args.get("version",version) != version:
+        return jsonify(error="workbook_changed"), 409
     response = send_file(str(book), mimetype="application/octet-stream",
                          as_attachment=True, conditional=False)
     response.headers["Cache-Control"] = "private, no-store"
