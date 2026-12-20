@@ -73,7 +73,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% for title in titles %}<th>{{ title }}</th>{% endfor %}</tr></thead>
 {% for g in groups %}<tbody data-group="{{ g }}">
 {% for priority in priorities %}{% set i=loop.index0 %}<tr>{% if loop.first %}<th rowspan="4" scope="rowgroup">{{ g }}</th>{% endif %}<td class="p p{{ i }}">{{ priority }}</td>
-{% for val in report.counts[g][i] %}<td class="c{{ loop.index0 }}">{% if val is not none and val < 0 %}<span class="neg">{{ val }}</span>{% else %}{{ val if val is not none else '—' }}{% endif %}{% if loop.last %}<span class="meter" aria-hidden="true"><i style="width:{{ (100*val/total[4]) if total[4] else 0 }}%"></i></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
+{% for val in report.counts[g][i] %}<td class="c{{ loop.index0 }}">{% if val is not none and val < 0 %}<span class="neg">{{ val }}</span>{% elif val == 0 %}-{% else %}{{ val if val is not none else '—' }}{% endif %}{% if loop.last %}<span class="meter" aria-hidden="true"><i style="width:{{ (100*val/total[4]) if total[4] else 0 }}%"></i></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
 </table></div></section>
 {% else %}<section class="empty">เลือกไฟล์ Job Monitor และ JB Query แล้วกดอัปโหลดและคำนวณ</section>{% endif %}
 <details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
