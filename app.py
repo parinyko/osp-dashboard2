@@ -1576,9 +1576,9 @@ def pending_monitor(frame):
     if "Zone" not in frame:
         raise ValueError("Job Monitor ต้องมีคอลัมน์ Zone เพื่อกรองงานค้าง")
     zone=frame["Zone"].fillna("").astype(str).str.strip().str.upper()
-    status=frame["Status"].fillna("").astype(str).str.strip().str.casefold()
+    status=frame["Status"].fillna("").astype(str).str.normalize("NFKC").str.casefold().str.replace(r"[\s\u200b\ufeff]+", "", regex=True)
     excluded=zone.isin(("", "RC10-BKK","RC10-NTB","RC10-PTT","RC10-SPK","CSL DATA CENTER","ZONE_SILA1"))
-    return frame.loc[~excluded & status.ne("done(not leave)")]
+    return frame.loc[~excluded & status.ne("done(notleave)")]
 
 def jr_save_monitor(frame, when, source, user, updated=None):
     if not jr_morning(when):
