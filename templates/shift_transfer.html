@@ -61,6 +61,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 </style></head><body>
 {% set ab_page='shift' %}{% set ab_icon='clock' %}{% set ab_title='Shift Transfer' %}{% set ab_sub='ส่งมอบงานประจำกะ' %}
 {% set ab_actions %}<button type="button" id="jrTheme">☀️</button>{% endset %}
+{% include "_wfm_sidebar.html" %}
 {% include "_app_bar.html" %}
 {% macro panel(title,columns,rows,wide=false) %}
 <section {% if title=='งานค้างแยกตาม Sub System' %}id="mail-sub"{% elif title=='งานที่ต้องติดตาม' %}id="mail-watch"{% endif %}>{% if title=='งานที่ต้องติดตาม' %}<div class="lineHead"><h2>{{ title }}</h2><button type="button" id="openLine">📋 Copy รายงาน</button></div>{% else %}<h2>{{ title }}</h2>{% endif %}<div class="scroll"><table class="{{ 'wide' if wide else '' }}"><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>

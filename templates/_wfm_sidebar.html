@@ -1,0 +1,75 @@
+<style>
+body{--rail:254px;padding-left:var(--rail)}
+body.rail-mini{--rail:80px}
+body .ab .ab-nav{display:none}
+#dashboard-side{position:fixed;inset:10px auto 10px 10px;width:calc(var(--rail) - 12px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px;font:600 14px "IBM Plex Sans Thai",Tahoma,sans-serif;box-shadow:0 4px 16px #163a2310;--ink:#365827;--wash:#f6faf3;--chip:#ebf5df;--tone:#598329}
+#dashboard-side .wfm{--ink:#145784;--wash:#edf7ff;--chip:#d8eeff;--tone:#1872ae}
+.night #dashboard-side{--ink:#d3edbf;--wash:#20382f;--chip:#304d40;--tone:#a3d37d}
+.night #dashboard-side .wfm{--ink:#c2e5ff;--wash:#1c344e;--chip:#254764;--tone:#83caf9}
+#dashboard-side svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dashboard-side .side-toggle,#dashboard-side .nav-card,#dashboard-side .nav-card>div,#dashboard-side h2{display:flex;align-items:center;gap:8px}
+#dashboard-side .side-toggle,#dashboard-side h2{font:700 16px "IBM Plex Sans Thai",Tahoma,sans-serif;color:var(--ink);border:0;background:none;padding:6px 8px;width:100%;margin:0}
+#dashboard-side .side-toggle{justify-content:space-between;cursor:pointer}
+#dashboard-side h2{margin-top:8px}
+#dashboard-side h2:after{content:"";height:1px;background:var(--chip);flex:1}
+#dashboard-side section{display:grid;gap:4px;background:none;padding:0;margin:0;border:0;box-shadow:none}
+#dashboard-side .nav-card{justify-content:space-between;padding:6px 9px;border-radius:9px;color:var(--ink);background:var(--wash);text-decoration:none}
+#dashboard-side .icon{display:grid;place-items:center;color:var(--tone);background:var(--chip);width:30px;height:30px;border-radius:8px}
+#dashboard-side .nav-card:after{content:"›";color:var(--tone);font-size:18px}
+#dashboard-side [target]:after{content:"↗";font-size:14px}
+#dashboard-side a:hover{outline:1px solid var(--tone)}
+#dashboard-side a[aria-current],#dashboard-side a[aria-current]:after{background:#106aa6;color:white}
+@media(min-width:1001px){
+.rail-mini #dashboard-side :is(.nav-title,.side-toggle span,h2),.rail-mini #dashboard-side .nav-card:after{display:none}
+.rail-mini #dashboard-side :is(.nav-card,.side-toggle){justify-content:center;padding:6px 0}
+.rail-mini #dashboard-side .wfm.nav{margin-top:10px}
+}
+@media(max-width:1000px){
+body{padding-left:0}
+#dashboard-side{position:static;width:auto;margin:7px;max-height:65vh;padding:4px}
+#dashboard-side section{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.rail-mini #side-links{display:none}
+}
+@media print{body{padding-left:0}#dashboard-side{display:none}}
+</style>
+{% set network='ais' %}
+<aside class="side" id="dashboard-side">
+<button type="button" class="side-toggle" aria-controls="side-links" aria-expanded="true"><span id="main-menu">เมนูหลัก</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
+<nav id="side-links" aria-label="เมนู Dashboard">
+<section class="nav dashboard-menu" aria-labelledby="main-menu">
+<a class="nav-card" href="/" title="หน้าแรก"><div><div class="icon"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></div><div class="nav-title">หน้าแรก</div></div></a>
+<a class="nav-card" href="/dashboard" title="Status Team — สถานะทีม จำนวนงาน และข้อมูลติดต่อ"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team</div></div></a>
+<a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div></div></a>
+<a class="nav-card" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div></div></a>
+<a class="nav-card" href="/map" title="Job Map — แผนที่งานและสถานะรายโซน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="nav-title">Job Map</div></div></a>
+<a class="nav-card" href="/resource_monitor" title="Resource Monitor — ตรวจสอบงานและทีมรายช่วงเวลา"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="nav-title">Resource Monitor</div></div></a>
+<a class="nav-card" href="/daily_osp_remain" title="Daily Job OSP Remain — สรุปแนวโน้มงานค้างรายวัน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="nav-title">Daily Job OSP Remain</div></div></a>
+<a class="nav-card" href="/team_done" title="Team Done — งานที่ปิดแล้วแยกตามทีมและบริษัท"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="nav-title">Team Done</div></div></a>
+{% if monthly_report_url %}<a class="nav-card" href="{{ monthly_report_url }}" title="Monthly Report — รายงานผลการทำงานรายเดือน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Monthly Report</div></div></a>{% endif %}
+<a class="nav-card" href="/job_history" title="Job History — ค้นหาประวัติการซ่อม"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Job History</div></div></a>
+</section>
+<h2 class="menu-heading wfm" id="wfm-menu">WFM</h2>
+<section class="nav dashboard-menu wfm" aria-labelledby="wfm-menu">
+<a class="nav-card" href="/job_remain_all" {% if ab_page == "remain" %}aria-current="page"{% endif %} title="Job Remain All — สรุปงานค้าง งานเข้า และงานที่ปิดตามกลุ่มและ Priority"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8h3v8zM11 20V3h3v17zM18 20V8h3v12z"/></svg></div><div class="nav-title">Job Remain All</div></div></a>
+<a class="nav-card" href="/shift_transfer" {% if ab_page == "shift" %}aria-current="page"{% endif %} title="Shift Transfer — ส่งมอบงานกะ AM / PM และติดตาม Critical SLA"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20l-5-5M22 17H2l5 5"/></svg></div><div class="nav-title">Shift Transfer</div></div></a>
+<a class="nav-card" href="/job_done" target="_blank" rel="noopener noreferrer" aria-label="Job Done Dashboard (เปิดในแท็บใหม่)" title="Job Done Dashboard — วิเคราะห์งานที่ปิดแล้วและแนวทางปรับปรุง"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 3 3 6-7M16 6h5v5"/></svg></div><div class="nav-title">Job Done Dashboard</div></div></a>
+<a class="nav-card" href="https://osp-waive-ai.onrender.com/" target="_blank" rel="noopener noreferrer" aria-label="OSP Waive AI (เปิดในแท็บใหม่)" title="OSP Waive AI — ตรวจสอบและวิเคราะห์การ Waive งาน OSP"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7l-5-5v5h5M8 14l3 3 5-6"/></svg></div><div class="nav-title">OSP Waive AI</div></div></a>
+<a class="nav-card" href="/site_to_site" target="_blank" rel="noopener noreferrer" aria-label="Site to Site (เปิดในแท็บใหม่)" title="Site to Site — ค้นหาพิกัดและดูเส้นทางระหว่างไซต์ A และ B"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg></div><div class="nav-title">Site to Site</div></div></a>
+</section>
+
+</nav></aside>
+<script>
+(()=>{
+ const rail=document.getElementById('dashboard-side'),btn=rail.querySelector('button'),small=matchMedia('(max-width:1000px)');
+ rail.querySelectorAll('a').forEach(a=>a.setAttribute('aria-label',a.querySelector('.nav-title').textContent));
+ function show(mini){
+  document.body.classList.toggle('rail-mini',mini);
+  btn.setAttribute('aria-expanded',String(!mini));
+  btn.setAttribute('aria-label',mini?'ขยายเมนูหลักและ WFM':'ย่อเมนูหลักและ WFM');
+  rail.scrollTop=0;
+ }
+ function reset(){let mini=small.matches;try{if(!mini)mini=localStorage.wfmMini==='1'}catch{}show(mini)}
+ btn.onclick=()=>{const mini=!document.body.classList.contains('rail-mini');show(mini);try{if(!small.matches)localStorage.wfmMini=mini?'1':'0'}catch{}};
+ small.addEventListener('change',reset);reset()
+})();
+</script>

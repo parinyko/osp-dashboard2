@@ -33,7 +33,8 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 </style></head><body>
 {% set ab_page='remain' %}{% set ab_icon='chart' %}{% set ab_title='Job Remain All' %}{% set ab_sub='สรุปงานค้างและงานเข้า' %}
 {% set ab_actions %}<button id="jrTheme" type="button" aria-label="เปลี่ยนโหมดสี">☀️</button>{% endset %}
-{% if preview %}{{ ab_actions }}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_app_bar.html" %}{% endif %}
+{% if preview %}{{ ab_actions }}<h2>Job Remain All <span class="pill">ผลคำนวณจากไฟล์ที่แนบ</span></h2>{% else %}{% include "_wfm_sidebar.html" %}
+{% include "_app_bar.html" %}{% endif %}
 <main class="jr">
 {% if not preview %}
 <form action="/job_remain_all" method="post" enctype="multipart/form-data" class="inputs">
