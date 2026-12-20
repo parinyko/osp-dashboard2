@@ -2405,7 +2405,7 @@ function readJobSheets(buffer) {
   const book = xml(workbookPath);
   const sheets = Array.from(book.matchAll(/<sheet\b([^>]+)>/g), match=>attributes(match[1]));
   const preferred = sheets.filter(sheet=>/^Data Job done/i.test(sheet.name.trim()));
-  const paths = (preferred.length?preferred:sheets).slice(0,1).map(sheet=>relations.get(sheet['r:id'])).filter(Boolean);
+  const paths = (preferred.length?preferred:sheets.slice(0,1)).map(sheet=>relations.get(sheet['r:id'])).filter(Boolean);
   const normalize = value=>String(value??'').trim().toUpperCase().replace(/[\s_-]/g,'');
   const relevant = new Set(['JBID','SUBCAUSE2','SUBSYSTEM','YEAROFZCREATEDATE','MONTHOFZCREATEDATE','YEAR','MONTH','ปี','เดือน','REPORTDATE','ZCREATEDATE','CREATEDATE','CREATETIME','ZONEBYSITE','SITECODE','TEMP/PER.','TEMP/PER','TEMPPER.','TEMPPER','SOLUTION','CABLETYPE','WFMCOMPANY','ASSIGNTO','TITLE','JOBTITLE','ONSITEDATE','ASSIGNTOACCEPT','ACCEPTTODEPART','DEPARTTOONSITE','ONSITETODONE',...Object.values(repairHeaders()).flat(),...analysisHeaders().flat()]);
   const result = [];
@@ -2458,7 +2458,7 @@ function parseExcel(buffer) {
   if (!source) {
     const workbook = XLSX.read(buffer,{type:'array',dense:true,cellText:false,cellFormula:false,cellHTML:false});
     source = {
-      data:[workbook.Sheets[workbook.SheetNames.find(n=>/^Data Job done/i.test(n))||workbook.SheetNames[0]]].filter(sheet=>sheet['!ref']).map(sheet=>XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false})),
+      data:workbook.SheetNames.filter((n,i,all)=>/^Data Job done/i.test(n)||(!i&&!all.some(k=>/^Data Job done/i.test(k)))).map(n=>workbook.Sheets[n]).filter(sheet=>sheet['!ref']).map(sheet=>XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,blankrows:false})),
       date1904:!!workbook.Workbook?.WBProps?.date1904
     };
   }
@@ -2588,15 +2588,34 @@ const sectionList = [["B-101-1-1", ["Huawei core"], ["CWDCM → SUKEM"]], ["B-10
 const monthlyReady = (async()=>{
  const status=byId('monthlyState');
  try {
-  const res=await fetch('/api/job_done/workbook',{cache:'no-store',redirect:'error'});
-  if(!res.ok)throw Error(res.status===401?'กรุณาเข้าสู่ระบบใหม่':'ไม่พบไฟล์ Data Job done กรุณาตรวจสอบ MONTHLY_EXCEL_DIR');
-  const file=decodeURIComponent(res.headers.get('X-Workbook')||'Monthly Report');
-  const stamp=res.headers.get('Last-Modified');
-  status.textContent='กำลังประมวลผล '+file;
-  const {jobs,skipped}=await readExcel(await res.blob());
-  mergeImport(file,jobs);
+  const options={cache:'no-store',redirect:'error'};
+  const manifest=await fetch('/api/job_done/sources',options);
+  if(!manifest.ok)throw Error(manifest.status===401?'กรุณาเข้าสู่ระบบใหม่':'เปิดรายการไฟล์ไม่ได้ กรุณาตรวจสอบ app.py');
+  const {files}=await manifest.json();
+  if(!files.length)throw Error('ไม่พบ Data Job done ใน MONTHLY_EXCEL_DIR');
+  const jobs=Object.create(null), warnings=[],loaded=[];
+  let skipped=0,updated=0;
+  for(const {key,name} of files){
+   status.textContent='กำลังอ่าน '+name;
+   try{
+    const res=await fetch('/api/job_done/workbook?source='+encodeURIComponent(key),options);
+    if(!res.ok)throw Error('อ่านไฟล์ไม่ได้');
+    const result=await readExcel(await res.blob());
+    const file=decodeURIComponent(res.headers.get('X-Workbook')||encodeURIComponent(name));
+    mergeImport(file,result.jobs);
+    Object.assign(jobs,result.jobs);
+    skipped+=result.skipped;
+    loaded.push(file);
+    updated=Math.max(updated,Date.parse(res.headers.get('Last-Modified'))||0);
+   }catch(err){warnings.push(name+' — '+err.message)}
+   finally{worker?.terminate();worker=undefined}
+  }
+  if(!loaded.length)throw Error(warnings.join(' · '));
   rebuild();
-  status.textContent='Monthly Report · '+file+(stamp?' · '+new Date(stamp).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'')+(skipped?' · ข้ามวันที่ไม่ถูกต้อง '+skipped+' แถว':'');
+  const years=new Set(Object.values(jobs).map(row=>row[0]));
+  for(const y of [2025,2026])if(!years.has(y))warnings.push('ไม่พบข้อมูล REPORT_DATE ปี '+y);
+  status.textContent=['Monthly Report',...loaded,updated?new Date(updated).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'',skipped?'ข้ามวันที่ไม่ถูกต้อง '+skipped+' แถว':'',...warnings].filter(Boolean).join(' · ');
+  if(warnings.length)status.style.color='#ffdc87';
   return jobs;
  }catch(e){
   status.textContent='โหลด Monthly Report ไม่สำเร็จ · '+e.message;
