@@ -1929,6 +1929,11 @@ _history_lock = threading.Lock()
 _history_cache = dict(version=None, rows=[], busy=False, errors=[])
 
 
+def _history_text(value):
+    # Excel may encode only the CR part of a CRLF pair.
+    return re.sub(r"_x000D_|\r", "\r", value, flags=re.I).replace("\r\n","\n").replace("\r","\n").strip()
+
+
 def _history_read(path):
     from contextlib import closing
     import openpyxl
@@ -1967,7 +1972,7 @@ def _history_read(path):
                     else:
                         date = pd.to_datetime(date,errors="coerce")
                 stamp = date.strftime("%Y-%m-%d %H:%M") if pd.notna(date) and hasattr(date,"strftime") else ""
-                yield (stamp, *fields)
+                yield (stamp, fields[0], _history_text(fields[1]), _history_text(fields[2]), *fields[3:])
 
 
 def _history_build(version):
