@@ -1863,6 +1863,30 @@ def st_line_report(data,stamp):
     return "\n".join(output+[bar])
 
 
+@app.route("/job_done")
+def job_done_dashboard():
+    response = send_file("templates/job_done.html", mimetype="text/html")
+    response.headers["Cache-Control"] = "private, no-cache"
+    return response
+
+
+@app.route("/api/job_done/workbook")
+def job_done_workbook():
+    # Same source as Team Done. Never take a workbook path from the client.
+    path = td._workbook()
+    if not path:
+        return jsonify(error="monthly_workbook_unavailable"), 404
+    book = Path(path).resolve()
+    if (book.parent != Path(td.EXCEL_DIR).resolve() or not book.is_file()
+            or book.suffix.lower() not in {".xls", ".xlsx", ".xlsm"}):
+        return jsonify(error="invalid_monthly_workbook"), 404
+    response = send_file(str(book), mimetype="application/octet-stream",
+                         as_attachment=True, conditional=False)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Workbook"] = quote(book.name)
+    return response
+
+
 @app.route("/site_to_site", methods=["GET"])
 def site_to_site():
     response = send_file("templates/site_to_site.html", mimetype="text/html")
