@@ -2764,6 +2764,40 @@ async function openMonthlyCache(secret){
   }
  };
 }
+async function downloadMonthly({key,name,version,size},status){
+ if(!version||!Number.isSafeInteger(size)||size<1)throw Error('กรุณาอัปเดต app.py พร้อมกับ job_done.html');
+ const parts=[],step=2*1024*1024;
+ for(let offset=0;offset<size;offset+=step){
+  const qs=new URLSearchParams({source:key,version,offset});
+  for(let attempt=0;attempt<4;attempt++){
+   status.textContent='กำลังโหลด '+name+' · '+Math.floor(offset*100/size)+'%'+(attempt?' · ลองใหม่ '+attempt+'/3':'');
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),45000);
+   let retry=true;
+   try{
+    const res=await fetch('/api/job_done/workbook?'+qs,{cache:'no-store',redirect:'error',signal:controller.signal});
+    if(!res.ok){
+     retry=res.status>=500||[408,429].includes(res.status);
+     throw Error(({401:'กรุณาเข้าสู่ระบบใหม่',403:'ไม่มีสิทธิ์อ่านข้อมูล',404:'ไม่พบไฟล์บนเซิร์ฟเวอร์',409:'ไฟล์มีการเปลี่ยนแปลง กด F5 เพื่ออ่านเวอร์ชันใหม่'})[res.status]||'HTTP '+res.status);
+    }
+    if(res.headers.get('X-Block-Version')!==version||res.headers.get('X-Block-Offset')!==String(offset)){
+      retry=false;throw Error('ข้อมูลคนละเวอร์ชัน กรุณากด F5');
+    }
+    const part=await res.blob();
+    if(part.size!==Math.min(step,size-offset))throw Error('ได้รับข้อมูลไม่ครบ');
+    parts.push(part);
+    break;
+   }catch(e){
+    if(!retry)throw e;
+    if(attempt===3)throw Error('ดาวน์โหลดส่วนที่ '+(1+offset/step)+' จาก '+Math.ceil(size/step)+' ไม่สำเร็จ · '+(e.name==='AbortError'?'หมดเวลา':e.message));
+    await new Promise(done=>setTimeout(done,800*2**attempt));
+   }finally{clearTimeout(timer)}
+  }
+ }
+ const file=new Blob(parts);
+ if(file.size!==size)throw Error('ขนาดไฟล์ไม่ครบ');
+ return file;
+}
 const monthlyReady = (async()=>{
  const status=byId('monthlyState');
  let cache=null, hits=0;
@@ -2776,7 +2810,7 @@ const monthlyReady = (async()=>{
   if(!files.length)throw Error('ไม่พบ Data Job done ใน MONTHLY_EXCEL_DIR');
   const jobs=Object.create(null), warnings=[],loaded=[];
   let skipped=0,updated=0;
-  for(const {key,name,version,modified} of files){
+  for(const {key,name,version,modified,size} of files){
    status.textContent='กำลังอ่าน '+name;
    try{
     let result=null;
@@ -2786,11 +2820,9 @@ const monthlyReady = (async()=>{
     }
     if(result)hits++;
     else {
-      status.textContent='กำลังโหลด '+name;
-      const res=await fetch('/api/job_done/workbook?source='+encodeURIComponent(key)+(version?'&version='+encodeURIComponent(version):''),options);
-      if(!res.ok)throw Error(res.status===409?'ไฟล์เพิ่งเปลี่ยน กรุณาโหลดอีกครั้ง':'อ่านไฟล์ไม่ได้');
-      result=await readExcel(await res.blob());
-      updated=Math.max(updated,Date.parse(res.headers.get('Last-Modified'))||0);
+      const blob=await downloadMonthly({key,name,version,size},status);
+      status.textContent='กำลังประมวลผล '+name;
+      result=await readExcel(blob);
       if(cache && version)await cache.put(key,tag,result).catch(()=>warnings.push('บันทึก Cache ไม่ได้'));
     }
     const file=name;
@@ -2805,6 +2837,16 @@ const monthlyReady = (async()=>{
    finally{worker?.terminate();worker=undefined}
   }
   if(!loaded.length)throw Error(warnings.join(' · '));
+  if(loaded.length<files.length){
+    const banner=document.createElement('div');
+    banner.setAttribute('role','alert');
+    banner.style.cssText='background:#fff1d6;color:#8c3606;padding:10px;text-align:center;font-weight:600';
+    banner.textContent='ข้อมูลไม่ครบ · แสดงเฉพาะ '+loaded.join(', ')+' · ';
+    const retry=document.createElement('button');
+    retry.textContent='ลองโหลดไฟล์ที่ขาดอีกครั้ง';
+    retry.onclick=()=>location.reload();
+    banner.append(retry);status.parentElement.after(banner);
+  }
   rebuild();
   const years=new Set(Object.values(jobs).map(row=>row[0]));
   for(const y of [2025,2026])if(!years.has(y))warnings.push('ไม่พบข้อมูล REPORT_DATE ปี '+y);
