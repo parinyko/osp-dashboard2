@@ -339,10 +339,6 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <section class="panel zone-group-panel">
   <div class="panel-head" style="flex-wrap:wrap">
     <div class="panel-title">Job แยก Zone · กลุ่มงาน · {{ label }}</div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <span id="zoneCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
-      <button id="copyZoneAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป Zone + Aging</button>
-    </div>
   </div>
   <div class="osp-age-wrap">
     <table class="osp-age-table zone-group-table">
@@ -454,9 +450,13 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 {% endmacro %}
 
 <section class="panel osp-age-panel osp-age-hours-panel">
-  <div class="panel-head">
-    <div class="panel-title">OSP Job Aging Summary · รายชั่วโมง</div>
+  <div class="panel-head" style="flex-wrap:wrap">
+    <div class="panel-title">OSP Job Aging Summary</div>
     <div class="panel-note">อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
+      <button id="copyAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป</button>
+    </div>
   </div>
   {{ aging_table(osp_aging_hours, [('h3', '<3 hr', ''), ('h10', '3-10 hr', ''), ('h24', '10-24 hr', ''), ('over24', '>24 hr', '')], 'osp-age-hours') }}
   <div class="osp-age-note">ขอบเขตช่วง: ครบ 3 ชม. พอดีนับใน 3-10 hr · ครบ 10 ชม. นับใน 10-24 hr · ครบ 24 ชม. ขึ้นไปนับใน &gt;24 hr</div>
@@ -566,11 +566,11 @@ document.addEventListener('DOMContentLoaded', function(){
 </script>
 <script>
 (()=>{
- const button=document.getElementById('copyZoneAging');
- const msg=document.getElementById('zoneCopyStatus');
+ const button=document.getElementById('copyAging');
+ const msg=document.getElementById('agingCopyStatus');
  async function makeImage(){
   if(document.fonts)await document.fonts.ready;
-  const panels=['.zone-group-panel','.osp-age-hours-panel'].map(s=>document.querySelector(s));
+  const panels=['.osp-age-hours-panel'].map(s=>document.querySelector(s));
   const tables=panels.map(p=>p.querySelector('table'));
   const canvas=document.createElement('canvas'),W=1560,H=32;
   const height=100+tables.reduce((a,t)=>a+56+t.rows.length*H,0);
@@ -589,14 +589,14 @@ document.addEventListener('DOMContentLoaded', function(){
   let top=69;
   tables.forEach((table,i)=>{
    const n=Array.from(table.rows[0].cells).reduce((a,v)=>a+v.colSpan,0);
-   const first=i?266:210, last=112;
+   const first=266, last=112;
    const x=j=>j===0?16:j===n?W-16:16+first+Math.round((j-1)*(W-32-first-last)/(n-2));
    label(panels[i].querySelector('.panel-title').textContent.trim(),6,top+20,1050,20,true,'#2b5926',true);
    top+=44;
    const occupied=Array(n).fill(0);
    Array.from(table.rows).forEach((row,r)=>{
     const head=row.parentElement.tagName==='THEAD',foot=row.parentElement.tagName==='TFOOT';
-    const group=row.matches('.zg-group,.aging-group-row');
+    const group=row.matches('.aging-group-row');
     const name=row.cells[0].textContent.replace('⊟','').trim();
     let j=0;
     for(const cell of row.cells){
@@ -605,7 +605,7 @@ document.addEventListener('DOMContentLoaded', function(){
      occupied.fill(r+cell.rowSpan,j,end);
      const left=x(j),width=x(end)-left,h=H*cell.rowSpan,y=top+r*H;
      const text=cell.innerText.replace(/\s+/g,' ').trim();
-     const priority=i&&j>0&&j<n-1?Math.floor((j-1)/5):-1;
+     const priority=j>0&&j<n-1?Math.floor((j-1)/5):-1;
      let bg=foot?'#d9ead1':group?({EDS:'#f8d4d0',FBB:'#ffdab2',MBB:'#fff183'}[name]||'#e5f1da'):head?'#daeacf':r%2?'#f7faf6':'#fff';
      let fg='#203c32';
      if(priority>=0&&head){
@@ -613,10 +613,9 @@ document.addEventListener('DOMContentLoaded', function(){
       if(!r&&!priority)fg='#fff';
      }
      if(j===n-1){bg=foot||head?'#bcddee':'#e0f0f9';fg='#194969'}
-     else if(!head&&!foot&&!group&&i&&j>0&&j%5===0)bg=['#ffe9e7','#fff1df','#fdfbd5'][priority];
-     if(!i&&!j&&!group)fg=({Critical:'#b32a33',Major:'#995407',Minor:'#807100'})[text]||fg;
+     else if(!head&&!foot&&!group&&j>0&&j%5===0)bg=['#ffe9e7','#fff1df','#fdfbd5'][priority];
      box(left,y,width,h,bg);c.strokeStyle='#cdd9d2';c.strokeRect(left+.5,y+.5,width-1,h-1);
-     label(text,left,y+h/2+1,width,15,head||foot||group||j===n-1||(!i&&!j)||(i&&j>0&&j%5===0),fg,j===0);
+     label(text,left,y+h/2+1,width,15,head||foot||group||j===n-1||(j>0&&j%5===0),fg,j===0);
      j=end;
     }
    });
@@ -634,7 +633,7 @@ document.addEventListener('DOMContentLoaded', function(){
    }catch{
     const link=document.createElement('a');
     link.href=URL.createObjectURL(await image);
-    link.download='OSP_Zone_Aging_'+button.dataset.network+'.png';
+    link.download='OSP_Job_Aging_Summary_'+button.dataset.network+'.png';
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     msg.textContent='คัดลอกไม่ได้ จึงดาวน์โหลด PNG แทน';
@@ -647,4 +646,3 @@ document.addEventListener('DOMContentLoaded', function(){
 </script>
 </body>
 </html>
-
