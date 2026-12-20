@@ -1870,16 +1870,40 @@ def job_done_dashboard():
     return response
 
 
+def job_done_sources():
+    if not td.EXCEL_DIR or not Path(td.EXCEL_DIR).is_dir():
+        return {}
+    latest = {}
+    for book in Path(td.EXCEL_DIR).resolve().iterdir():
+        if (book.name.startswith(("~$", ".")) or book.is_symlink()
+                or book.suffix.lower() not in {".xlsx", ".xls", ".xlsm"}
+                or not re.search(r"job[ _-]*done", book.stem, re.I)):
+            continue
+        try:
+            if not book.is_file() or not book.stat().st_size:
+                continue
+            mtime = book.stat().st_mtime_ns
+        except OSError:
+            continue
+        year = re.search(r"(?<!\d)20\d{2}(?!\d)", book.stem)
+        key = year.group() if year else "shared"
+        latest[key] = max(latest.get(key, ()), (mtime, book.name, book))
+    return {key: entry[2] for key, entry in sorted(latest.items(), key=lambda pair:pair[1])}
+
+
+@app.route("/api/job_done/sources")
+def job_done_manifest():
+    response = jsonify(files=[dict(key=k, name=p.name) for k,p in job_done_sources().items()])
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.route("/api/job_done/workbook")
 def job_done_workbook():
-    # Same source as Team Done. Never take a workbook path from the client.
-    path = td._workbook()
-    if not path:
+    sources = job_done_sources()
+    book = sources.get(request.args.get("source", next(reversed(sources), "")))
+    if not book:
         return jsonify(error="monthly_workbook_unavailable"), 404
-    book = Path(path).resolve()
-    if (book.parent != Path(td.EXCEL_DIR).resolve() or not book.is_file()
-            or book.suffix.lower() not in {".xls", ".xlsx", ".xlsm"}):
-        return jsonify(error="invalid_monthly_workbook"), 404
     response = send_file(str(book), mimetype="application/octet-stream",
                          as_attachment=True, conditional=False)
     response.headers["Cache-Control"] = "private, no-store"
