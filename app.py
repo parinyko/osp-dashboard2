@@ -1050,7 +1050,7 @@ def build_home_summary(job_df, done_source_df, team_df, network):
 
 @app.route("/", methods=["GET"])
 def index():
-    network = all_jobs_network()
+    network = all_jobs_network() if request.args.get("network") else "ais"
     if not ORIGINAL_DATA and not RAW_DATA:
         load_latest_excel_into_memory()
     with DATA_LOCK:
