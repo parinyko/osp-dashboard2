@@ -168,7 +168,7 @@ main,section,.panel,.dwdm-panel,.repair-layout>div,.split>section,.dwdm-charts>s
 <body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button id="jdReload" type="button" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
 <header><div class="wrap hero"><div><div class="brand">OSP BKK</div><h1>OSP Subcauses for Improvement</h1><p>วิเคราะห์งานตาม SUBCAUSE2 และ SUBSYSTEM</p></div></div></header>
 <style>
-#dwdm.access-mode .section-summary tr > :nth-child(2),#dwdm:not(.access-mode) .access-only{display:none!important}
+#dwdm:not(.access-mode) .access-only{display:none!important}
 .dwdm-nav {display:flex;gap:.5rem;flex-wrap:wrap;padding-block:12px}
 .dwdm-nav a, #dwdm button {border:1px solid #cbe1d4;border-radius:8px;padding:.55rem .8rem;background:white;color:#195131;text-decoration:none;cursor:pointer}
 .dwdm-nav a[aria-current] {background:#195131;color:white;border-color:#195131}
@@ -556,7 +556,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
         <option value="optic-los">OPTIC LOS</option>
         <option value="high-loss">High loss</option>
       </select></label>
-      <label class="access-only">ประเภทเครือข่าย <select id="access-type"><option value="">ทั้งหมด</option><option value="IPRAN">IPRAN</option><option value="WDM Access">WDM Access</option></select></label>
+      <label class="access-only">ประเภทเครือข่าย <select id="access-type"><option value="">ทั้งหมด</option><option value="IPRAN">IPRAN</option><option value="WDM Access">WDM Access</option><option value="AGG">AGG</option></select></label>
       <label>Section Name <select id="dwdm-section"><option value="">ทุก Section</option></select></label>
       <label>ปี <select id="dwdm-year"><option value="">ทุกปี</option><option>2025</option><option>2026</option></select></label>
       <label>เดือน <select id="dwdm-month"><option value="">ทุกเดือน</option></select></label>
@@ -607,7 +607,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
   <section class="dwdm-panel">
     <h3>รายการงาน · Data Job Done 2025–2026</h3>
     <div class="dwdm-scroll"><table>
-      <thead><tr><th scope="col">ปี</th><th scope="col">JB_ID</th><th scope="col">Priority</th><th scope="col">TITLE</th><th scope="col" class="access-only">ประเภทเครือข่าย</th><th scope="col">Section Name ที่ตรง</th></tr></thead>
+      <thead><tr><th scope="col">ปี</th><th scope="col">JB_ID</th><th scope="col">Priority</th><th scope="col">TITLE</th><th scope="col" class="access-only">ประเภทเครือข่าย</th><th scope="col">Section Name ที่ตรง</th><th scope="col" class="access-only">Site to Site</th></tr></thead>
       <tbody id="dwdm-jobs"></tbody>
     </table></div>
     <div class="dwdm-pages">
@@ -1130,7 +1130,7 @@ function writeDetails({sources,selection,page}){
  for(const source of sources)for(const tab of source.tabs)tab.headers.forEach(add);
  const headers=[...columns.values(),'Source File'];
  if(page==='DWDM'||page==='WDM_IPRAN_Access')headers.push(page==='DWDM'?'DWDM Section Name':'Section Name');
- if(page==='WDM_IPRAN_Access')headers.push('Network Type');
+ if(page==='WDM_IPRAN_Access')headers.push('Network Type','Site to Site');
  const letters=n=>n<26?String.fromCharCode(65+n):letters(Math.floor(n/26)-1)+letters(n%26);
  const cols=headers.map((h,i)=>({key:norm(h),letter:letters(i),width:/TITLE|REMARK|SOLUTION|TASKDESC|^REPORT$/.test(norm(h))?55:Math.min(44,Math.max(23,h.length+6))}));
  const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1162,8 +1162,11 @@ function writeDetails({sources,selection,page}){
        const values=[];
        idx.forEach((j,i)=>{values[j]=row[i]});
        values[columns.size]=name;
-       if(page==='DWDM'||page==='WDM_IPRAN_Access')values[columns.size+1]=selected.get(key);
-       if(page==='WDM_IPRAN_Access')values[columns.size+2]=[...new Set(selected.get(key).split(', ').map(c=>c.startsWith('H')?'IPRAN':'WDM Access'))].join(' / ');
+       if(page==='DWDM')values[columns.size+1]=selected.get(key);
+       if(page==='WDM_IPRAN_Access'){
+         const {codes,type,sites}=selected.get(key);
+         values[columns.size+1]=codes;values[columns.size+2]=type;values[columns.size+3]=sites;
+       }
        emit(values,date1904);
      }
    }
@@ -2871,7 +2874,56 @@ function accessSections(title){
  const pattern=/(?:^|[^A-Z0-9])((?:H\d{3}|W\d{3}(?:_\d+(?:-\d+)?)?))(?![A-Z0-9])/g;
  return [...new Set(Array.from(text.matchAll(pattern),m=>m[1]))];
 }
-function accessType(code){return code.startsWith('H')?'IPRAN':'WDM Access'}
+let accessNames={},namesReady;
+async function loadAccessNames(){
+ if(!namesReady)namesReady=fetch('/api/job_done/site_names',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(data=>{accessNames=data}).catch(()=>{accessNames={}});
+ await namesReady;
+}
+function siteLabel(code){
+ return accessNames[code]?code+' ('+accessNames[code]+')':code+' (ไม่พบชื่อ)';
+}
+function accessLinks(title){
+ const text=String(title||'').toUpperCase().replace(/[‐‑‒–—−]/g,'-');
+ const links=new Map();
+ const add=(key,pair)=>{
+  if(!links.has(key))links.set(key,new Set());
+  if(pair)links.get(key).add(pair);
+ };
+ for(const part of text.split(/(?:\[\s*\d+\s*\]\s*\.?|\/\/|[,;\n])/)){
+  const codes=accessSections(part);
+  codes.forEach(k=>add(k));
+  const nodes=[...part.matchAll(/(?:^|[^A-Z0-9])(RAG|RAC|WAC|WAG)_([A-Z0-9]{4,8}?)\d{2}[A-Z](?![A-Z0-9])/g)];
+  const paired=new Set();
+  const local=nodes.map((m,i)=>{
+   const before=part.slice(i?nodes[i-1].index+nodes[i-1][0].length:0,m.index+1);
+   const id=accessSections(before).at(-1);
+   return id&&id[0]===(m[1][0]==='R'?'H':'W')?id:null;
+  });
+  for(let i=1;i<nodes.length;i++){
+   const a=nodes[i-1],b=nodes[i];
+   const gap=part.slice(a.index+a[0].length,b.index+1);
+   if(!/(?:__\s*-\s*__|<[-=]+>|→|↔|^\s*-\s*$)/.test(gap))continue;
+   if(a[1][0]!==b[1][0])continue;
+   const pair=a[2]+' → '+b[2];
+   if(a[1]==='RAG'&&b[1]==='RAG')add('RAG_'+a[2]+'-'+b[2],pair);
+   for(const id of [local[i-1],local[i]])if(id)add(id,pair);
+   paired.add(i-1);paired.add(i);
+  }
+  nodes.forEach((node,i)=>{if(!paired.has(i)&&local[i])add(local[i],node[2])});
+  if(!nodes.length&&codes.length===1){
+   const site=part.match(/\bSITE\s*:\s*([A-Z0-9]{4,8})\b/);
+   if(site)add(codes[0],site[1]);
+  }
+ }
+ return links;
+}
+function accessType(code){return code.startsWith('RAG_')?'AGG':code.startsWith('H')?'IPRAN':'WDM Access'}
+function siteText(pairs){
+ return [...pairs].map(pair=>pair.split(' → ').map(siteLabel).join(' → ')).join(' / ')||'ไม่พบไซต์ใน Title';
+}
+function linkText(codes,links){
+ return codes.map(k=>(codes.length>1?k+': ':'')+siteText(links.get(k)||[])).join(' | ');
+}
 function accessLabel(codes){return [...new Set(codes.map(accessType))].join(' / ')}
 function accessSubset(rows,type){
  if(!type)return rows;
@@ -2894,7 +2946,8 @@ function dwdmRows(records,access=false){
   d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));
   const y=d.getUTCFullYear(),week=Math.ceil(((d-Date.UTC(y,0,1))/86400000+1)/7);
   const text=r[17].toUpperCase().replace(/[‐‑‒–—−]/g,'-').replace(/\s*-\s*/g,'-');
-  return [String(r[0]),id,r[17],access?accessSections(r[17]):[...new Set((text.match(pattern)||[]).map(v=>lookup.get(v)))],r[14][0],iso.slice(0,7),y+'-W'+String(week).padStart(2,'0')];
+  const links=access?accessLinks(r[17]):null;
+  return [String(r[0]),id,r[17],access?[...links.keys()]:[...new Set((text.match(pattern)||[]).map(v=>lookup.get(v)))],r[14][0],iso.slice(0,7),y+'-W'+String(week).padStart(2,'0'),links];
  });
 }
 </script>
@@ -2972,12 +3025,13 @@ function dwdmRows(records,access=false){
       get('monitor-heading').textContent=currentLink.textContent;
       get('dwdm-repair-title').textContent='แผนที่ตำแหน่งงาน '+title;
       monitor.querySelector('aside').setAttribute('aria-label','ตัวกรอง '+title);
-      get('section-info').textContent=access?'IPRAN = H123 · WDM Access = W123, W123_1 หรือ W123_1-2 · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
+      get('section-info').textContent=access?'IPRAN = H123 · WDM Access = W123, W123_1 หรือ W123_1-2 · AGG = RAG ถึง RAG · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
       monitor.classList.toggle('access-mode',access);
       setExport('dwdm',[]);
       get('dwdm-status').textContent='กำลังโหลดข้อมูลงาน '+title+' …';
       try{
         const records=await monthlyReady;
+        if(access)await loadAccessNames();
         if(revision!==generation||monitor.hidden)return;
         if(!datasets.has(mode))datasets.set(mode,access?accessData(records):[sectionList,dwdmRows(records)]);
         const [sectionData,jobData]=datasets.get(mode);
@@ -3035,21 +3089,25 @@ function dwdmRows(records,access=false){
     const query = normalized(search.value.trim());
     const titlePattern = titlePatterns[titleType.value];
     const selected = section.value;
-    filtered = jobs.filter(([jobYear, , title, sections, , jobMonth, jobWeek]) => {
+    filtered = jobs.filter(([jobYear, , title, sections, , jobMonth, jobWeek, links]) => {
       if (!matches(selectedMonths, monthNumber(jobMonth))) return false;
       if (year.value && jobYear !== year.value) return false;
       if (week.value && jobWeek !== week.value) return false;
       if (selected && !sections.includes(selected)) return false;
       const normalizedTitle = normalized(title);
-      return (!query || normalizedTitle.includes(query)) &&
+      return (!query || normalizedTitle.includes(query) || (links && normalized(sections.join(" ")+ " "+linkText(sections,links)).includes(query))) &&
         (!titlePattern || titlePattern.test(normalizedTitle));
     });
     if(activeMode==='access'&&selected)filtered=filtered.map(r=>[...r.slice(0,3),[selected],...r.slice(4)]);
     const counts = new Map();
     const emptyCounts = {fault: 0, plan: 0, total: 0};
-    for (const [, , , matches, priority] of filtered) {
+    for (const [, , , matches, priority,,,links] of filtered) {
       for (const name of new Set(matches)) {
         const count = counts.get(name) || {...emptyCounts};
+        if(links){
+          count.pairs??=new Set();
+          for(const pair of links.get(name)||[])count.pairs.add(pair);
+        }
         count.total++;
         if (priority === 'Critical' || priority === 'Major') count.fault++;
         if (priority === 'Minor') count.plan++;
@@ -3065,7 +3123,7 @@ function dwdmRows(records,access=false){
     get('dwdm-counts').replaceChildren(...(summary.length
       ? summary.map(([name, sheets, pairs]) => {
           const {fault, plan, total} = counts.get(name) || emptyCounts;
-          const tr = row(['', pairs.join(' / ') || '—', sheets.join(', '), format.format(fault), format.format(plan), format.format(total)]);
+          const tr = row(['', activeMode==='access'?siteText(counts.get(name)?.pairs||[]):pairs.join(' / ') || '—', sheets.join(', '), format.format(fault), format.format(plan), format.format(total)]);
           const link = document.createElement('button');
           link.type = 'button';
           link.textContent = name;
@@ -3097,8 +3155,8 @@ function dwdmRows(records,access=false){
     const start = page * pageSize;
     const rows = filtered.slice(start, start + pageSize);
     get('dwdm-jobs').replaceChildren(...(rows.length
-      ? rows.map(([jobYear, id, title, matches, priority]) => row([jobYear, id || '—', priority || '—', title, ...(activeMode==='access'?[accessLabel(matches)]:[]), matches.join(', ') || '—']))
-      : [row(['', '', '', 'ไม่พบงานตามตัวกรอง', ...(activeMode==='access'?['']:[]), ''])]));
+      ? rows.map(([jobYear, id, title, matches, priority,,,links]) => row([jobYear, id || '—', priority || '—', title, ...(activeMode==='access'?[accessLabel(matches)]:[]), matches.join(', ') || '—',...(links?[linkText(matches,links)]:[])]))
+      : [row(['', '', '', 'ไม่พบงานตามตัวกรอง', ...(activeMode==='access'?['','']:[]), ''])]));
     get('dwdm-page-number').textContent = rows.length
       ? `${format.format(start + 1)}–${format.format(start + rows.length)} / ${format.format(filtered.length)}`
       : '0 งาน';
@@ -3125,7 +3183,7 @@ function dwdmRows(records,access=false){
   function renderCharts({keepPriorityChart = false} = {}) {
     if (!filtered) return;
     const enabled=new Set([...monitor.querySelectorAll('.dwdm-priority-toggle:checked')].map(x=>x.value));
-    setExport('dwdm',filtered.filter(r=>enabled.size===3||enabled.has(r[4])).map(r=>[r[1],r[3].join(', ')]));
+    setExport('dwdm',filtered.filter(r=>enabled.size===3||enabled.has(r[4])).map(r=>[r[1],r[7]?{codes:r[3].join(', '),type:accessLabel(r[3]),sites:linkText(r[3],r[7])}:r[3].join(', ')]));
     const totals = [0, 0, 0];
     const weekly = granularity.value === 'week';
     const periodIndex = weekly ? 6 : 5;
