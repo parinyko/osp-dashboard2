@@ -1907,7 +1907,7 @@ def job_done_manifest():
     files = []
     for k, p in job_done_sources().items():
         try:
-            files.append(dict(key=k, name=p.name, version=job_done_version(p),
+            files.append(dict(key=k, name=p.name, version=job_done_version(p), size=p.stat().st_size,
                               modified=int(p.stat().st_mtime * 1000)))
         except FileNotFoundError:
             continue
@@ -1925,6 +1925,26 @@ def job_done_workbook():
     version = job_done_version(book)
     if request.args.get("version",version) != version:
         return jsonify(error="workbook_changed"), 409
+    if "offset" in request.args:
+        offset = request.args.get("offset", type=int)
+        size = book.stat().st_size
+        if offset is None or not 0 <= offset < size:
+            return jsonify(error="invalid_offset"), 416
+        length = min(2 * 1024 * 1024, size - offset)
+        try:
+            with book.open("rb") as handle:
+                handle.seek(offset)
+                block = handle.read(length)
+            if len(block) != length or job_done_version(book) != version:
+                return jsonify(error="workbook_changed"), 409
+        except FileNotFoundError:
+            return jsonify(error="workbook_changed"), 409
+        response = make_response(block)
+        response.headers["Content-Type"] = "application/octet-stream"
+        response.headers["Cache-Control"] = "private, no-store, no-transform"
+        response.headers["X-Block-Offset"] = str(offset)
+        response.headers["X-Block-Version"] = version
+        return response
     response = send_file(str(book), mimetype="application/octet-stream",
                          as_attachment=True, conditional=False)
     response.headers["Cache-Control"] = "private, no-store"
