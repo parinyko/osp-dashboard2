@@ -1864,6 +1864,32 @@ def st_line_report(data,stamp):
     return "\n".join(output+[bar])
 
 
+@app.route("/api/job_done/site_names")
+def job_done_site_names():
+    names = {}
+    try:
+        data = json.loads(nm.SITE_MASTER_FILE.read_text(encoding="utf-8-sig"))
+        for code, item in data.get("sites", {}).items():
+            if isinstance(item, dict) and item.get("name"):
+                names[str(code).strip().upper()] = str(item["name"]).strip()
+    except (OSError, ValueError, AttributeError):
+        app.logger.warning("Job Done: SITE_MASTER unavailable")
+    try:
+        with (Path(app.root_path) / "templates" / "site_to_site.html").open(encoding="utf-8") as stream:
+            for line in stream:
+                if "const baseLocations = new Map(" in line:
+                    pairs, _ = json.JSONDecoder().raw_decode(line.split("const baseLocations = new Map(",1)[1].lstrip())
+                    for code, row in pairs:
+                        if row and row[0]:
+                            names.setdefault(str(code).strip().upper(), str(row[0]).strip())
+                    break
+    except (OSError, ValueError, TypeError):
+        app.logger.warning("Job Done: site lookup fallback unavailable")
+    response = jsonify(names)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.route("/job_done")
 def job_done_dashboard():
     response = send_file("templates/job_done.html", mimetype="text/html")
