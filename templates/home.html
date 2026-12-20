@@ -337,9 +337,12 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 </section>
 
 <section class="panel zone-group-panel">
-  <div class="panel-head">
+  <div class="panel-head" style="flex-wrap:wrap">
     <div class="panel-title">Job แยก Zone · กลุ่มงาน · {{ label }}</div>
-    <div class="panel-note">EDS → FBB → MBB · แยก Critical / Major / Minor · นับชุดเดียวกับตารางรายชั่วโมง</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span id="zoneCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
+      <button id="copyZoneAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป Zone + Aging</button>
+    </div>
   </div>
   <div class="osp-age-wrap">
     <table class="osp-age-table zone-group-table">
@@ -560,6 +563,87 @@ document.addEventListener('DOMContentLoaded', function(){
 
   render('all');
 });
+</script>
+<script>
+(()=>{
+ const button=document.getElementById('copyZoneAging');
+ const msg=document.getElementById('zoneCopyStatus');
+ async function makeImage(){
+  if(document.fonts)await document.fonts.ready;
+  const panels=['.zone-group-panel','.osp-age-hours-panel'].map(s=>document.querySelector(s));
+  const tables=panels.map(p=>p.querySelector('table'));
+  const canvas=document.createElement('canvas'),W=1560,H=32;
+  const height=100+tables.reduce((a,t)=>a+56+t.rows.length*H,0);
+  canvas.width=W*2;canvas.height=height*2;
+  const c=canvas.getContext('2d');c.scale(2,2);
+  function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function label(s,x,y,w,size,bold,color,left=false){
+   c.font=(bold?'700 ':'400 ')+size+'px Arial, "Noto Sans Thai", Tahoma, sans-serif';
+   c.textBaseline='middle';c.textAlign=left?'left':'center';c.fillStyle=color;
+   c.fillText(s,left?x+12:x+w/2,y,w-18);
+  }
+  box(0,0,W,height,'#f2f6f0');
+  box(0,0,W,58,'#214d38');
+  label('Dashboard OSP BKK  ·  '+button.dataset.network,12,30,800,23,true,'white',true);
+  label(document.querySelector('.update').textContent.trim(),W-376,30,360,17,false,'white');
+  let top=69;
+  tables.forEach((table,i)=>{
+   const n=Array.from(table.rows[0].cells).reduce((a,v)=>a+v.colSpan,0);
+   const first=i?266:210, last=112;
+   const x=j=>j===0?16:j===n?W-16:16+first+Math.round((j-1)*(W-32-first-last)/(n-2));
+   label(panels[i].querySelector('.panel-title').textContent.trim(),6,top+20,1050,20,true,'#2b5926',true);
+   top+=44;
+   const occupied=Array(n).fill(0);
+   Array.from(table.rows).forEach((row,r)=>{
+    const head=row.parentElement.tagName==='THEAD',foot=row.parentElement.tagName==='TFOOT';
+    const group=row.matches('.zg-group,.aging-group-row');
+    const name=row.cells[0].textContent.replace('⊟','').trim();
+    let j=0;
+    for(const cell of row.cells){
+     while(occupied[j]>r)j++;
+     const end=j+cell.colSpan;
+     occupied.fill(r+cell.rowSpan,j,end);
+     const left=x(j),width=x(end)-left,h=H*cell.rowSpan,y=top+r*H;
+     const text=cell.innerText.replace(/\s+/g,' ').trim();
+     const priority=i&&j>0&&j<n-1?Math.floor((j-1)/5):-1;
+     let bg=foot?'#d9ead1':group?({EDS:'#f8d4d0',FBB:'#ffdab2',MBB:'#fff183'}[name]||'#e5f1da'):head?'#daeacf':r%2?'#f7faf6':'#fff';
+     let fg='#203c32';
+     if(priority>=0&&head){
+      bg=(r===0?['#d64242','#ffc846','#eeee57']:['#fde1df','#ffebcb','#faf8c5'])[priority];
+      if(!r&&!priority)fg='#fff';
+     }
+     if(j===n-1){bg=foot||head?'#bcddee':'#e0f0f9';fg='#194969'}
+     else if(!head&&!foot&&!group&&i&&j>0&&j%5===0)bg=['#ffe9e7','#fff1df','#fdfbd5'][priority];
+     if(!i&&!j&&!group)fg=({Critical:'#b32a33',Major:'#995407',Minor:'#807100'})[text]||fg;
+     box(left,y,width,h,bg);c.strokeStyle='#cdd9d2';c.strokeRect(left+.5,y+.5,width-1,h-1);
+     label(text,left,y+h/2+1,width,15,head||foot||group||j===n-1||(!i&&!j)||(i&&j>0&&j%5===0),fg,j===0);
+     j=end;
+    }
+   });
+   top+=table.rows.length*H+12;
+  });
+  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
+ }
+ button.addEventListener('click',async()=>{
+  button.disabled=true;msg.textContent='กำลังสร้างภาพ…';
+  const image=makeImage();
+  try{
+   try{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
+    msg.textContent='คัดลอกแล้ว วางด้วย Ctrl+V';
+   }catch{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(await image);
+    link.download='OSP_Zone_Aging_'+button.dataset.network+'.png';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    msg.textContent='คัดลอกไม่ได้ จึงดาวน์โหลด PNG แทน';
+   }
+  }catch{msg.textContent='สร้างภาพไม่ได้ กรุณาลองใหม่'}
+  finally{button.disabled=false}
+ });
+})();
+
 </script>
 </body>
 </html>
