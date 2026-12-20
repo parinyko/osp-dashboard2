@@ -340,6 +340,8 @@ def sort_by_team(out):
     out["_sort"] = out["Assign to"].fillna("").astype(str).str.strip().str.casefold().map(order).fillna(len(ASSIGN_ORDER))
     return out.sort_values(["_sort", "Assign to"], kind="stable").drop(columns="_sort")
 
+LAMP_TITLE_PATTERN = r"_L[1-8]|_R[0-9]+|RHUB"
+
 def prepare_all_jobs(df):
     """All Jobs page: every Sub System; Done(Not Leave) and jobs with no Priority dropped, like Job Monitor."""
     if df is None or df.empty or "Status" not in df.columns or "Assign to" not in df.columns:
@@ -355,7 +357,7 @@ def prepare_all_jobs(df):
                     "Issue Title", "Description", "ชื่อ Job", "Job Name", "รายละเอียด"):
             if key in out:
                 title = title.where(title.ne(""), out[key].fillna("").astype(str).str.strip())
-        lamp = title.str.contains(r"_L|RHUB", case=False, na=False)
+        lamp = title.str.contains(LAMP_TITLE_PATTERN, case=False, na=False)
         out.loc[radio & lamp, "Sub System"] = "Lamp Site"
     return sort_by_team(out)
 
@@ -1772,10 +1774,8 @@ def st_build(a,b,stamp,leads):
         add(age,bucket)
         title=r["Job Title"].upper()
         sub=r["Sub System"].strip() or "ไม่ระบุ"
-        if ((sub in ("Radio-OSP","Power","Radio-ISP") and "RHUB" in title) or
-            (sub=="Radio-OSP" and any(k in title for k in ("_L1","_L2","_L3","_L4","_L5","_L6","_L7","_L8","_R")))):
-            sub="Radio-OSP" if "VSWR" in title or "GNSS" in title else "Lamp"
-        if sub.casefold() in ("lamp","lamp site"):sub="Lamp Site"
+        if sub.casefold()=="radio-osp" and re.search(LAMP_TITLE_PATTERN,title):
+            sub="Lamp Site"
         add(subs,sub)
         matches=("DWDM" in title,
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
