@@ -168,7 +168,7 @@ main,section,.panel,.dwdm-panel,.repair-layout>div,.split>section,.dwdm-charts>s
 <body><div style="background:#123f34;color:white;padding:10px 3%;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font:14px system-ui"><a style="color:white" href="/">← หน้าหลัก</a><b>Job Done Dashboard</b><span role="status" id="monthlyState">กำลังอ่านข้อมูล Monthly Report…</span><button type="button" id="jdExport" disabled style="margin-left:auto;background:#e2f5be;color:#154532;font-weight:700;padding:8px 14px;border:0;border-radius:8px;cursor:pointer">↓ Export Excel</button><button id="jdReload" type="button" style="padding:6px 12px;border-radius:8px;border:0;cursor:pointer">โหลดข้อมูลล่าสุด</button></div>
 <header><div class="wrap hero"><div><div class="brand">OSP BKK</div><h1>OSP Subcauses for Improvement</h1><p>วิเคราะห์งานตาม SUBCAUSE2 และ SUBSYSTEM</p></div></div></header>
 <style>
-#dwdm.access-mode .section-summary tr > :is(:nth-child(2),:nth-child(3)){display:none}
+#dwdm.access-mode .section-summary tr > :nth-child(2),#dwdm:not(.access-mode) .access-only{display:none!important}
 .dwdm-nav {display:flex;gap:.5rem;flex-wrap:wrap;padding-block:12px}
 .dwdm-nav a, #dwdm button {border:1px solid #cbe1d4;border-radius:8px;padding:.55rem .8rem;background:white;color:#195131;text-decoration:none;cursor:pointer}
 .dwdm-nav a[aria-current] {background:#195131;color:white;border-color:#195131}
@@ -556,6 +556,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
         <option value="optic-los">OPTIC LOS</option>
         <option value="high-loss">High loss</option>
       </select></label>
+      <label class="access-only">ประเภทเครือข่าย <select id="access-type"><option value="">ทั้งหมด</option><option value="IPRAN">IPRAN</option><option value="WDM Access">WDM Access</option></select></label>
       <label>Section Name <select id="dwdm-section"><option value="">ทุก Section</option></select></label>
       <label>ปี <select id="dwdm-year"><option value="">ทุกปี</option><option>2025</option><option>2026</option></select></label>
       <label>เดือน <select id="dwdm-month"><option value="">ทุกเดือน</option></select></label>
@@ -599,14 +600,14 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
     <div class="dwdm-chart-head"><h3>จำนวนงานตาม Section Name</h3><label>เรียงตาม <select id="dwdm-section-sort"><option value="total:desc">จำนวนรวม มากไปน้อย</option><option value="total:asc">จำนวนรวม น้อยไปมาก</option><option value="fault:desc">Fault มากไปน้อย</option><option value="fault:asc">Fault น้อยไปมาก</option><option value="plan:desc">Plan มากไปน้อย</option><option value="plan:asc">Plan น้อยไปมาก</option></select></label></div>
     <p id="section-info">จับคู่รหัส Section Name จากทุกชีตกับรหัสที่ปรากฏใน TITLE โดยตรง งานเดียวอาจอยู่ได้หลาย Section</p>
     <div class="dwdm-scroll"><table class="section-summary">
-      <thead><tr><th scope="col">Section Name</th><th scope="col">Site to Site</th><th scope="col">Equipment</th><th scope="col">Fault</th><th scope="col">Plan</th><th scope="col">จำนวนรวม</th></tr></thead>
+      <thead><tr><th scope="col">Section Name</th><th scope="col">Site to Site</th><th id="section-equipment" scope="col">Equipment</th><th scope="col">Fault</th><th scope="col">Plan</th><th scope="col">จำนวนรวม</th></tr></thead>
       <tbody id="dwdm-counts"></tbody>
     </table></div>
   </section>
   <section class="dwdm-panel">
     <h3>รายการงาน · Data Job Done 2025–2026</h3>
     <div class="dwdm-scroll"><table>
-      <thead><tr><th scope="col">ปี</th><th scope="col">JB_ID</th><th scope="col">Priority</th><th scope="col">TITLE</th><th scope="col">Section Name ที่ตรง</th></tr></thead>
+      <thead><tr><th scope="col">ปี</th><th scope="col">JB_ID</th><th scope="col">Priority</th><th scope="col">TITLE</th><th scope="col" class="access-only">ประเภทเครือข่าย</th><th scope="col">Section Name ที่ตรง</th></tr></thead>
       <tbody id="dwdm-jobs"></tbody>
     </table></div>
     <div class="dwdm-pages">
@@ -1129,6 +1130,7 @@ function writeDetails({sources,selection,page}){
  for(const source of sources)for(const tab of source.tabs)tab.headers.forEach(add);
  const headers=[...columns.values(),'Source File'];
  if(page==='DWDM'||page==='WDM_IPRAN_Access')headers.push(page==='DWDM'?'DWDM Section Name':'Section Name');
+ if(page==='WDM_IPRAN_Access')headers.push('Network Type');
  const letters=n=>n<26?String.fromCharCode(65+n):letters(Math.floor(n/26)-1)+letters(n%26);
  const cols=headers.map((h,i)=>({key:norm(h),letter:letters(i),width:/TITLE|REMARK|SOLUTION|TASKDESC|^REPORT$/.test(norm(h))?55:Math.min(44,Math.max(23,h.length+6))}));
  const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1161,6 +1163,7 @@ function writeDetails({sources,selection,page}){
        idx.forEach((j,i)=>{values[j]=row[i]});
        values[columns.size]=name;
        if(page==='DWDM'||page==='WDM_IPRAN_Access')values[columns.size+1]=selected.get(key);
+       if(page==='WDM_IPRAN_Access')values[columns.size+2]=[...new Set(selected.get(key).split(', ').map(c=>c.startsWith('H')?'IPRAN':'WDM Access'))].join(' / ');
        emit(values,date1904);
      }
    }
@@ -2868,10 +2871,19 @@ function accessSections(title){
  const pattern=/(?:^|[^A-Z0-9])((?:H\d{3}|W\d{3}(?:_\d+(?:-\d+)?)?))(?![A-Z0-9])/g;
  return [...new Set(Array.from(text.matchAll(pattern),m=>m[1]))];
 }
+function accessType(code){return code.startsWith('H')?'IPRAN':'WDM Access'}
+function accessLabel(codes){return [...new Set(codes.map(accessType))].join(' / ')}
+function accessSubset(rows,type){
+ if(!type)return rows;
+ return rows.map(r=>{
+  const codes=r[3].filter(c=>accessType(c)===type);
+  return codes.length?[...r.slice(0,3),codes,...r.slice(4)]:null;
+ }).filter(Boolean);
+}
 function accessData(records){
  const rows=dwdmRows(records,true).filter(r=>r[3].length);
  const codes=[...new Set(rows.flatMap(r=>r[3]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
- return [codes.map(code=>[code,[],[]]),rows];
+ return [codes.map(code=>[code,[accessType(code)],[]]),rows];
 }
 function dwdmRows(records,access=false){
  const lookup=new Map(sectionList.map(([name])=>[name.toUpperCase(),name]));
@@ -2900,6 +2912,16 @@ function dwdmRows(records,access=false){
   ];
   const search = get('dwdm-search');
   const section = get('dwdm-section');
+  const accessSelect=get('access-type');
+  function applyAccessType(){
+    const [allSections,records]=datasets.get('access');
+    const type=accessSelect.value;
+    sections=allSections.filter(([code])=>!type||accessType(code)===type);
+    periodJobs=jobs=accessSubset(records,type);
+    section.replaceChildren(new Option('ทุก Section',''));
+    for(const [code] of sections)section.add(new Option(code,code));
+    section.value='';
+  }
   const titleType = get('dwdm-title-type');
   const titlePatterns = {
     'optic-los': /\bOPTIC[\s-]*LOS\b/,
@@ -2920,7 +2942,7 @@ function dwdmRows(records,access=false){
   const originalInfo=get('section-info').textContent;
   let activeMode='',generation=0;
   function saveFilters(){
-    return {q:search.value,type:titleType.value,section:section.value,year:year.value,
+    return {network:accessSelect.value,q:search.value,type:titleType.value,section:section.value,year:year.value,
       months:[...selectedMonths],week:week.value,granularity:granularity.value,
       sort:get('dwdm-section-sort').value,priorities:[...monitor.querySelectorAll('.dwdm-priority-toggle')].map(n=>n.checked)};
   }
@@ -2950,7 +2972,7 @@ function dwdmRows(records,access=false){
       get('monitor-heading').textContent=currentLink.textContent;
       get('dwdm-repair-title').textContent='แผนที่ตำแหน่งงาน '+title;
       monitor.querySelector('aside').setAttribute('aria-label','ตัวกรอง '+title);
-      get('section-info').textContent=access?'Section Name จาก TITLE เช่น H123, W123, W123_1 หรือ W123_1-2 · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
+      get('section-info').textContent=access?'IPRAN = H123 · WDM Access = W123, W123_1 หรือ W123_1-2 · งานเดียวอาจอยู่ได้หลาย Section แต่ยอดรวมจะนับครั้งเดียว':originalInfo;
       monitor.classList.toggle('access-mode',access);
       setExport('dwdm',[]);
       get('dwdm-status').textContent='กำลังโหลดข้อมูลงาน '+title+' …';
@@ -2964,6 +2986,9 @@ function dwdmRows(records,access=false){
         jobs=periodJobs.filter(job=>job[3].length>0);
         section.replaceChildren(new Option('ทุก Section',''));
         for(const [name,sheets] of sections)section.add(new Option(access?name:name+' · '+sheets.join(', '),name));
+        get('section-equipment').textContent=access?'ประเภทเครือข่าย':'Equipment';
+        accessSelect.value=filters.get(mode)?.network||'';
+        if(access)applyAccessType();
         restoreFilters(filters.get(mode));
         activeMode=mode;
         update();
@@ -3019,6 +3044,7 @@ function dwdmRows(records,access=false){
       return (!query || normalizedTitle.includes(query)) &&
         (!titlePattern || titlePattern.test(normalizedTitle));
     });
+    if(activeMode==='access'&&selected)filtered=filtered.map(r=>[...r.slice(0,3),[selected],...r.slice(4)]);
     const counts = new Map();
     const emptyCounts = {fault: 0, plan: 0, total: 0};
     for (const [, , , matches, priority] of filtered) {
@@ -3071,8 +3097,8 @@ function dwdmRows(records,access=false){
     const start = page * pageSize;
     const rows = filtered.slice(start, start + pageSize);
     get('dwdm-jobs').replaceChildren(...(rows.length
-      ? rows.map(([jobYear, id, title, matches, priority]) => row([jobYear, id || '—', priority || '—', title, matches.join(', ') || '—']))
-      : [row(['', '', '', 'ไม่พบงานตามตัวกรอง', ''])]));
+      ? rows.map(([jobYear, id, title, matches, priority]) => row([jobYear, id || '—', priority || '—', title, ...(activeMode==='access'?[accessLabel(matches)]:[]), matches.join(', ') || '—']))
+      : [row(['', '', '', 'ไม่พบงานตามตัวกรอง', ...(activeMode==='access'?['']:[]), ''])]));
     get('dwdm-page-number').textContent = rows.length
       ? `${format.format(start + 1)}–${format.format(start + rows.length)} / ${format.format(filtered.length)}`
       : '0 งาน';
@@ -3211,6 +3237,10 @@ function dwdmRows(records,access=false){
   }
   get('dwdm-daily-month').addEventListener('change',renderDaily);
 
+  accessSelect.addEventListener('change',()=>{
+    if(activeMode!=='access')return;
+    applyAccessType();refreshPeriods();update();
+  });
   titleType.addEventListener('change', update);
   search.addEventListener('input', update);
   section.addEventListener('change', update);
@@ -3221,6 +3251,7 @@ function dwdmRows(records,access=false){
   monitor.querySelectorAll('.dwdm-priority-toggle').forEach(input => input.addEventListener('change', () => renderCharts()));
   get('dwdm-section-sort').addEventListener('change', () => update({keepPriorityChart:true}));
   get('dwdm-clear').addEventListener('click', () => {
+    if(activeMode==='access'){accessSelect.value='';applyAccessType()}
     search.value = titleType.value = section.value = year.value = month.value = week.value = '';
     monitor.querySelectorAll('.dwdm-priority-toggle').forEach(input => input.checked = true);
     get('dwdm-section-sort').value = 'total:desc';
