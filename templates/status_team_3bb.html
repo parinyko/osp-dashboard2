@@ -29,7 +29,22 @@
  window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
 })();
 </script>
-<style>
+<script>
+(()=>{
+ const root=document.documentElement,key='osp.statusTeam.menuClosed';
+ try{root.classList.toggle('menuClosed',localStorage.getItem(key)==='1')}catch{}
+ document.addEventListener('DOMContentLoaded',()=>{
+  const open=document.getElementById('openMenu'),close=document.getElementById('closeMenu');
+  function setClosed(value){
+   root.classList.toggle('menuClosed',value);
+   try{localStorage.setItem(key,value?'1':'0')}catch{}
+   (value?open:close).focus({preventScroll:true});
+  }
+  open.onclick=()=>setClosed(false);
+  close.onclick=()=>setClosed(true);
+ });
+})();
+</script><style>
 *{box-sizing:border-box}
 html,body{
   margin:0;
@@ -366,10 +381,47 @@ html[data-team-theme=night] #staffTable tr.offline .pill,html[data-team-theme=ni
 html[data-team-theme=night] :is(.tableFoot,.mintSide hr){border-color:var(--edge)}
 html[data-team-theme=night] :is(#error,#err){color:#ffacac}
 html[data-team-theme=night] .flash{background:#4c3920;color:#ffdd9b}
+
+body .rail{background:white;border:1px solid var(--edge);margin:12px 0 0 10px;border-radius:16px;align-self:start;height:auto;max-height:calc(100dvh - 24px);overflow:auto;padding:10px;position:sticky;top:12px}
+.rail .menuTitle{display:flex;align-items:center;justify-content:space-between;padding:0 4px 8px 9px;color:#36532a;font-size:17px}
+.rail nav{margin:0;gap:5px}
+.rail a{background:#f5f9f0;border:1px solid transparent;padding:6px 8px;gap:9px;font-size:14px;border-radius:10px}
+.rail a:before{display:none}
+.rail a:after{content:'›';margin-left:auto;font-size:20px}
+.rail a svg{width:32px;height:32px;flex:none;border-radius:9px;padding:5px;color:#55851f;background:#eaf5dc;border:1px solid #d6e9c0}
+body .rail a[aria-current]{color:#065e43;background:#dcf5e6;border-color:#90d0ab}
+.rail a[aria-current] svg{background:#087857;color:white;border-color:#087857}
+button.menuKey{background:transparent;border:1px solid transparent;border-radius:8px;color:#315a31;line-height:1;font-size:21px;padding:6px 8px;cursor:pointer}
+button.menuKey:hover{border-color:#7db896}
+#openMenu{display:none;background:white;border-color:var(--edge);flex:none}
+html.menuClosed .rail{display:none}
+html.menuClosed #openMenu{display:inline-block}
+html.menuClosed .mintMain{max-width:none}
+html.menuClosed .panel .table-wrap{width:100%;max-width:none}
+html.menuClosed .panel table{width:100%;max-width:none}
+@media(min-width:1331px){
+ html.menuClosed body{grid-template-columns:minmax(0,1fr) 13%}
+ html.menuClosed .mintMain{padding-inline-start:12px}
+}
+@media(min-width:1331px) and (max-width:1550px){
+ html.menuClosed body{grid-template-columns:minmax(0,1fr) 184px}
+ .rail a{font-size:12px;gap:4px;padding:5px 3px}
+ .rail a svg{width:26px;height:26px;padding:3px}
+}
+@media(max-width:1330px){
+ body .rail{position:static;margin:0;padding:6px;gap:6px}
+ .rail .menuTitle{padding:0}
+ .rail a{padding:3px 6px;font-size:13px}
+ html.menuClosed .panel .table-wrap{height:calc(100dvh - 210px)}
+}
+html[data-team-theme=night] .rail .menuTitle,html[data-team-theme=night] button.menuKey{color:#ddf3de}
+html[data-team-theme=night] .rail a,html[data-team-theme=night] #openMenu{background:#1c3735;color:#ddf3de}
+html[data-team-theme=night] .rail a:hover{background:#235448}
+html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:white}
+html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style></head><body class="hideStaff">
-<aside class="rail"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V12 M12 21V7 M20 21V2" stroke="white" stroke-width="4"/></svg>OSP BKK</div><small>เมนูหลัก</small><nav aria-label="เมนูหลัก">
-<a href="/">หน้าแรก</a><a href="/dashboard">Status Team AIS</a><a href="/status_team_3bb" aria-current="page">Status Team 3BB</a><a href="/job_monitor">Job Monitor</a><a href="/all_jobs?network=all">All Jobs</a></nav></aside>
-<main class="mintMain"><div class="st-tools"><div><h1>Status Team 3BB</h1><div class="date">อัปเดต {{ updated or '—' }}</div></div>
+<aside id="teamNav" class="rail"><div class="menuTitle"><b>เมนูหลัก</b><button type="button" id="closeMenu" class="menuKey" aria-controls="teamNav" aria-label="ซ่อนเมนูและขยายตาราง" title="ซ่อนเมนูและขยายตาราง">☰</button></div><nav aria-label="เมนูหลัก"><a href="/"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2 11L12 2l10 9 M5 9v12h5v-7h4v7h5V9"/></svg>หน้าแรก</a><a href="/dashboard"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team AIS</a><a href="/status_team_3bb" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team 3BB</a><a href="/job_monitor"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 5h1 M8 5h13 M3 12h1 M8 12h13 M3 19h1 M8 19h13"/></svg>Job Monitor</a><a href="/all_jobs?network=all"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z"/></svg>All Jobs</a></nav></aside>
+<main class="mintMain"><div class="st-tools"><div><button type="button" id="openMenu" class="menuKey" aria-controls="teamNav" aria-label="เปิดเมนูหลัก" title="เปิดเมนูหลัก">☰</button><h1>Status Team 3BB</h1><div class="date">อัปเดต {{ updated or '—' }}</div></div>
   <span class="st-grow"></span>{% if work.unmatched %}<button class="unmatched" type="button" onclick="document.getElementById('jobIssues').showModal()">งานที่จับคู่ไม่ได้ {{ work.unmatched|length }} งาน ›</button>{% endif %}
   <button id="themeSwitch" type="button">☾ กลางคืน</button><span class="st-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
     <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
