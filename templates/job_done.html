@@ -545,6 +545,41 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
     </table>
   </div>
 </section>
+<section class="panel" id="byday" aria-labelledby="byday-title">
+<style>
+#byday{margin:0 0 16px}
+#byday .bdline,#bdmonths{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#byday .bdline{justify-content:space-between}
+#byday button{background:white;color:#174737;border:1px solid #ccded5;border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+#byday button:hover,#byday button:focus-visible{border-color:#276d53}
+#byday button[aria-pressed=true]{color:white;background:#184e40}
+#bdmonths{margin:14px 0}
+#bdmonths button{flex:auto;white-space:nowrap}
+#byday i{display:inline-block;width:12px;height:12px;border:1px solid #fff9;border-radius:50%;margin-right:5px;vertical-align:middle}
+#bdsummary{font-weight:700;color:#164b39;background:#e8f5ed;padding:7px 11px;border-radius:8px}
+#byday .bdlayout{display:grid;grid-template-columns:minmax(0,7fr) minmax(295px,3fr);gap:12px}
+#bdmap{height:530px;position:relative;background:#edf4ef;border-radius:10px;overflow:hidden}
+#bdmap button{padding:0;border:0}
+#bdmap canvas{max-width:none}
+#bdside{min-width:0;height:530px;border:1px solid #dae8df;border-radius:10px;overflow:auto}
+#bdside .bdtop{background:#194d40;color:white;padding:12px;position:sticky;top:0;z-index:1}
+#bdside article{padding:11px 13px;border-bottom:1px solid #deebe2;line-height:1.65;overflow-wrap:anywhere;font-size:13px}
+#bdside small{display:block;font-size:12px;color:#597268}
+#bdside button.bdpick{width:100%;display:flex;justify-content:space-between;border:0;border-radius:0;text-align:left;border-bottom:1px solid #dae8df;padding:10px}
+#bdside .bdpick:hover{background:#eef8f2}
+#bdside select{max-width:100%;width:100%;margin-top:6px;color:#173d31}
+#bdside .bdpriority{padding:1px 6px;background:#edf2fa;border-radius:5px;font-size:12px}
+#bdside .bdpriority[data-p=Critical]{color:#a72530;background:#ffe5e6}
+#bdside .bdpriority[data-p=Major]{color:#904b08;background:#fff0d8}
+@media(max-width:900px){#byday .bdlayout{grid-template-columns:1fr}#bdmap,#bdside{height:380px}}
+</style>
+<div class="bdline"><h2 id="byday-title">แผนที่งานซ่อมรายเดือน</h2><span id="bdsummary" role="status"></span></div>
+<p class="hint">รวม Job ID ในช่อง 100 × 100 เมตรตามวันที่ REPORT_DATE · สีแสดงเดือน ตัวเลขแสดงจำนวนงาน · ซูมเพื่อแยกจุดหรือคลิกเพื่อดูรายการ</p>
+<div id="bdmonths" aria-label="กรองเดือนเฉพาะแผนที่นี้"></div>
+<div class="bdline" style="margin-bottom:9px"><span class="hint" id="bdnote"></span><button type="button" id="bdfit">แสดงทุกจุดที่เลือก</button></div>
+<div class="bdlayout"><div id="bdmap" aria-label="แผนที่รายวัน"></div><div id="bdside"></div></div>
+<p class="hint" id="bdmsg" role="status"></p>
+</section>
 </div></div></main>
 <main class="wrap" id="dwdm" hidden>
   <h2 id="monitor-heading">DWDM Fault Monitoring</h2>
@@ -1982,6 +2017,138 @@ function createRepairMapView(prefix = '', autoFit = false) {
     }
   };
 }
+function groupRepairDays(rows){
+ const cells=new Map();
+ let skipped=0;
+ for(const row of rows){
+   const [,month,,,,,id,lat,lng,date]=row;
+   if(!date || !id || !isRepairCoordinate(lat,lng) || !(month>=1 && month<=12)){skipped++;continue}
+   const [x,y]=repairGridPosition(lng,lat,100),key=x+','+y;
+   if(!cells.has(key))cells.set(key,new Map());
+   const days=cells.get(key);
+   if(!days.has(date))days.set(date,{date,month,x,y,key,jobs:new Map()});
+   days.get(date).jobs.set(id,row);
+ }
+ const groups=[];
+ for(const days of cells.values()){
+   const daily=[...days.values()].sort((a,b)=>b.date.split('/').reverse().join('').localeCompare(a.date.split('/').reverse().join('')));
+   const n=Math.ceil(Math.sqrt(daily.length));
+   daily.forEach((g,i)=>{
+     const col=i%n, line=Math.floor(i/n), width=Math.min(n,daily.length-line*n);
+     g.point=repairGridLngLat(g.x+.5+(col-(width-1)/2)*.84/n,g.y+.5+(line-(Math.ceil(daily.length/n)-1)/2)*.84/n,100);
+     groups.push(g);
+   });
+ }
+ return {groups:groups.sort((a,b)=>b.jobs.size-a.jobs.size||b.date.split('/').reverse().join('').localeCompare(a.date.split('/').reverse().join(''))),skipped};
+}
+const monthlyRepair=(()=>{
+ const colors='2655bd 8537b6 c32e82 b62c34 cb5400 997000 5c8215 118355 007f85 0076b6 5340ce 724631'.split(' ').map(c=>'#'+c);
+ const names='ทุกเดือน ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ');
+ const side=byId('bdside'),mapBox=byId('bdmap'),legend=byId('bdmonths');
+ let map,ready=false,started=false,active=0,page=0,all=[],visible=[],skipped=0,source,lookup=new Map();
+ const dot=m=>{const d=el('i');d.style.background=colors[m-1];return d};
+ function button(label,fn,cls=''){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b}
+ function coords(g){const [lng,lat]=repairGridLngLat(g.x+.5,g.y+.5,100);return lat.toFixed(5)+', '+lng.toFixed(5)}
+ function mark(i){if(ready)map.setFilter('day-ring',['==',['get','idx'],i])}
+ function list(){
+   mark(-1);
+   const head=el('div','bdtop bdline'),pages=Math.ceil(visible.length/40);
+   head.append(el('b','','วันที่ · จุดกึ่งกลางช่อง'),el('span','','งาน'));
+   side.replaceChildren(head);
+   if(!pages)side.append(el('article','','ไม่พบงานที่มีพิกัดในช่วงที่เลือก'));
+   for(let i=page*40;i<Math.min(visible.length,page*40+40);i++){
+     const g=visible[i],b=button('',()=>detail(i,true),'bdpick'),text=el('span');
+     text.append(dot(g.month),g.date,el('small','',coords(g)));
+     b.append(text,el('b','',fmt(g.jobs.size)));side.append(b);
+   }
+   if(pages>1){
+     const nav=el('article','bdline'),prev=button('ก่อนหน้า',()=>{page--;list()}),next=button('ถัดไป',()=>{page++;list()});
+     prev.disabled=!page;next.disabled=page+1>=pages;nav.append(prev,(page+1)+' / '+pages,next);side.append(nav);
+   }
+   side.scrollTop=0;
+ }
+ function detail(i,focus,near=[]){
+   const g=visible[i];if(!g)return;
+   page=Math.floor(i/40);mark(i);
+   if(focus&&ready)map.easeTo({center:g.point,zoom:Math.max(17,map.getZoom()),duration:400});
+   const header=el('div','bdtop'),line=el('div','bdline'),name=el('b');
+   name.append(dot(g.month),g.date+' · '+fmt(g.jobs.size)+' งาน');
+   line.append(name,button('ทุกจุด',list));header.append(line,el('div','','กลางช่อง '+coords(g)));
+   const options=new Set([...lookup.get(g.key),...near]);
+   if(options.size>1){
+     const sel=el('select');sel.setAttribute('aria-label','เลือกวันหรือจุดที่ซ้อนกัน');
+     for(const j of options){const d=visible[j];if(d)sel.add(new Option(d.date+' · '+d.jobs.size+' งาน'+(g.key!==d.key?' · '+coords(d):''),j))}
+     sel.value=i;sel.onchange=()=>detail(+sel.value,true,near);header.append(sel);
+   }
+   side.replaceChildren(header);
+   for(const row of g.jobs.values()){
+     const item=el('article'),top=el('div','bdline'),priority=el('b','bdpriority',row[16]?.priority||'–');
+     priority.dataset.p=priority.textContent;
+     top.append(el('b','',row[6]),priority);
+     item.append(top,el('div','',row[3]+' · '+(row[5]||'–')),el('small','',row[13]+' · '+row[2]),el('small','','ทีม '+row[15]+' · '+row[10]),el('small','','Solution '+row[11]+' · '+row[12]));
+     side.append(item);
+   }
+   side.scrollTop=0;
+ }
+ function fit(){
+   if(!ready||!visible.length)return;
+   const b=new maplibregl.LngLatBounds();
+   for(const g of visible)b.extend(g.point);
+   map.fitBounds(b,{padding:36,maxZoom:17,duration:0});
+ }
+ function refresh(){
+   visible=all.filter(g=>!active||g.month===active);page=0;lookup=new Map();
+   const counts=Array(13).fill(0);
+   for(const g of all){counts[0]+=g.jobs.size;counts[g.month]+=g.jobs.size}
+   [...legend.children].forEach((b,m)=>{b.setAttribute('aria-pressed',String(active===m));b.title=names[m]+' · '+fmt(counts[m])+' งาน'});
+   source={type:'FeatureCollection',features:visible.map((g,i)=>{
+     if(!lookup.has(g.key))lookup.set(g.key,[]);
+     lookup.get(g.key).push(i);
+     return {type:'Feature',geometry:{type:'Point',coordinates:g.point},properties:{idx:i,c:colors[g.month-1],n:g.jobs.size}};
+   })};
+   byId('bdsummary').textContent=fmt(counts[active])+' งาน · '+fmt(visible.length)+' จุด · '+fmt(lookup.size)+' ช่อง';
+   byId('bdnote').textContent='ใช้ตัวกรองหลักของหน้า · เดือนที่เลือกมีผลเฉพาะแผนที่นี้'+(skipped?' · ข้าม '+fmt(skipped)+' งานที่ข้อมูลไม่ครบ':'');
+   if(ready){map.getSource('day-jobs').setData(source);fit()}
+   list();
+ }
+ async function start(){
+   if(started||!source)return;
+   started=true;
+   const message=byId('bdmsg');
+   message.textContent='กำลังโหลดแผนที่…';
+   try{
+     if(!window.maplibregl)await loadRepairMapLibrary();
+     map=new maplibregl.Map({container:mapBox,style:'https://tiles.openfreemap.org/styles/positron',center:[100.53,13.75],zoom:10,maxZoom:22});
+     map.addControl(new maplibregl.NavigationControl());
+     map.addControl(new maplibregl.ScaleControl({unit:'metric'}));
+     map.on('error',()=>{if(!ready)message.textContent='โหลดพื้นหลังไม่สำเร็จ เลือกดูงานจากรายการได้'});
+     map.on('load',()=>{
+       map.addSource('day-jobs',{type:'geojson',data:source});
+       const radius=['interpolate',['linear'],['zoom'],8,3,12,5,15,11,18,15];
+       map.addLayer({id:'day-dots',type:'circle',source:'day-jobs',paint:{'circle-radius':radius,'circle-color':['get','c'],'circle-stroke-width':1,'circle-stroke-color':'#ffffff'}});
+       map.addLayer({id:'day-ring',type:'circle',source:'day-jobs',filter:['==',['get','idx'],-1],paint:{'circle-radius':radius,'circle-opacity':0,'circle-stroke-width':3,'circle-stroke-color':'#162d26'}});
+       const font=map.getStyle().layers.find(l=>l.type==='symbol'&&typeof l.layout?.['text-font']?.[0]==='string'&&l.layout['text-font'].length===1)?.layout['text-font']||['Noto Sans Regular'];
+       map.addLayer({id:'day-label',type:'symbol',source:'day-jobs',minzoom:13,layout:{'text-field':['to-string',['get','n']],'text-font':font,'text-size':12,'text-padding':3},paint:{'text-color':'#ffffff','text-halo-color':'#00000055','text-halo-width':1}});
+       ready=true;fit();message.textContent='ตัวเลขแสดงเมื่อซูมเข้า · จุดต่างวันในช่องเดียวกันขยับแยกกันภายในช่อง';
+       map.on('mouseenter','day-dots',()=>map.getCanvas().style.cursor='pointer');
+       map.on('mouseleave','day-dots',()=>map.getCanvas().style.cursor='');
+       map.on('click','day-dots',e=>{
+         const ids=e.features.map(f=>Number(f.properties.idx)).filter(i=>visible[i]);
+         if(ids.length)detail(ids[0],true,ids);
+       });
+     });
+     new ResizeObserver(()=>map.resize()).observe(mapBox);
+   }catch{message.textContent='ไม่สามารถเปิดแผนที่ได้ เลือกดูงานจากรายการได้'}
+ }
+ names.forEach((name,m)=>{const b=button(name,()=>{active=m;refresh()});if(m)b.prepend(dot(m));legend.append(b)});
+ byId('bdfit').onclick=fit;
+ let seen=false,pending;
+ const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){seen=true;observer.disconnect();if(pending)update(pending);start()}},{rootMargin:'400px'});
+ observer.observe(mapBox);
+ function update(rows){pending=null;const data=groupRepairDays(rows);all=data.groups;skipped=data.skipped;refresh()}
+ return {draw(rows){if(!seen){pending=rows;return}update(rows);start()},reset(){active=0}};
+})();
+
 const repairView = createRepairMapView();
 const dwdmRepairView = createRepairMapView('dwdm-', true);
 
@@ -2437,6 +2604,7 @@ function render() {
   const comparison = monthRows.filter(row=>(row[0]===2025 || row[0]===2026) && causeMatch(row) && systemMatch(row) && wfmMatch(row));
   drawYearBars(comparison.filter(row=>matches(year,String(row[0]))),year);
   drawMonthlyLines(filterByCause(comparison,multiValues('monthly-cause')),month,year);
+  monthlyRepair.draw(selected);
   repairView.draw(filterByCause(selected,multiValues('repair-cause')));
   window.ospAreaFilter?.update(unfilteredAreaRows.filter(row=>matches(year,String(row[0])) && causeMatch(row) && systemMatch(row) && wfmMatch(row)));
 }
@@ -2451,6 +2619,7 @@ byId('reset').onclick = ()=>{
     values.clear();
     syncMultiField(id);
   }
+  monthlyRepair.reset();
   repairView.clearDistricts();
   window.ospAreaFilter?.clear();
   byId('site').value = '';
