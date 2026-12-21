@@ -270,7 +270,7 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <button type="button" class="side-toggle" aria-controls="side-links" aria-expanded="true"><span id="main-menu">เมนูหลัก</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
 <nav id="side-links" aria-label="เมนู Dashboard">
 <section class="nav dashboard-menu" aria-labelledby="main-menu">
-<a class="nav-card" href="/dashboard" title="Status Team — สถานะทีม จำนวนงาน และข้อมูลติดต่อ"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team</div></div></a>
+<a class="nav-card" href="/dashboard" title="Status Team AIS — สถานะทีม จำนวนงาน และข้อมูลติดต่อ"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team AIS</div></div></a>
 <a class="nav-card" href="/status_team_3bb" title="Status Team 3BB — ทีมและงาน 3BB"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team 3BB</div></div></a>
 <a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div></div></a>
 <a class="nav-card" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div></div></a>
@@ -322,16 +322,16 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 {% for key,name,num in tabs %}
 <a href="/?network={{ key }}" {% if network == key %}aria-current="page"{% endif %}>{{ name }} <b>{{ num }}</b></a>
 {% endfor %}
-</nav><div class="osp-hdr-right"><div class="update">Last Update: <b>{{ last_update or '-' }}</b></div>{% include "_user_bar.html" %}</div></div></header>
+</nav><div class="osp-hdr-right"><div class="update">อัปเดต <b>{{ last_update or '-' }}</b><br>อัปโหลด Excel โดย <b>{{ uploaded_by|default('ไม่ระบุ',true)|e }}</b></div><button class="hctl" id="homeTheme" type="button">☾ กลางคืน</button><button class="hctl" type="button" id="reloadHome">↻ รีเฟรช</button>{% include "_user_bar.html" %}</div></div></header>
 
 <section class="cards">
-<div class="card total"><div class="label">Total Jobs</div><div class="value">{{ total_jobs }}</div></div>
-<div class="card critical"><div class="label">Critical</div><div class="value">{{ total_critical }}</div></div>
-<div class="card major"><div class="label">Major</div><div class="value">{{ total_major }}</div></div>
-<div class="card minor"><div class="label">Minor</div><div class="value">{{ total_minor }}</div></div>
+{% set parts=[('critical','Critical',total_critical,'#ec6678'),('major','Major',total_major,'#f2a447'),('minor','Minor',total_minor,'#e6cc43')] %}
+<div class="card total"><div class="label">Total Jobs</div><span class="pct">{{ label }}</span><div class="value">{{ total_jobs }}</div><div class="jobbar">{% for k,v,n,c in parts %}<i style="width:{{ n*100/total_jobs if total_jobs else 0 }}%;background:{{ c }}"></i>{% endfor %}</div></div>
+{% for k,v,n,c in parts %}
+{% set percent=n*100/total_jobs if total_jobs else 0 %}
+<div class="card {{ k }}"><div class="label">{{ v }}</div><span class="pct">{{ percent|round(1) }}%</span><div class="value">{{ n }}</div><div class="jobbar"><i style="width:{{ percent }}%;background:{{ c }}"></i></div></div>
+{% endfor %}
 </section>
-
-<div class="section-title">จำนวน Job แยกตาม Zone และสถานะทีม</div>
 <section class="team-row">
 <style>
 #teamOverview .team-cards{grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -343,10 +343,79 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 @media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:700px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<div id="teamOverview" class="panel team-panel">
+<style>html,body{background:#edf8f1;color:#183637}
+body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b63;--tint:#f2f8f4}
+.shell{max-width:1900px;gap:18px}
+.shell .header,.shell .card,.shell .panel,.shell .side{border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:0 2px 8px #153d2510}
+.shell .header{padding:12px 18px}
+.header-row h1{color:var(--forest);font-size:clamp(21px,1.55vw,28px);letter-spacing:-.6px}
+.header-row .subtitle,.panel .panel-note,.header-row .update{color:var(--muted)}
+.header-row .update{font-size:12px;padding:0;border:0;line-height:1.6;white-space:normal;overflow-wrap:anywhere;max-width:285px;background:transparent}
+.osp-hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.header-row .net{background:var(--tint);border-color:var(--line);margin:0}
+.header-row .net a[aria-current=page],.shell #copyAging{background:#087958!important;color:white}
+.hctl,.disclose{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:7px 11px;font-size:13px;color:var(--forest);font-family:inherit;font-weight:700}
+.hctl:hover,.disclose:hover{border-color:#40a381}
+.shell .cards{gap:12px;margin:13px 0}
+.shell .cards .card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;padding:12px 18px;min-width:0;--accent:#087958;--badge:#d8f8ec}
+.shell .cards .critical{--accent:#b72543;--badge:#ffedf0}
+.shell .cards .major{--accent:#975409;--badge:#fff0db}
+.shell .cards .minor{--accent:#806306;--badge:#fff7c5}
+.shell .cards .card .label{font-size:15px;font-weight:700;color:inherit}
+.shell .cards .card .value{margin:0;font-weight:800;font-size:31px;line-height:1.14;color:var(--accent)}
+.shell .cards .total{background:#104f40;color:white}
+.shell .cards .total .value{color:white}
+.pct{justify-self:end;border-radius:16px;padding:4px 11px;font-weight:700;color:var(--accent);background:var(--badge);font-size:13px}
+.jobbar{height:7px;background:#e8f0ec;display:flex;width:clamp(60px,7vw,115px);border-radius:9px;overflow:hidden;justify-self:end}
+.total .jobbar{background:#387260}
+.jobbar i{height:100%}
+.shell .panel-head{background:var(--paper);padding:12px 18px;border-bottom:none;gap:9px;flex-wrap:wrap}
+.shell .panel-title{color:var(--forest);font-size:17px}
+#teamOverview .team-cards{padding:0 12px;gap:5px;grid-template-columns:1.18fr repeat(5,1fr) 1.55fr}
+#teamOverview .team-stat{background:transparent;border:none;border-right:1px solid var(--line);border-radius:0;padding:5px 10px}
+#teamOverview .team-stat .label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
+#teamOverview .team-stat .label:before{content:'';width:9px;height:9px;flex:none;border-radius:50%;background:currentColor}
+#teamOverview .team-stat:nth-child(1) .label:before{background:#d43950}
+#teamOverview .team-stat:nth-child(2) .label:before{background:#138966}
+#teamOverview .team-stat:nth-child(3) .label:before{background:#db9511}
+#teamOverview .team-stat:nth-child(4) .label:before{background:#836cca}
+#teamOverview .team-stat:nth-child(5) .label:before{background:#46a474}
+#teamOverview .team-stat .value{font-size:23px;margin:3px 0 0}
+#teamOverview .team-stat .offTotal{background:none;color:#56647a}
+#teamOverview .team-stat.onTotal{background:#e2f6ec;border-radius:11px;color:#105940;border:0}
+#teamOverview .onTotal .label,#teamOverview .value.onTotal{background:none;color:#105940}
+#teamOverview .onTotal .label:before{display:none}
+#teamOverview .team-detail{padding:10px 17px;color:var(--muted);font-size:12px}
+.shell .zone-group-panel,.shell .osp-age-hours-panel{margin-top:13px}
+.shell .zone-group-table thead th{background:#104f40!important;color:white!important}
+.shell .osp-age-table :is(td,th){padding:7px 4px;font-size:13px;border-color:var(--line)}
+.shell .osp-age-table .subsystem-cell{padding-left:16px;text-align:left}
+.shell .osp-age-table .group-critical{background:#d83d56!important;color:white!important}
+.shell .osp-age-table .group-major{background:#f4ab45!important;color:#412702!important}
+.shell .osp-age-table .group-minor{background:#e6ce49!important;color:#413608!important}
+.shell .osp-age-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){background:var(--paper)!important}
+.shell .osp-age-table :is(.zg-eds,.aging-group-eds) .subsystem-cell{background:#ffe1e6!important}
+.shell .osp-age-table :is(.zg-fbb,.aging-group-fbb) .subsystem-cell{background:#ffe6c3!important}
+.shell .osp-age-table :is(.zg-mbb,.aging-group-mbb) .subsystem-cell{background:#fff3aa!important}
+.shell .osp-age-table [hidden]{display:none!important}
+.rowOpen{border:0;background:transparent;color:#223d33;font:inherit;font-weight:700;cursor:pointer;padding:2px 0;width:100%;text-align:left}
+.rowOpen:before{content:'⊞';margin-right:9px}
+.rowOpen[aria-expanded=true]:before{content:'⊟'}
+.osp-age-note{color:var(--muted)}
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.header-row{justify-content:flex-start}.shell .cards .card{padding:10px}.shell .cards .card .label{font-size:13px}}
+@media(max-width:760px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pct{padding:3px 5px;font-size:11px}.shell .header{padding:10px}.shell .cards .card .value{font-size:24px}}
+html.night,html.night body{background:#0b171b;color:#e3f1ee;--paper:#15262c;--line:#33494b;--forest:#c5f1e6;--muted:#bcd1cb;--tint:#223c3c}
+.night .side-toggle,.night .nav-card,.night .side .wfm .nav-card,.night .header-row .net a:not([aria-current]),.night .section-title{background:#1c3735;color:#ddf3de}
+.night .side .wfm .nav-card{background:#163950;color:#d1eeff}
+.night .cards .card:not(.total) .value,.night #teamOverview .team-stat:not(.onTotal) .value{color:#effffa}
+.night .shell .osp-age-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){color:white!important}
+.night .panel .osp-age-table td,.night .panel .osp-age-table th,.night .osp,.night .done-summary{color:#203c32}
+.night .side .nav-card:hover{background:#255249}
+.night .panel .osp-age-table td{background-color:#f3f8f6}
+</style><div id="teamOverview" class="panel team-panel">
 <div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · {{ 'ทุกเครือข่าย' if network=='all' else label }}</div><div class="panel-note">รวม <b data-team="total">{{ team_summary.total }}</b> ทีม</div></div>
 <div class="team-cards">
-{% for key,title,style in [('working','ยังไม่รับงาน/ออกเดินทาง','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('other','งานอื่น',''),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
+{% for key,title,style in [('working','รอรับงาน','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('other','งานอื่น',''),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
 <div class="team-stat {{ style }}"><div class="label">{{ title }}</div><div class="value {{ style }}"><span data-team="{{ key }}">{{ team_summary[key] }}</span>{% if key=='ready' %} / <span data-team="total">{{ team_summary.total }}</span>{% endif %}</div></div>
 {% endfor %}
 </div>
@@ -379,7 +448,7 @@ tick();document.addEventListener('visibilitychange',syncTeams);
 
 <section class="panel zone-group-panel">
   <div class="panel-head" style="flex-wrap:wrap">
-    <div class="panel-title">Job แยก Zone · กลุ่มงาน · {{ label }}</div>
+    <div class="panel-title">Job แยก Zone · {{ label }}</div><button hidden type="button" class="disclose">ขยาย Priority</button>
   </div>
   <div class="osp-age-wrap">
     <table class="osp-age-table zone-group-table">
@@ -495,7 +564,7 @@ tick();document.addEventListener('visibilitychange',syncTeams);
     <div class="panel-title">OSP Job Aging Summary</div>
     <div class="panel-note">อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
+      <button hidden type="button" class="disclose">ขยาย Sub System</button><span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
       <button id="copyAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป</button>
     </div>
   </div>
@@ -626,7 +695,7 @@ document.addEventListener('DOMContentLoaded', function(){
   box(0,0,W,height,'#f2f6f0');
   box(0,0,W,58,'#214d38');
   label('Dashboard OSP BKK  ·  '+button.dataset.network,12,30,800,23,true,'white',true);
-  label(document.querySelector('.update').textContent.trim(),W-376,30,360,17,false,'white');
+  label(document.querySelector('.update').innerText.trim().replace(/\s+/g,' '),W-376,30,360,17,false,'white');
   let top=69;
   tables.forEach((table,i)=>{
    const n=Array.from(table.rows[0].cells).reduce((a,v)=>a+v.colSpan,0);
@@ -645,7 +714,7 @@ document.addEventListener('DOMContentLoaded', function(){
      const end=j+cell.colSpan;
      occupied.fill(r+cell.rowSpan,j,end);
      const left=x(j),width=x(end)-left,h=H*cell.rowSpan,y=top+r*H;
-     const text=cell.innerText.replace(/\s+/g,' ').trim();
+     const text=cell.textContent.replace(/\s+/g,' ').trim();
      const priority=j>0&&j<n-1?Math.floor((j-1)/5):-1;
      let bg=foot?'#d9ead1':group?({EDS:'#f8d4d0',FBB:'#ffdab2',MBB:'#fff183'}[name]||'#e5f1da'):head?'#daeacf':r%2?'#f7faf6':'#fff';
      let fg='#203c32';
@@ -684,6 +753,37 @@ document.addEventListener('DOMContentLoaded', function(){
  });
 })();
 
+</script>
+<script>
+(()=>{
+ const root=document.documentElement,theme=document.getElementById('homeTheme'),key='osp.statusTeam.theme';
+ function apply(value){
+  const night=value==='night';
+  root.classList.toggle('night',night);
+  theme.textContent=night?'☀ กลางวัน':'☾ กลางคืน';
+ }
+ try{apply(localStorage.getItem(key))}catch{apply('day')}
+ theme.onclick=()=>{const v=root.classList.contains('night')?'day':'night';apply(v);try{localStorage.setItem(key,v)}catch{}};
+ window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
+ document.getElementById('reloadHome').onclick=()=>location.reload();
+ for(const panel of document.querySelectorAll('.zone-group-panel,.osp-age-hours-panel')){
+  const buttons=[],all=panel.querySelector('.disclose');
+  const title=panel.classList.contains('zone-group-panel')?'Priority':'Sub System';
+  for(const row of panel.querySelectorAll('tbody tr.zg-group,tbody tr.aging-group-row')){
+   const rows=[];
+   let next=row.nextElementSibling;
+   while(next&&!next.matches('.zg-group,.aging-group-row')){rows.push(next);next=next.nextElementSibling}
+   if(!rows.length)continue;
+   const cell=row.cells[0],b=document.createElement('button');
+   b.className='rowOpen';b.type='button';b.textContent=cell.textContent.replace('⊟','').trim();cell.replaceChildren(b);
+   function set(open){b.setAttribute('aria-expanded',String(open));for(const r of rows)r.hidden=!open}
+   set(false);buttons.push({b,set});b.onclick=()=>{set(b.getAttribute('aria-expanded')!=='true');sync()};
+  }
+  function expanded(){return buttons.every(x=>x.b.getAttribute('aria-expanded')==='true')}
+  function sync(){all.textContent=(expanded()?'ย่อ ':'ขยาย ')+title+(expanded()?' ▴':' ▾')}
+  all.hidden=!buttons.length;all.onclick=()=>{const v=!expanded();buttons.forEach(x=>x.set(v));sync()};sync()
+ }
+})();
 </script>
 </body>
 </html>

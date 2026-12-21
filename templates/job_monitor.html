@@ -638,7 +638,7 @@ td.col-title .site-down-alert {
 @media (prefers-reduced-motion:reduce) {
   td.col-title .site-down-alert { animation:none; }
 }
-</style></head>
+</style><style>#jmBar #jmMenu .upload-info{max-width:330px}#jmBar #jmMenu .jm-who{white-space:normal;overflow-wrap:anywhere}html[data-jm=dark] #jmBar #jmMenu .jm-who b{color:#b9f5c7}</style></head>
 
 <body>
 
@@ -666,9 +666,9 @@ td.col-title .site-down-alert {
   <div class="jm-right">
     {% set stamp = last_update|default('-',true) %}
     {% set who = uploaded_by|default('ไม่ระบุ',true) %}
-    <div class="upload-info" role="status" title="อัปเดตล่าสุด {{ stamp|e }} · อัปโหลดโดย {{ who|e }}">
+    <div class="upload-info" role="status" title="อัปเดตล่าสุด {{ stamp|e }} · อัปโหลด Excel โดย {{ who|e }}">
       <div class="jm-stamp">อัปเดตล่าสุด <time>{{ stamp[8:10] ~ '/' ~ stamp[5:7] ~ '/' ~ stamp[:4] ~ ' ' ~ stamp[11:] if stamp|length == 19 else stamp|e }}</time></div>
-      <div class="jm-who">อัปโหลดโดย <b>{{ who|e }}</b></div>
+      <div class="jm-who">อัปโหลด Excel โดย <b>{{ who|e }}</b></div>
     </div>
     <span class="jh-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
       <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
