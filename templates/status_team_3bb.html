@@ -200,7 +200,7 @@ dialog input,dialog textarea{font:inherit;width:100%;padding:9px;margin:6px 0;bo
 const edits={};
 {% for key,entry in edits.items() %}edits[{{ key|tojson }}]={remark:{{ entry.get('remark','')|tojson }},staff_by:{{ entry.get('staff_by','')|tojson }},remark_by:{{ entry.get('remark_by','')|tojson }}};
 {% endfor %}
-const rows={{ roster|tojson }},work={{ work|tojson }}, $=id=>document.getElementById(id), zones=['BKK','NTB','PTT','SPK','TRI','RAR'].filter(z=>rows.some(r=>r[0]===z&&r[1])),teams=[...new Set(rows.map(r=>r[1]).filter(Boolean))];
+const rows={{ roster|tojson }},work={{ work|tojson }}, $=id=>document.getElementById(id), zones=['BKK','NTB','PTT','SPK','TRI','RAR','OS_BCL'].filter(z=>rows.some(r=>r[0]===z&&r[1])),teams=[...new Set(rows.map(r=>r[1]).filter(Boolean))];
 const colors={Accepted:'#e8e1fc #5b3c91','On-Site':'#dcf6e8 #156349','ว่าง':'#dcf6e8 #156349',Working:'#ffe4e5 #942b3c',Assigned:'#ffe1db #9a4129',Departed:'#fff0bc #895c05',Held:'#e0efff #216196'};
 const hasData=work.total>0||{{ (updated is defined and updated not in [none,'','-'])|tojson }};
 const canonical=new Map(['On-Site','Assigned','Accepted','Departed','Held'].map(x=>[x.toLowerCase().replace(/[ -]/g,''),x]));
@@ -302,7 +302,7 @@ function render(){
  list.forEach(g=>spans.set(g.z,(spans.get(g.z)||0)+1));
  const scroll=document.querySelector('.table-wrap'),top=scroll.scrollTop;
  $('body').innerHTML=list.map(({editKey,z,t,names,state,states,jobs},i)=>{
- const bg=['#f8cbb3','#f5df83','#bfe7bd','#d8e1f3','#d4eafa','#ead5ec'][zones.indexOf(z)];
+ const bg=['#f8cbb3','#f5df83','#bfe7bd','#d8e1f3','#d4eafa','#ead5ec','#a9e4df'][zones.indexOf(z)];
  const first=!i||list[i-1].z!==z;
  const count=jobs.length?'<details><summary>'+jobs.length+'</summary>'+jobs.map(([j,s])=>'<div>'+esc(j)+' · '+esc(s)+'</div>').join('')+'</details>':hasData?'0':'—';
  const field=(k,label)=>'<td class="'+k+'"><button class="input" data-i="'+i+'" data-field="'+k+'" aria-label="'+label+'">'+esc(edits[editKey]?.[k]||label)+'</button>'+editedBy(editKey,k)+'</td>';
