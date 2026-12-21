@@ -192,7 +192,7 @@ dialog input,dialog textarea{font:inherit;width:100%;padding:9px;margin:6px 0;bo
 <button type="button" id="staffCancel" class="st-btn">ยกเลิก</button>
 </form></dialog>
 <dialog id="edit"><form id="editor"><strong id="editTitle"></strong>
-<small style="display:block">ระบุ ลา หยุด หรือ Plan เพื่อเปลี่ยนสถานะเป็น ไม่พร้อมรับงาน</small><textarea id="value" rows="4" maxlength="2000" aria-label="ข้อความ"></textarea>
+<small style="display:block">ระบุ ลา หยุด หรือ Plan เพื่อเปลี่ยนสถานะเป็น ไม่พร้อมรับงาน<br>Day 08:30–20:30 น. · Night 20:30–08:30 น. (เวลาไทย) นอกกะจะแสดงสีเทา</small><textarea id="value" rows="4" maxlength="2000" aria-label="ข้อความ"></textarea>
 <input id="pin" type="password" placeholder="รหัสแก้ไข Status Team" aria-label="รหัสแก้ไข" autocomplete="off" required>
 <p id="err" role="alert"></p><button class="st-btn primary" id="save">บันทึก</button> <button class="st-btn" type="button" id="cancel">ยกเลิก</button></form></dialog>
 <script>
@@ -208,9 +208,17 @@ function currentStatus(value){
  const text=String(value||'').trim();
  return canonical.get(text.toLowerCase().replace(/[ -]/g,''))||text||'ไม่ระบุ';
 }
-function unavailable(remark){
+function dayShift(now=Date.now()){
+ // Bangkok UTC+7, inclusive shift start
+ const minute=(Math.floor(now/60000)+420)%1440;
+ return minute>=510 && minute<1230;
+}
+let isDay=dayShift();
+function unavailable(remark,day=isDay){
  const text=String(remark||'').normalize('NFKC').replace(/[\u200b\ufeff]/g,'').trim();
- return /(?:^|[^a-z])plan(?![a-z])/i.test(text) ||
+ const d=/(?:^|[^a-z])day(?![a-z])/i.test(text);
+ const n=/(?:^|[^a-z])night(?![a-z])/i.test(text);
+ return (d!==n && d!==day) || /(?:^|[^a-z])plan(?![a-z])/i.test(text) ||
         /หยุด/.test(text) ||
         /(?:^|[^ก-๎]|ทีม|พนักงาน|ช่าง|ขอ|วัน|ติด)ลา(?=$|[^ก-๎]|ป่วย|กิจ|พัก|งาน|คลอด|บวช|ครึ่ง|ทั้ง|ช่วง|เช้า|บ่าย|วันนี้|พรุ่งนี้|ต่อ|ประจำ|ไป|วันที่)/.test(text);
 }
@@ -265,6 +273,7 @@ function editMembers(group){
  };
 }
 function render(){
+ isDay=dayShift();
  const view=$('view').value,term=$('q').value.trim().toLowerCase(),sel=$('state').value;
 
  $('note').textContent=hasData?'Job Monitor 3BB ทั้งหมด '+work.total+' งาน · จับคู่ได้ '+(work.total-work.unmatched.length)+' งาน · ว่าง = ไม่พบงานที่จับคู่กับทีม · ตัวเลขเป็นยอดต่อทีมแม้ดูรายบุคคล':'ยังไม่มีข้อมูล Job Monitor กรุณาอัปโหลด Excel';
@@ -391,8 +400,13 @@ toggle.addEventListener(
 renderRefresh();
 
 
+function updateShift(){
+ if(isDay!==dayShift()) render();
+}
+document.addEventListener('visibilitychange',updateShift);
 setInterval(
   () => {
+    updateShift();
 
     if(refreshPaused || $('members').open || $('edit').open || $('excelFile').files.length || $('q').value || document.activeElement===$('q') || document.querySelector('details[open]')){
       return;
