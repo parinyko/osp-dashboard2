@@ -361,7 +361,7 @@ body:not(.noPhone) #ais{min-width:1220px}
 #ais th:nth-child(7){width:16%}
 .noPhone #ais th:nth-child(7){width:22%}
 #ais th:nth-child(6){white-space:normal}
-#ais tr:not(.away) td.team-name{background:var(--zone-color)}
+#ais tr:not(.away) td:is(.team-name,.phone){background:var(--zone-color)}
 .panel #free{white-space:nowrap}
 
 #themeSwitch{display:inline-flex;align-items:center;justify-content:center;height:34px;min-width:96px;padding:0 10px;background:#fff;color:#10593e;border:1px solid #bfdacf;border-radius:9px;font:600 13px "Segoe UI",Tahoma,sans-serif;cursor:pointer}
@@ -391,7 +391,7 @@ html[data-team-theme=night] :is(#ais,#staffTable) th{background:#124939;color:#f
 html[data-team-theme=night] :is(#ais,#staffTable) td{background:#16282f;color:var(--ink);border-color:#2a4248}
 html[data-team-theme=night] :is(#ais,#staffTable) tr:nth-child(even) td{background:#1b3037}
 html[data-team-theme=night] :is(#ais,#staffTable) tr:hover td{background:#234047}
-html[data-team-theme=night] #ais td.z,html[data-team-theme=night] #ais tr:not(.away) td.team-name,html[data-team-theme=night] #staffTable td.zone,html[data-team-theme=night] #staffTable tr:not(.offline) td.user{
+html[data-team-theme=night] #ais td.z,html[data-team-theme=night] #ais tr:not(.away) td:is(.team-name,.phone),html[data-team-theme=night] #staffTable td.zone,html[data-team-theme=night] #staffTable tr:not(.offline) td.user{
  background:color-mix(in srgb,var(--zone,var(--zone-color)) 26%,#10202b)!important;color:#fff
 }
 html[data-team-theme=night] #staffTable tr:not(.offline) td.current span,html[data-team-theme=night] #staffTable .pill{color:#193637}
@@ -505,7 +505,7 @@ function render(){
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name" style="--zone-color:'+shade+'"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  กำลังทำงาน '+list.filter(t=>t.state==='Working').length;
 }
