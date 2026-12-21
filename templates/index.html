@@ -337,6 +337,8 @@ body:not(.noPhone) #ais{min-width:1220px}
 #ais th:nth-child(7){width:16%}
 .noPhone #ais th:nth-child(7){width:22%}
 #ais th:nth-child(6){white-space:normal}
+#ais tr:not(.away) td.team-name{background:var(--zone-color)}
+.panel #free{white-space:nowrap}
 </style></head><body class="noPhone">
 <aside class="rail"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V12 M12 21V7 M20 21V2" stroke="white" stroke-width="4"/></svg>OSP BKK</div><small>เมนูหลัก</small><nav aria-label="เมนูหลัก">
 <a href="/">หน้าแรก</a><a href="/dashboard" aria-current="page">Status Team AIS</a><a href="/status_team_3bb">Status Team 3BB</a><a href="/job_monitor">Job Monitor</a><a href="/all_jobs?network=all">All Jobs</a></nav></aside>
@@ -370,7 +372,7 @@ body:not(.noPhone) #ais{min-width:1220px}
 <section class="panel"><div class="filters"><nav id="zones" aria-label="กลุ่มทีม"></nav>
 <input type="search" id="q" aria-label="ค้นหา" placeholder="ค้นหาทีม เบอร์ติดต่อ หรือพื้นที่">
 <select id="state" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option>ว่าง</option><option>Working</option><option>ไม่พร้อมรับงาน</option></select>
-<button id="contactToggle" aria-pressed="false">แสดงเบอร์ติดต่อ</button><button id="free" aria-pressed="false">เฉพาะทีมว่าง</button><button id="reset">ล้างตัวกรอง</button></div>
+<button id="contactToggle" aria-pressed="false">แสดงเบอร์ติดต่อ</button><button id="free" aria-pressed="false">ซ่อนทีมไม่พร้อมรับงาน</button><button id="reset">ล้างตัวกรอง</button></div>
 <div class="table-wrap"><table id="ais"><thead><tr><th>Zone</th><th>User / Team</th><th class="phone">Contact / เบอร์ติดต่อ</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th><th>Area</th></tr></thead><tbody id="tbody"></tbody></table></div>
 <footer class="tableFoot"><strong id="result"></strong><span id="note" role="status">กดช่องเบอร์ติดต่อ Remark หรือ Area เพื่อแก้ไข</span></footer></section></main>
 <aside class="mintSide"><section class="totals"><h2>ภาพรวมทุกทีม</h2><div class="kpis" id="metrics" aria-label="ภาพรวมทุกทีม"></div></section><section><h2>ทีมว่างตามโซน</h2><div id="zoneStats"></div><small>ว่าง / ทั้งหมด · ทุกทีม</small></section>
@@ -431,19 +433,19 @@ function render(){
  $('contactToggle').textContent=show?'ซ่อนเบอร์ติดต่อ':'แสดงเบอร์ติดต่อ';
  $('contactToggle').setAttribute('aria-pressed',show);$('free').setAttribute('aria-pressed',only);
  const q=$('q').value.toLowerCase().trim(),v=$('state').value;
- const list=teams.filter(t=>(!choice||group(t)===choice)&&(!only||t.state==='ว่าง')&&(!v||v===t.state||states(t).includes(v))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
+ const list=teams.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(!v||v===t.state||states(t).includes(v))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
  const field=(t,k)=>'<td class="'+(k==='contact'?'phone':k)+'"><button class="cell" data-id="'+t.index+'" data-field="'+k+'" title="'+esc(t[k]||k)+'">'+esc(t[k]||({contact:'เพิ่มเบอร์',remark:'ระบุ Remark',area:'ระบุพื้นที่'})[k])+'</button></td>';
  $('tbody').innerHTML=list.map((t,j)=>{
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'">'+(first?'<td class="z" rowspan="'+n+'" style="background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'">'+(first?'<td class="z" rowspan="'+n+'" style="background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name" style="--zone-color:'+shade+'"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  กำลังทำงาน '+list.filter(t=>t.state==='Working').length;
 }
 $('zones').onclick=e=>{if(e.target.dataset.g!==undefined){choice=Number(e.target.dataset.g);render()}};
-$('free').onclick=()=>{only=!only;$('state').value='';render()};
-$('state').onchange=()=>{only=false;render()};$('q').oninput=render;
+$('free').onclick=()=>{only=!only;if(only&&$('state').value==='ไม่พร้อมรับงาน')$('state').value='';render()};
+$('state').onchange=()=>{if($('state').value==='ไม่พร้อมรับงาน')only=false;render()};$('q').oninput=render;
 $('contactToggle').onclick=()=>{show=!show;render()};
 $('reset').onclick=()=>{choice=0;only=false;$('state').value=$('q').value='';render()};
 $('excelFile').onchange=()=> $('excelFile').classList.toggle('picked',!!$('excelFile').files.length);
