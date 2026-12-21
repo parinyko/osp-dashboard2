@@ -147,14 +147,16 @@ dialog input,dialog textarea{font:inherit;width:100%;padding:9px;margin:6px 0;bo
 #staffTable tr.offline td.status:not(.current){background:#445567!important;color:white!important;font-weight:800}
 #staffTable tr.offline td button:hover{background:white!important}
 
-body{--team-width:min(81.25%,1560px)}
-.st-tools,.filters,.sample,.flash,#note,.table-wrap{
- box-sizing:border-box;width:var(--team-width);margin-inline:auto;min-width:0;
+.table-wrap{
+ box-sizing:border-box;
+ width:min(70%,1340px);
+ margin:0 auto 10px;
+ min-width:0;
+ overflow:auto;
 }
-.filters,#note,.sample{padding-inline:0}
-.st-tools{margin-block:10px 4px;flex-wrap:wrap;border-radius:10px}
-.st-upload{flex-wrap:wrap;min-width:0;max-width:100%}
-.table-wrap{margin-bottom:16px}
+@media(max-width:1720px){
+ .table-wrap{width:min(1204px,calc(100% - 24px))}
+}
 #staffTable{min-width:1050px}
 body:not(.hideStaff) #staffTable{min-width:1180px}
 #staffTable th,#staffTable td{box-sizing:border-box}
@@ -170,9 +172,8 @@ body:not(.hideStaff) #staffTable th:nth-child(6){width:15%}
 #staffTable td{height:38px}
 #staffTable td.current{white-space:normal}
 #staffTable td.remark .input{height:auto;min-height:25px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:1550px){body{--team-width:min(1260px,calc(100% - 32px))}}
 @media(max-width:1000px){
- body{--team-width:calc(100% - 16px)}
+ .table-wrap{width:calc(100% - 16px)}
  #zones{flex-wrap:wrap}
  #q{flex-basis:100%}
  #staffTable th{font-size:12px}
