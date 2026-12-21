@@ -1092,7 +1092,7 @@ def index():
     if not ORIGINAL_DATA and not RAW_DATA:
         load_latest_excel_into_memory()
     with DATA_LOCK:
-        current, original, updated = RAW_DATA, ORIGINAL_DATA, LAST_UPDATE
+        current, original, updated, uploader = RAW_DATA, ORIGINAL_DATA, LAST_UPDATE, LAST_UPLOADER
     team_df = pd.DataFrame(current)
     count_3bb = int(home_3bb_mask(team_df).sum())
     tabs = [("all", "ทั้งหมด", len(current)), ("ais", "AIS", len(current)-count_3bb),
@@ -1107,7 +1107,7 @@ def index():
         latest = dict(latest, totals=saved) if saved is not None else None
     return render_template("home.html", network=network, label=label, tabs=tabs,
         total_jobs=totals["jobs"], total_critical=totals["critical"], total_major=totals["major"],
-        total_minor=totals["minor"], last_update=updated, latest_osp=latest,
+        total_minor=totals["minor"], last_update=updated, uploaded_by=uploader, latest_osp=latest,
         **build_home_summary(jobs, done, team_df, network))
 
 def upload_job_excel():
@@ -1133,7 +1133,12 @@ def upload_job_excel():
             file.save(pending)
             account = dict(g.user or {})
             username = clean_text(account.get("username")) or clean_text(account.get("display_name")) or "ไม่ระบุ"
-            update_global_data(frame, pending=pending, destination=path, uploader=username)
+            display = clean_text(account.get("display_name"))
+            if display and display.casefold()!=username.casefold():
+                uploader_label = f"{display} ({username})"
+            else:
+                uploader_label = username
+            update_global_data(frame, pending=pending, destination=path, uploader=uploader_label)
         finally:
             pending.unlink(missing_ok=True)
         flash(f"Upload สำเร็จ: {filename}","success")
@@ -1157,8 +1162,11 @@ def dashboard():
     if request.method=="POST":
         return upload_job_excel()
     if not DATA: load_latest_excel_into_memory()
-    return render_template("index.html",data=apply_group_rowspans(dashboard_area_rows()),
-        total_jobs=TOTAL_JOBS,total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,last_update=LAST_UPDATE)
+    with DATA_LOCK:
+        view = dict(data=apply_group_rowspans(dashboard_area_rows()), total_jobs=TOTAL_JOBS,
+                    total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,
+                    last_update=LAST_UPDATE,uploaded_by=LAST_UPLOADER)
+    return render_template("index.html",**view)
 
 THREE_BB_ZONES = ("RC10-NTB", "RC10-BKK", "RC10-PTT", "RC10-SPK")
 THREE_BB_CODE = re.compile(r"(?<![A-Z0-9_-])(?:" + "|".join(map(re.escape, THREE_BB_ZONES)) + r")(?![A-Z0-9_-])")
@@ -1298,8 +1306,8 @@ def status_team_3bb():
         load_latest_excel_into_memory()
     roster = team3_roster()
     with DATA_LOCK:
-        frame, updated = monitor_frame(True), LAST_UPDATE
-    return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated)
+        frame, updated, uploader = monitor_frame(True), LAST_UPDATE, LAST_UPLOADER
+    return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated,uploaded_by=uploader)
 
 
 @app.route("/job_monitor", methods=["GET","POST"])
