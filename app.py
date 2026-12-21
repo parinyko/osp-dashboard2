@@ -1167,16 +1167,51 @@ def status_3bb_data(roster, frame):
     return dict(jobs=dict(jobs), unmatched=unmatched, total=len(seen))
 
 
+TEAM3_FIELDS = BASE_DIR / "team_3bb_fields.json"
+
+def team3_roster():
+    return json.loads(Path(app.root_path,"templates","team_3bb.json").read_text(encoding="utf-8"))
+
+@app.route("/api/status_team_3bb/fields", methods=["POST"])
+def save_team3_fields():
+    import hmac
+    data = request.get_json(silent=True)
+    if not isinstance(data,dict):
+        return jsonify(success=False),400
+    pin = os.environ.get("TEAM3_EDIT_PIN")
+    if not pin:
+        # Reuse the edit code configured in the existing Status Team template.
+        source = Path(app.root_path,"templates","index.html").read_text(encoding="utf-8")
+        match = re.search(r"""const\s+EDIT_PASSWORD\s*=\s*['"]([^'"]+)['"]""",source)
+        pin = match.group(1) if match else None
+    if not pin:
+        return jsonify(message="กรุณาตั้งค่า TEAM3_EDIT_PIN บนเซิร์ฟเวอร์"),503
+    if not hmac.compare_digest(str(data.get("pin","")).encode(),pin.encode()):
+        return jsonify(message="รหัสแก้ไขไม่ถูกต้อง"),403
+    key,field,value = (data.get(k) for k in ("key","field","value"))
+    valid = {z+"/"+(t or "@"+n) for z,t,n in team3_roster()}
+    if not isinstance(key,str) or key not in valid or field not in ("contact","remark","area") or not isinstance(value,str) or len(value)>2000:
+        return jsonify(message="ข้อมูลไม่ถูกต้อง"),400
+    with AREA_LOCK:
+        edits=load_json_file(TEAM3_FIELDS,{})
+        entry=edits.setdefault(key,{})
+        if entry.get(field,"")!=data.get("original",""):
+            return jsonify(message="ข้อมูลถูกเปลี่ยนแล้ว กรุณารีเฟรชก่อนแก้ไข"),409
+        entry[field]=value.strip()
+        atomic_save_json(TEAM3_FIELDS,edits)
+    return jsonify(success=True,value=entry[field])
+
+
 @app.route("/status_team_3bb",methods=["GET","POST"])
 def status_team_3bb():
     if request.method=="POST":
         return upload_job_excel()
     if not RAW_DATA:
         load_latest_excel_into_memory()
-    roster = json.loads(Path(app.root_path,"templates","team_3bb.json").read_text(encoding="utf-8"))
+    roster = team3_roster()
     with DATA_LOCK:
         frame, updated = monitor_frame(True), LAST_UPDATE
-    return render_template("status_team_3bb.html",roster=roster,work=status_3bb_data(roster,frame),updated=updated)
+    return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated)
 
 
 @app.route("/job_monitor", methods=["GET","POST"])
