@@ -107,7 +107,7 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 .osp-age-table .age-label{display:block;font-size:11px;font-weight:900}
 .osp-age-table .age-sub{display:block;margin-top:2px;font-size:9px;font-weight:700;opacity:.78}
 .team-row{margin-bottom:10px}
-.team-panel .team-cards{grid-template-columns:repeat(7,minmax(110px,1fr))}
+.team-panel .team-cards{grid-template-columns:repeat(6,minmax(110px,1fr))}
 .zone-group-panel{margin-bottom:10px}
 .zone-group-table{min-width:640px;font-size:13px}
 .zone-group-table th,.zone-group-table td{padding:7px 8px}
@@ -334,13 +334,13 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 </section>
 <section class="team-row">
 <style>
-#teamOverview .team-cards{grid-template-columns:repeat(7,minmax(0,1fr))}
+#teamOverview .team-cards{grid-template-columns:repeat(6,minmax(0,1fr))}
 #teamOverview .team-stat{min-width:0}
 #teamOverview .team-stat .label{white-space:normal}
 #teamOverview .offTotal{background:#e6eaf0;border-color:#bcc7d3;color:#39495c}
 #teamOverview .onTotal{background:#e3f5e9;border-color:#b8dfc5;color:#176340}
 #teamOverview .team-detail{display:flex;gap:7px 18px;flex-wrap:wrap;padding:0 12px 10px;color:#41576a}
-@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <style>html,body{background:#edf8f1;color:#183637}
@@ -371,15 +371,15 @@ body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b
 .jobbar i{height:100%}
 .shell .panel:not(.osp-age-panel) .panel-head{background:var(--paper);padding:12px 18px;border-bottom:none;gap:9px;flex-wrap:wrap}
 .shell .panel:not(.osp-age-panel) .panel-title{color:var(--forest);font-size:17px}
-#teamOverview .team-cards{padding:0 12px;gap:5px;grid-template-columns:1.18fr repeat(5,1fr) 1.55fr}
+#teamOverview .team-cards{padding:0 12px;gap:5px;grid-template-columns:1.18fr repeat(4,1fr) 1.55fr}
 #teamOverview .team-stat{background:transparent;border:none;border-right:1px solid var(--line);border-radius:0;padding:5px 10px}
 #teamOverview .team-stat .label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
 #teamOverview .team-stat .label:before{content:'';width:9px;height:9px;flex:none;border-radius:50%;background:currentColor}
 #teamOverview .team-stat:nth-child(1) .label:before{background:#d43950}
 #teamOverview .team-stat:nth-child(2) .label:before{background:#138966}
 #teamOverview .team-stat:nth-child(3) .label:before{background:#db9511}
-#teamOverview .team-stat:nth-child(4) .label:before{background:#836cca}
-#teamOverview .team-stat:nth-child(5) .label:before{background:#46a474}
+#teamOverview .team-stat:nth-child(4) .label:before{background:#46a474}
+#teamOverview .team-stat:nth-child(5) .label:before{background:#596679}
 #teamOverview .team-stat .value{font-size:23px;margin:3px 0 0}
 #teamOverview .team-stat .offTotal{background:none;color:#56647a}
 #teamOverview .team-stat.onTotal{background:#e2f6ec;border-radius:11px;color:#105940;border:0}
@@ -402,7 +402,7 @@ body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b
 .rowOpen:before{content:'⊞';margin-right:9px}
 .rowOpen[aria-expanded=true]:before{content:'⊟'}
 
-@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.header-row{justify-content:flex-start}.shell .cards .card{padding:10px}.shell .cards .card .label{font-size:13px}}
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.header-row{justify-content:flex-start}.shell .cards .card{padding:10px}.shell .cards .card .label{font-size:13px}}
 @media(max-width:760px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pct{padding:3px 5px;font-size:11px}.shell .header{padding:10px}.shell .cards .card .value{font-size:24px}}
 html.night,html.night body{background:#0b171b;color:#e3f1ee;--paper:#15262c;--line:#33494b;--forest:#c5f1e6;--muted:#bcd1cb;--tint:#223c3c}
 .night .side-toggle,.night .nav-card,.night .side .wfm .nav-card,.night .header-row .net a:not([aria-current]),.night .section-title{background:#1c3735;color:#ddf3de}
@@ -424,8 +424,8 @@ html.night,html.night body{background:#0b171b;color:#e3f1ee;--paper:#15262c;--li
 </style><div id="teamOverview" class="panel team-panel">
 <div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · {{ 'ทุกเครือข่าย' if network=='all' else label }}</div><div class="panel-note">รวม <b data-team="total">{{ team_summary.total }}</b> ทีม</div></div>
 <div class="team-cards">
-{% for key,title,style in [('working','รอรับงาน','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('other','งานอื่น',''),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
-<div class="team-stat {{ style }}"><div class="label">{{ title }}</div><div class="value {{ style }}"><span data-team="{{ key }}">{{ team_summary[key] }}</span>{% if key=='ready' %} / <span data-team="total">{{ team_summary.total }}</span>{% endif %}</div></div>
+{% for key,title,style in [('working','รอรับงาน','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
+<div class="team-stat {{ style }}"><div class="label">{{ title }}</div><div class="value {{ style }}"><span data-team="{{ key }}">{{ team_summary[key] + (team_summary.other|default(0)) if key=='working' else team_summary[key] }}</span>{% if key=='ready' %} / <span data-team="total">{{ team_summary.total }}</span>{% endif %}</div></div>
 {% endfor %}
 </div>
 <div class="team-detail"><b>สาเหตุที่ไม่พร้อมรับงาน</b>
@@ -444,7 +444,7 @@ async function syncTeams(){
   if(!r.ok)throw Error();
   const v=await r.json();
   if(!Number.isInteger(v.total)||v.ready+v.unavailable!==v.total)throw Error();
-  panel.querySelectorAll('[data-team]').forEach(el=>{el.textContent=v[el.dataset.team]});
+  panel.querySelectorAll('[data-team]').forEach(el=>{el.textContent=el.dataset.team==='working'?v.working+(v.other??0):v[el.dataset.team]});
   warn.textContent='';
  }catch{warn.textContent='อัปเดตยอดทีมไม่สำเร็จ กำลังแสดงยอดก่อนหน้า'}
  finally{busy=false}
