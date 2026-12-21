@@ -1170,6 +1170,10 @@ def status_3bb_data(roster, frame):
 
 TEAM3_FIELDS = BASE_DIR / "team_3bb_fields.json"
 
+def team3_editor():
+    user = g.user or {}
+    return clean_text(user.get("username")) or clean_text(user.get("display_name")) or "ไม่ระบุ"
+
 def team3_groups(edits):
     raw=json.loads(Path(app.root_path,"templates","team_3bb.json").read_text(encoding="utf-8"))
     groups={}
@@ -1209,7 +1213,11 @@ def save_team3_staff():
             return jsonify(message="ไม่พบทีม"),404
         if groups[key]!=payload.get("original"):
             return jsonify(message="รายชื่อมีการเปลี่ยนแปลง กรุณารีเฟรชแล้วลองอีกครั้ง"),409
-        edits.setdefault(key,{})["staff"]=staff
+        if groups[key]==staff:
+            return jsonify(success=True)
+        entry=edits.setdefault(key,{})
+        entry["staff"]=staff
+        entry["staff_by"]=team3_editor()
         atomic_save_json(TEAM3_FIELDS,edits)
     return jsonify(success=True)
 
@@ -1238,9 +1246,12 @@ def save_team3_fields():
         entry=edits.setdefault(key,{})
         if entry.get(field,"")!=data.get("original",""):
             return jsonify(message="ข้อมูลถูกเปลี่ยนแล้ว กรุณารีเฟรชก่อนแก้ไข"),409
-        entry[field]=value.strip()
-        atomic_save_json(TEAM3_FIELDS,edits)
-    return jsonify(success=True,value=entry[field])
+        value=value.strip()
+        if entry.get(field,"")!=value:
+            entry[field]=value
+            entry[field+"_by"]=team3_editor()
+            atomic_save_json(TEAM3_FIELDS,edits)
+        return jsonify(success=True,value=value,editor=entry.get(field+"_by",""))
 
 
 @app.route("/status_team_3bb",methods=["GET","POST"])
