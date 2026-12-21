@@ -1143,7 +1143,8 @@ def status_3bb_data(roster, frame):
     for i,(zone,team,name) in enumerate(roster):
         key = zone + "/" + (team or str(i))
         zones[key] = zone
-        names[norm(name)].add(key)
+        if norm(name):
+            names[norm(name)].add(key)
         if team:
             teams[norm(team)].add(key)
     jobs, unmatched, seen = collections.defaultdict(list), [], set()
@@ -1169,8 +1170,48 @@ def status_3bb_data(roster, frame):
 
 TEAM3_FIELDS = BASE_DIR / "team_3bb_fields.json"
 
+def team3_groups(edits):
+    raw=json.loads(Path(app.root_path,"templates","team_3bb.json").read_text(encoding="utf-8"))
+    groups={}
+    for zone,team,name in raw:
+        if not clean_text(team):
+            continue
+        key=zone+"/"+team
+        group=groups.setdefault(key,[])
+        if clean_text(name):
+            group.append(clean_text(name))
+    for key in groups:
+        groups[key]=edits.get(key,{}).get("staff",groups[key])
+    return groups
+
 def team3_roster():
-    return json.loads(Path(app.root_path,"templates","team_3bb.json").read_text(encoding="utf-8"))
+    groups=team3_groups(load_json_file(TEAM3_FIELDS,{}))
+    return [(*key.split("/",1),name) for key,staff in groups.items() for name in (staff or [""])]
+
+@app.route("/api/status_team_3bb/staff",methods=["POST"])
+def save_team3_staff():
+    import hmac
+    payload=request.get_json(silent=True)
+    if not isinstance(payload,dict):
+        return jsonify(message="ข้อมูลไม่ถูกต้อง"),400
+    if not hmac.compare_digest(str(payload.get("pin","")).encode(),os.environ.get("TEAM3_STAFF_PIN","1234").encode()):
+        return jsonify(message="รหัสแก้ไขไม่ถูกต้อง"),403
+    key,staff=payload.get("key"),payload.get("staff")
+    if not isinstance(key,str) or not isinstance(staff,list) or len(staff)>4 or any(not isinstance(v,str) or len(v)>150 for v in staff):
+        return jsonify(message="ระบุชื่อได้สูงสุด 4 คนต่อทีม"),400
+    staff=[" ".join(v.split()) for v in staff if v.strip()]
+    if len({n.casefold() for n in staff})!=len(staff):
+        return jsonify(message="มีชื่อซ้ำในทีม กรุณาตรวจสอบรายชื่อ"),400
+    with AREA_LOCK:
+        edits=load_json_file(TEAM3_FIELDS,{})
+        groups=team3_groups(edits)
+        if key not in groups:
+            return jsonify(message="ไม่พบทีม"),404
+        if groups[key]!=payload.get("original"):
+            return jsonify(message="รายชื่อมีการเปลี่ยนแปลง กรุณารีเฟรชแล้วลองอีกครั้ง"),409
+        edits.setdefault(key,{})["staff"]=staff
+        atomic_save_json(TEAM3_FIELDS,edits)
+    return jsonify(success=True)
 
 @app.route("/api/status_team_3bb/fields", methods=["POST"])
 def save_team3_fields():
