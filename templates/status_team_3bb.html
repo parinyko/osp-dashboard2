@@ -1,0 +1,63 @@
+<!doctype html><html lang=th><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Status Team · 3BB</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#18382f;font:14px/1.55 "Leelawadee UI",Tahoma,sans-serif}header.teamtop,main nav,.toolbar,.row,footer,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header.teamtop{padding:16px 2%;background:linear-gradient(108deg,#fff,#e7f4df);border-bottom:1px solid #d7e5d3}h1,h2{font-size:21px;margin:0;line-height:1.35}h2{font-size:16px}small{color:#627872;font-size:12px}header.teamtop b{background:#ee6b21;border-radius:12px;color:white;font:bold italic 22px Arial;padding:11px 9px}.push{margin-left:auto}main{max-width:1680px;margin:auto;padding:18px 2%}button,input,select{font:inherit;color:inherit;border:1px solid #d6e2dc;background:white;padding:8px 13px;border-radius:9px}button,select,input[type=checkbox]{cursor:pointer}button:hover{border-color:#478264}button[aria-pressed=true]{background:#185942;color:#fff;border-color:#185942}label{cursor:pointer}input[type=checkbox]{accent-color:#ec7225;vertical-align:middle;width:17px;height:17px}.sample{border:1px solid #f2d3ac;background:#fff6e8;color:#874308;padding:7px 12px;border-radius:9px}#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}#cards button{display:flex;align-items:center;text-align:left;justify-content:space-between;border-left:4px solid var(--c);padding:13px 18px;box-shadow:0 3px 10px #193c2805}#cards b{display:block;font:bold 27px Arial;margin-top:3px;color:var(--c)}#cards i{font:600 12px Arial;border-radius:8px;background:#eff5f1;color:#406456;padding:9px}section{border:1px solid #dbe6df;background:white;border-radius:14px;overflow:hidden;box-shadow:0 5px 24px #153a2806}.heading,.toolbar{padding:12px 16px}.heading{border-bottom:1px solid #e8efea}nav{gap:6px}main nav button{font:bold 13px Arial;padding:9px 14px}#q{flex:1;min-width:180px}#note{font-size:13px;padding:9px 15px;border-top:1px solid #e9eee9;background:#f7faf6;color:#4b655c}#note.demo{background:#fff5e7;color:#8a450b}.scroll{overflow:auto;max-height:62vh}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1050px;text-align:left;font-size:13px}th{position:sticky;top:0;background:#174d3e;color:white;z-index:2;white-space:nowrap}td,th{padding:11px 13px;border-bottom:1px solid #e4ece7}td{vertical-align:middle}tr:nth-child(even){background:#fafcfb}tbody tr:hover{background:#f1f8ee}td:first-child{background:var(--bg);color:var(--fg);font-weight:700;border-left:4px solid var(--fg);width:82px}td:nth-child(2){min-width:140px}td:nth-child(3){width:34%}td:nth-child(4),td:nth-child(5),td:nth-child(6),th:nth-child(4),th:nth-child(5),th:nth-child(6){text-align:center}td:last-child{width:17%}.person{padding:3px 8px;background:#eff4f1;border-radius:6px;white-space:nowrap;display:inline-block;margin:2px;color:#30483f}.tag{display:inline-block;padding:4px 10px;font-weight:600;white-space:nowrap;border-radius:7px}.muted{color:#80918b}.warn{color:#a04e14;font-size:12px}footer{padding:11px 16px;color:#667c72;font-size:12px}#result{font-size:13px}#check{font-size:13px;margin:14px 3px;color:#667771}details summary{cursor:pointer}#check p{margin:6px 0}.quick{font-size:12px;padding:5px 9px}mark{background:#ffe691} @media(max-width:850px){ #cards{grid-template-columns:1fr 1fr;gap:7px}#cards i{display:none}#cards button{padding:10px}#cards b{font-size:22px}.push{margin-left:0}.heading,.toolbar{padding:10px}main nav button{padding:8px}header .sample{margin-left:auto}.toolbar>*{flex:auto}td:nth-child(2){position:sticky;left:0;background:white}th:nth-child(2){left:0;z-index:3}}
+body.hideStaff tr>:nth-child(3),body.hideStaff .staffOnly{display:none}
+body.hideStaff table{min-width:735px}
+body.hideStaff td:last-child{width:24%}
+#staffToggle{background:#edf6e8;color:#285832;border-color:#c9dfbf;font-weight:600;white-space:nowrap}
+</style><body class="hideStaff">
+{% set ab_page='team3bb' %}{% set ab_title='Status Team 3BB' %}{% set ab_icon='team' %}{% set ab_sub='ทีมปฏิบัติงาน 3BB' %}{% set ab_updated=updated %}{% include "_app_bar.html" %}
+<header class="teamtop"><b>3BB</b><div><h1>Status Team</h1><small>ข้อมูลจาก Job Monitor · RC10-BKK / NTB / PTT / SPK</small></div>
+<form method="post" enctype="multipart/form-data" class="push"><input style="max-width:100%" type="file" name="file" accept=".xls,.xlsx" required aria-label="ไฟล์ Job Monitor"> <button style="background:#176749;color:white">อัปโหลด Job Monitor</button></form><button onclick="location.reload()">รีเฟรช</button></header>
+{% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="sample">{{ msg }}</p>{% endfor %}<main><details {% if not work.unmatched %}hidden{% endif %} style="margin-bottom:12px" class="sample"><summary>งานที่จับคู่ทีมไม่ได้ {{ work.unmatched|length }} งาน · คลิกดูรายการ</summary>{% for j,z,st,why in work.unmatched %}<div>{{ j }} · {{ z }} · {{ st }} · {{ why }}</div>{% endfor %}</details><div id=cards></div><section>
+<div class=heading><h2>ทีมและผู้ปฏิบัติงาน</h2><nav id=zones class=push></nav></div>
+<div class=toolbar><input id=q type=search placeholder="ค้นหารหัสทีม หรือชื่อผู้ปฏิบัติงาน" aria-label="ค้นหา"><select id=view aria-label="การแสดงผล"><option value=team>แยกตามทีม</option><option value=member>แยกตามรายชื่อ</option><option value=missing>ยังไม่ระบุทีม</option></select><select id=state aria-label="สถานะ"><option value="">ทุกสถานะ</option><option>ว่าง</option><option>Working</option><option>รอตรวจสอบ</option><option>Assigned</option><option>Departed</option><option>On-Site</option><option>Held</option></select><button id=staffToggle type="button" aria-controls="staffTable" aria-expanded="false" title="ASSIGN_STAFF_NAME">แสดงรายชื่อ</button><button id=reset>ล้างตัวกรอง</button></div>
+<div id=note></div>
+<div class=scroll><table id="staffTable"><thead><tr><th>Zone</th><th>Team</th><th>ASSIGN_STAFF_NAME</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th></tr></thead><tbody id=body></tbody></table></div>
+<footer><b id=result></b><span class=push>แหล่งข้อมูล　user_ttsm_Team.xlsx · Sheet5</span></footer></section>
+<details id=check><summary>ข้อสังเกตจากไฟล์รายชื่อ · พบชื่อซ้ำและรหัสทีมข้ามโซน</summary><p>ชื่อ<span class="staffOnly"> Sarawut Wangthong</span> อยู่ใน ST-MTBKK05 และ ST-MTBKK06 จึงเก็บไว้ทั้งสองแถว และนับชื่อไม่ซ้ำเพียงครั้งเดียว</p><p>ST-MTBKK15 อยู่ทั้ง BKK และ NTB จึงแสดงแยกโซน เมื่อเลือกทุกโซนจะมี 57 คู่โซน–ทีม จาก 56 รหัสทีม</p><p>22 รายการไม่มีรหัสทีมในไฟล์ จึงแสดงแยกรายชื่อโดยไม่กำหนดทีมให้เอง</p></details></main>
+<script>
+const rows={{ roster|tojson }},work={{ work|tojson }}, $=id=>document.getElementById(id), zones=['BKK','NTB','PTT','SPK','TRI','RAR'],teams=[...new Set(rows.map(r=>r[1]).filter(Boolean))];
+const palette=['#e3f1ff #1d6399','#e9f6e4 #42743a','#f0eafa #735494','#fff0dd #9e571f','#def5f1 #157366','#fce8ef #9d4167'];
+const colors={'รอตรวจสอบ':'#fff2d6 #8e4c00','On-Site':'#dcf6e8 #156349','ว่าง':'#dcf6e8 #156349',Working:'#ffe4e5 #942b3c',Assigned:'#ffe1db #9a4129',Departed:'#fff0bc #895c05',Held:'#e0efff #216196'};
+let zone='',lastView='team';
+function staffVisibility(open){
+ document.body.classList.toggle('hideStaff',!open);
+ $('staffToggle').setAttribute('aria-expanded',String(open));
+ $('staffToggle').textContent=open?'ซ่อนรายชื่อ':'แสดงรายชื่อ';
+}
+$('staffToggle').onclick=()=>staffVisibility(document.body.classList.contains('hideStaff'));
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const tag=x=>x?'<span class="tag" style="background:'+(colors[x]||'#eaf0f3 #315260').replace(' ',';color:')+'">'+esc(x)+'</span>':'<span class=muted>—</span>';
+function render(){
+ const view=$('view').value,term=$('q').value.trim().toLowerCase(),sel=$('state').value;
+ if(view!==lastView){staffVisibility(view!=='team');lastView=view}
+ $('note').textContent=!work.total?'ยังไม่มีงาน 3BB ในข้อมูล Job Monitor ชุดนี้ · เครื่องหมาย — หมายถึงยังยืนยันสถานะไม่ได้':
+ 'Job Monitor 3BB ทั้งหมด '+work.total+' งาน · จับคู่ได้ '+(work.total-work.unmatched.length)+' งาน · ยอดแสดงต่อทีม แม้เลือกดูรายบุคคล · — หมายถึงยังยืนยันไม่ได้ · ว่าง หมายถึงไม่พบงานที่จับคู่กับทีม';
+ const groups=new Map();
+ rows.forEach(([z,t,n],i)=>{
+ if(zone&&z!==zone||view==='missing'&&t)return;
+ const id=z+'/'+(t||i),key=view==='team'&&t?id:i;
+ const jobs=work.jobs[id]||[],states=[...new Set(jobs.map(j=>j[1]))];
+ if(!groups.has(key))groups.set(key,{z,t,names:[],jobs,states,state:jobs.length?'Working':!work.total||!t||['TRI','RAR'].includes(z)?'':work.unmatched.length?'รอตรวจสอบ':'ว่าง'});
+  groups.get(key).names.push(n)
+ });
+ const list=[...groups.values()].filter(g=>(g.z+' '+(g.t||'')+' '+g.names.join(' ')).toLowerCase().includes(term)&&(!sel||g.state===sel||g.states.includes(sel)));
+ const names=list.flatMap(g=>g.names);
+ const stats=[['โซน',new Set(list.map(g=>g.z)).size,'ZONE','#176749'],['รหัสทีมไม่ซ้ำ',new Set(list.map(g=>g.t).filter(Boolean)).size,'TEAM','#21689b'],['ชื่อไม่ซ้ำ',new Set(names).size,'STAFF','#635492'],['รายการที่ยังไม่ระบุทีม',list.filter(g=>!g.t).length,'CHECK','#b35312']];
+ $('cards').innerHTML=stats.map(([l,n,k,c])=>'<button style="--c:'+c+'"><span>'+l+'<b>'+n+'</b></span><i>'+k+'</i></button>').join('');
+ [...$('cards').children].forEach((b,i)=>b.onclick=()=>{if(i===0)zone='';else $('view').value=['','team','member','missing'][i];$('state').value='';render()});
+ $('zones').innerHTML=['',...zones].map(z=>'<button aria-pressed="'+(z===zone)+'">'+(z||'ทุกโซน')+'</button>').join('');
+ [...$('zones').children].forEach((b,i)=>b.onclick=()=>{zone=['',...zones][i];render()});
+ $('body').innerHTML=list.map(({z,t,names,state,states,jobs})=>{
+ const [bg,fg]=palette[zones.indexOf(z)].split(' '),count=jobs.length|| (state==='ว่าง'?'0':'—');
+ const jobLabel=jobs.length?'<details><summary>'+count+'</summary>'+jobs.map(j=>'<div>'+esc(j[0])+' · '+esc(j[1])+'</div>').join('')+'</details>':count;
+  const remark=!t?'ยังไม่ระบุทีม':t==='ST-MTBKK15'?'รหัสเดียวกันใน 2 โซน':names.includes('Sarawut Wangthong')?'พบชื่อใน 2 ทีม':'';
+ return '<tr style="--bg:'+bg+';--fg:'+fg+'"><td>'+z+'</td><td><b>'+esc(t||'—')+'</b>'+(t&&view==='team'?'<br><small>'+names.length+' รายชื่อ</small>':'')+'</td><td>'+names.map(n=>'<span class=person>'+esc(n)+'</span>').join('')+'</td><td>'+tag(state)+'</td><td><b>'+jobLabel+'</b></td><td>'+(states.length?states.map(x=>tag(x)).join(' '):tag(''))+'</td><td class=warn>'+remark+'</td></tr>'
+ }).join('')||'<tr><td colspan=7>ไม่พบข้อมูลที่ตรงกับตัวกรอง</td></tr>';
+ $('result').textContent=list.length+' แถว · '+names.length+' รายการในไฟล์';
+ document.querySelector('.scroll').scrollTop=0;
+}
+$('reset').onclick=()=>{zone='';$('q').value=$('state').value='';$('view').value='team';render()};
+$('view').onchange=$('state').onchange=$('q').oninput=render;render()
+</script></html>
