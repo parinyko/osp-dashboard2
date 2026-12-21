@@ -967,6 +967,87 @@ def build_zone_group_summary(job_df, network="all"):
     cols = zones + (["อื่นๆ"] if grand["อื่นๆ"] else [])
     return {"zones": cols, "groups": groups, "grand": grand}
 
+def home_unavailable_reason(network, zone, remark, now):
+    import unicodedata
+    text = unicodedata.normalize("NFKC", clean_text(remark)).replace("\u200b","").replace("\ufeff","")
+    minutes = now.hour * 60 + now.minute
+    if network == "3bb":
+        if re.search(r"หยุด|(?:^|[^a-z])plan(?![a-z])|(?:^|[^ก-๎]|ทีม|พนักงาน|ช่าง|ขอ|วัน|ติด)ลา(?=$|[^ก-๎]|ป่วย|กิจ|พัก|งาน|คลอด|บวช|ครึ่ง|ทั้ง|ช่วง|เช้า|บ่าย|วันนี้|พรุ่งนี้|ต่อ|ประจำ|ไป|วันที่)",text,re.I):
+            return "missing"
+        day = bool(re.search(r"(?<![a-z])day(?![a-z])",text,re.I))
+        night = bool(re.search(r"(?<![a-z])night(?![a-z])",text,re.I))
+        return "outside" if day != night and day != (510 <= minutes < 1230) else None
+    if re.search(r"ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย|(?:^|\s)ลา(?:$|\s|ป่วย|กิจ|พัก)",text):
+        return "missing"
+    local = zone.casefold() in ("dmp","origin")
+    night = not local and bool(re.search(r"(?<![a-z0-9_])night(?![a-z0-9_])|on[ -]?call",text,re.I))
+    match = re.search(r"(?:avliable|available|avialable|avlable|aviable|aviliable|avilable)\s+on\s*(?:(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)",text,re.I)
+    if match:
+        dd,mm,yy,h,m = match.groups()
+        if yy:
+            year = int(yy)
+            year += 2000 if len(yy)==2 else -543 if year>2400 else 0
+            try:
+                if now < now.replace(year=year,month=int(mm),day=int(dd),hour=int(h),minute=int(m),second=0,microsecond=0):
+                    return "late"
+            except ValueError:
+                pass
+        else:
+            def shift_min(v):
+                return v+1440 if night and v<540 else v
+            if shift_min(minutes)<shift_min(int(h)*60+int(m)):
+                return "late"
+    active = (420<=minutes<1140) if local else (night != (540<=minutes<1260))
+    return None if active else "outside"
+
+
+def home_team_counts(frame, network, now=None):
+    now = now or datetime.now(ZoneInfo("Asia/Bangkok"))
+    if "Status" in frame:
+        done = frame["Status"].fillna("").astype(str).str.replace(r"[\s\u200b\ufeff]","",regex=True).str.lower().eq("done(notleave)")
+        frame = frame.loc[~done]
+    result = dict.fromkeys(("working","onsite","departed","free","other","missing","late","outside","ready","unavailable","total"),0)
+    for net in (("ais","3bb") if network=="all" else (network,)):
+        sub = home_subset(frame,net)
+        if net=="ais":
+            remarks=load_json_file(REMARK_FILE,REMARKS)
+            rows=[(r["zone"],remarks.get(r["user"],r["remark"]),r["job_count"],r["status_text"]) for r in build_dashboard_data(sub)]
+        else:
+            edits=load_json_file(TEAM3_FIELDS,{})
+            groups=team3_groups(edits)
+            roster=[(*key.split("/",1),name) for key,staff in groups.items() for name in (staff or [""])]
+            jobs=status_3bb_data(roster,sub)["jobs"]
+            rows=[(key.split("/",1)[0],edits.get(key,{}).get("remark",""),len(jobs.get(key,[])),", ".join(st for _,st in jobs.get(key,[]))) for key in groups]
+        for zone,remark,count,status in rows:
+            reason=home_unavailable_reason(net,zone,remark,now)
+            normalized=re.sub(r"[ -]","",status.casefold())
+            if reason:
+                key=reason
+            elif not count:
+                key="free"
+            elif "onsite" in normalized:
+                key="onsite"
+            elif "departed" in normalized:
+                key="departed"
+            elif "assigned" in normalized or "accepted" in normalized:
+                key="working"
+            else:
+                key="other"
+            result[key]+=1
+            result["total"]+=1
+    result["unavailable"]=sum(result[k] for k in ("missing","late","outside"))
+    result["ready"]=result["total"]-result["unavailable"]
+    return result
+
+
+@app.route("/api/home/team-availability")
+def home_team_availability():
+    network=all_jobs_network() if request.args.get("network") else "ais"
+    with DATA_LOCK:
+        current=RAW_DATA
+    return jsonify(home_team_counts(pd.DataFrame(current),network))
+
+
 def build_home_summary(job_df, done_source_df, team_df, network):
     """Build the summary tables/cards used by Dashboard OSP BKK."""
 
@@ -994,46 +1075,6 @@ def build_home_summary(job_df, done_source_df, team_df, network):
     zone_summary = [{"zone": z, "jobs": zone_group_summary["grand"][z]}
                     for z in zone_group_summary["zones"]]
     zone_summary.append({"zone": "Total", "jobs": zone_group_summary["grand"]["total"]})
-    # Team availability is shared. Filtering it would mark occupied teams as free.
-    team_rows = build_dashboard_data(team_df) if not team_df.empty else empty_dashboard_data()
-    missing_keywords = ("ลา", "ไม่มีทีม", "รถเสีย")
-    working = onsite = departed = free = missing = late = other = 0
-    team_status_rows = []
-    now = datetime.now(ZoneInfo("Asia/Bangkok"))
-
-    for row in team_rows:
-        remark = clean_text(row.get("remark", ""))
-        remark_cf = remark.casefold()
-        if any(word in remark_cf for word in missing_keywords):
-            status = "ทีมขาด"
-            missing += 1
-        else:
-            available_at = parse_available_on(remark, now)
-            if available_at is not None and available_at > now:
-                status = "ทีมเลิกดึก"
-                late += 1
-            elif row.get("work_status") == "On-site":
-                status = "On-site"
-                onsite += 1
-            elif row.get("work_status") == "Departed":
-                status = "Departed"
-                departed += 1
-            elif row.get("work_status") == "Working":
-                # the Working card counts teams holding an Assigned or Accepted job; a team holding
-                # only Held / Transfered / Created / Interupted jobs is not in it, but is still ready
-                st = row.get("status_text", "").lower()
-                if "assigned" in st or "accepted" in st:
-                    status = "Working"
-                    working += 1
-                else:
-                    status = "งานอื่น"
-                    other += 1
-            else:
-                status = "ว่าง"
-                free += 1
-        team_status_rows.append({"zone": row.get("zone", ""), "user": row.get("user", ""), "status": status})
-
-    total_teams = len(team_status_rows)
     return {
         "subsystem_summary": subsystem_summary,
         "osp_aging_summary": osp_aging_summary,
@@ -1042,13 +1083,8 @@ def build_home_summary(job_df, done_source_df, team_df, network):
         "done_not_leave_by_group": done_not_leave_by_group,
         "done_not_leave_total": done_not_leave_total,
         "zone_summary": zone_summary,
-        "team_summary": {
-            "working": working, "onsite": onsite, "departed": departed,
-            "free": free, "missing": missing,
-            "late": late, "ready": working + onsite + departed + free + other, "total": total_teams,
-        },
+        "team_summary": home_team_counts(team_df,network),
     }
-
 
 @app.route("/", methods=["GET"])
 def index():
