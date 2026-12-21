@@ -333,9 +333,48 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 
 <div class="section-title">จำนวน Job แยกตาม Zone และสถานะทีม</div>
 <section class="team-row">
-<div class="panel team-panel"><div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · ทุกเครือข่าย</div><div class="panel-note">รวม {{ team_summary.total }} ทีม</div></div><div class="team-cards"><div class="team-stat"><div class="label">ยังไม่รับงาน/ออกเดินทาง</div><div class="value working">{{ team_summary.working }}</div></div><div class="team-stat"><div class="label">On-site</div><div class="value onsite">{{ team_summary.onsite }}</div></div><div class="team-stat"><div class="label">Departed</div><div class="value departed">{{ team_summary.departed }}</div></div><div class="team-stat"><div class="label">ว่าง</div><div class="value free">{{ team_summary.free }}</div></div><div class="team-stat"><div class="label">ทีมขาด</div><div class="value missing">{{ team_summary.missing }}</div></div><div class="team-stat"><div class="label">ทีมเลิกดึก</div><div class="value late">{{ team_summary.late }}</div></div><div class="team-stat"><div class="label">พร้อมทำงาน</div><div class="value ready ready-total">
-    {{ team_summary.ready }} / {{ team_summary.total }}
-</div></div></div><div class="legend"><span><i class="dot work"></i>ยังไม่รับงาน/ออกเดินทาง</span><span><i class="dot onsite"></i>On-site</span><span><i class="dot departed"></i>Departed</span><span><i class="dot free"></i>ว่าง</span><span><i class="dot missing"></i>ทีมขาด</span><span><i class="dot late"></i>ทีมเลิกดึก</span></div><div class="team-detail">Remark ที่มีคำว่า <b>ลา / ไม่มีทีม / รถเสีย</b> จะถูกนับเป็น “ทีมขาด” โดยไม่ขึ้นกับ Job Count · Remark <b>Available on HH:MM</b> จะเป็น “ทีมเลิกดึก” จนถึงเวลาที่กำหนด แล้วเปลี่ยนกลับเป็นพร้อมทำงานอัตโนมัติ</div></div>
+<style>
+#teamOverview .team-cards{grid-template-columns:repeat(7,minmax(0,1fr))}
+#teamOverview .team-stat{min-width:0}
+#teamOverview .team-stat .label{white-space:normal}
+#teamOverview .offTotal{background:#e6eaf0;border-color:#bcc7d3;color:#39495c}
+#teamOverview .onTotal{background:#e3f5e9;border-color:#b8dfc5;color:#176340}
+#teamOverview .team-detail{display:flex;gap:7px 18px;flex-wrap:wrap;padding:0 12px 10px;color:#41576a}
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div id="teamOverview" class="panel team-panel">
+<div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · {{ 'ทุกเครือข่าย' if network=='all' else label }}</div><div class="panel-note">รวม <b data-team="total">{{ team_summary.total }}</b> ทีม</div></div>
+<div class="team-cards">
+{% for key,title,style in [('working','ยังไม่รับงาน/ออกเดินทาง','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('other','งานอื่น',''),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
+<div class="team-stat {{ style }}"><div class="label">{{ title }}</div><div class="value {{ style }}"><span data-team="{{ key }}">{{ team_summary[key] }}</span>{% if key=='ready' %} / <span data-team="total">{{ team_summary.total }}</span>{% endif %}</div></div>
+{% endfor %}
+</div>
+<div class="team-detail"><b>สาเหตุที่ไม่พร้อมรับงาน</b>
+<span>ทีมขาด{% if network!='ais' %} / หยุด / Plan{% endif %} <b data-team="missing">{{ team_summary.missing }}</b></span>
+{% if network!='3bb' %}<span>ทีมเลิกดึก / รอเวลา Available <b data-team="late">{{ team_summary.late }}</b></span>{% endif %}
+<span>นอกกะ <b data-team="outside">{{ team_summary.outside }}</b></span><span>นับทีมละ 1 ครั้ง · พร้อมทำงานรวมทีมที่กำลังทำงานและทีมว่าง</span><span id="teamWarning" role="status"></span></div></div>
+<script>
+(()=>{
+const panel=document.getElementById('teamOverview'), warn=document.getElementById('teamWarning');
+let busy=false;
+async function syncTeams(){
+ if(document.hidden||busy)return;
+ busy=true;
+ try{
+  const r=await fetch('/api/home/team-availability?network={{ network }}',{cache:'no-store',headers:{Accept:'application/json'}});
+  if(!r.ok)throw Error();
+  const v=await r.json();
+  if(!Number.isInteger(v.total)||v.ready+v.unavailable!==v.total)throw Error();
+  panel.querySelectorAll('[data-team]').forEach(el=>{el.textContent=v[el.dataset.team]});
+  warn.textContent='';
+ }catch{warn.textContent='อัปเดตยอดทีมไม่สำเร็จ กำลังแสดงยอดก่อนหน้า'}
+ finally{busy=false}
+}
+function tick(){setTimeout(()=>{syncTeams();tick()},60100-Date.now()%60000)}
+tick();document.addEventListener('visibilitychange',syncTeams);
+})();
+</script>
 </section>
 
 <section class="panel zone-group-panel">
