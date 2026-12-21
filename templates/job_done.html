@@ -596,7 +596,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
  <small>วัดจากพิกัดงานก่อนรวมจุด · อ้างอิงชื่อถนน OSM เฉพาะช่วงที่โหลดได้ แนวจริงอาจไม่ตรงกับขอบเขตโครงการ</small>
 </div>
 <div id="bdmonths" aria-label="กรองเดือนเฉพาะแผนที่นี้"></div>
-<div class="bdline" style="margin-bottom:9px"><span class="hint" id="bdnote"></span><button type="button" id="bdfit">แสดงทุกจุดที่เลือก</button></div>
+<div class="bdline" style="margin-bottom:9px"><span class="hint" id="bdnote"></span><div class="bdline"><button type="button" id="bdmetro">กทม. และปริมณฑล</button><button type="button" id="bdfit">แสดงทุกจุดที่เลือก</button></div></div>
 <div class="bdlayout"><div id="bdmap" aria-label="แผนที่รายวัน"></div><div id="bdside"></div></div>
 <p class="hint" id="bdmsg" role="status"></p>
 </section>
@@ -2163,7 +2163,7 @@ const monthlyRepair=(()=>{
    focusPending=false;
    if(go)show.checked=true;
    syncLines();
-   if(mode.value!=='all')update(baseRows,false);
+   if(mode.value!=='all')update(baseRows);
    if(go)focus();
  }
  fill();
@@ -2173,14 +2173,14 @@ const monthlyRepair=(()=>{
  byId('brgo').onclick=()=>{if(!selectRoute.value&&query.value.trim()){if(selectRoute.options.length<2)return;selectRoute.selectedIndex=1}choose(true)};
  byId('brreload').onclick=()=>{sharedRoads.retry?.();if(ready){const src=map.getStyle().layers.find(l=>l['source-layer']==='transportation_name')?.source;if(src)sharedRoads.collect?.(map,src)}};
  show.onchange=()=>{if(ready)map.setLayoutProperty('day-road-line','visibility',show.checked?'visible':'none')};
- mode.onchange=distance.onchange=()=>{syncLines();update(baseRows,true)};
+ mode.onchange=distance.onchange=()=>{syncLines();update(baseRows)};
  sharedRoads.notify=()=>{
    clearTimeout(roadTimer);
    roadTimer=setTimeout(()=>{
      const changed=sharedRoads.features!==lastFeatures;
      lastFeatures=sharedRoads.features;
      syncLines();
-     if(seen&&mode.value!=='all'){if(changed)update(baseRows,false);else refresh(false)}
+     if(seen&&mode.value!=='all'){if(changed)update(baseRows);else refresh()}
    },220);
  };
  let lastFeatures=null;
@@ -2226,13 +2226,18 @@ const monthlyRepair=(()=>{
    }
    side.scrollTop=0;
  }
+ function metro(){
+   focusPending=false;
+   if(ready)map.fitBounds(repairMetroBounds,{padding:24,duration:0});
+ }
  function fit(){
+   focusPending=false;
    if(!ready||!visible.length)return;
    const b=new maplibregl.LngLatBounds();
    for(const g of visible)b.extend(g.point);
    map.fitBounds(b,{padding:36,maxZoom:17,duration:0});
  }
- function refresh(refit=true){
+ function refresh(){
    visible=all.filter(g=>!active||g.month===active);page=0;lookup=new Map();
    const counts=Array(13).fill(0);
    for(const g of all){counts[0]+=g.jobs.size;counts[g.month]+=g.jobs.size}
@@ -2244,7 +2249,7 @@ const monthlyRepair=(()=>{
    })};
    byId('bdsummary').textContent=(mode.value==='all'?'':!lines.length?'ยังไม่กรองระยะ · ':sharedRoads.state!=='ready'?'อิงแนวที่โหลดได้ · ':'')+fmt(counts[active])+' งาน · '+fmt(visible.length)+' จุด · '+fmt(lookup.size)+' ช่อง';
    byId('bdnote').textContent='ใช้ตัวกรองหลักของหน้า · เดือนที่เลือกมีผลเฉพาะแผนที่นี้'+(skipped?' · ข้าม '+fmt(skipped)+' งานที่ข้อมูลไม่ครบ':'');
-   if(ready){map.getSource('day-jobs').setData(source);if(refit)fit()}
+   if(ready){map.getSource('day-jobs').setData(source);}
    list();
  }
  async function start(){
@@ -2254,7 +2259,7 @@ const monthlyRepair=(()=>{
    message.textContent='กำลังโหลดแผนที่…';
    try{
      if(!window.maplibregl)await loadRepairMapLibrary();
-     map=new maplibregl.Map({container:mapBox,style:'https://tiles.openfreemap.org/styles/positron',center:[100.53,13.75],zoom:10,maxZoom:22});
+     map=new maplibregl.Map({container:mapBox,style:'https://tiles.openfreemap.org/styles/positron',bounds:repairMetroBounds,fitBoundsOptions:{padding:24},maxZoom:22});
      map.addControl(new maplibregl.NavigationControl());
      map.addControl(new maplibregl.ScaleControl({unit:'metric'}));
      map.on('error',()=>{if(!ready)message.textContent='โหลดพื้นหลังไม่สำเร็จ เลือกดูงานจากรายการได้'});
@@ -2274,7 +2279,7 @@ const monthlyRepair=(()=>{
        map.addLayer({id:'day-ring',type:'circle',source:'day-jobs',filter:['==',['get','idx'],-1],paint:{'circle-radius':radius,'circle-opacity':0,'circle-stroke-width':3,'circle-stroke-color':'#162d26'}});
        const font=map.getStyle().layers.find(l=>l.type==='symbol'&&typeof l.layout?.['text-font']?.[0]==='string'&&l.layout['text-font'].length===1)?.layout['text-font']||['Noto Sans Regular'];
        map.addLayer({id:'day-label',type:'symbol',source:'day-jobs',minzoom:13,layout:{'text-field':['to-string',['get','n']],'text-font':font,'text-size':12,'text-padding':3},paint:{'text-color':'#ffffff','text-halo-color':'#00000055','text-halo-width':1}});
-       ready=true;fit();syncLines();message.textContent='ตัวเลขแสดงเมื่อซูมเข้า · จุดต่างวันในช่องเดียวกันขยับแยกกันภายในช่อง';
+       ready=true;metro();syncLines();message.textContent='ตัวเลขแสดงเมื่อซูมเข้า · จุดต่างวันในช่องเดียวกันขยับแยกกันภายในช่อง';
        map.on('mouseenter','day-dots',()=>map.getCanvas().style.cursor='pointer');
        map.on('mouseleave','day-dots',()=>map.getCanvas().style.cursor='');
        map.on('click','day-dots',e=>{
@@ -2286,12 +2291,13 @@ const monthlyRepair=(()=>{
    }catch{message.textContent='ไม่สามารถเปิดแผนที่ได้ เลือกดูงานจากรายการได้'}
  }
  names.forEach((name,m)=>{const b=button(name,()=>{active=m;refresh()});if(m)b.prepend(dot(m));legend.append(b)});
+ byId('bdmetro').onclick=metro;
  byId('bdfit').onclick=fit;
  let seen=false,pending;
  const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){seen=true;observer.disconnect();if(pending)update(pending);start()}},{rootMargin:'400px'});
  observer.observe(mapBox);
- function update(rows,refit=true){pending=null;baseRows=rows;const data=groupRepairDays(nearby(rows));all=data.groups;skipped=data.skipped;refresh(refit)}
- return {draw(rows){if(!seen){pending=rows;return}update(rows);start()},reset(){active=0;query.value="";selectRoute.value="";mode.value="all";distance.value="500";focusPending=false;fill();syncLines()}};
+ function update(rows){pending=null;baseRows=rows;const data=groupRepairDays(nearby(rows));all=data.groups;skipped=data.skipped;refresh()}
+ return {draw(rows){if(!seen){pending=rows;return}update(rows);start()},reset(){metro();active=0;query.value="";selectRoute.value="";mode.value="all";distance.value="500";focusPending=false;fill();syncLines()}};
 })();
 
 const repairView = createRepairMapView();
