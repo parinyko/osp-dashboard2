@@ -346,14 +346,14 @@ h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4p
 <style>html,body{background:#edf8f1;color:#183637}
 body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b63;--tint:#f2f8f4}
 .shell{max-width:1900px;gap:18px}
-.shell .header,.shell .card,.shell .panel,.shell .side{border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:0 2px 8px #153d2510}
+.shell .header,.shell .card,.shell .panel:not(.osp-age-panel),.shell .side{border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:0 2px 8px #153d2510}
 .shell .header{padding:12px 18px}
 .header-row h1{color:var(--forest);font-size:clamp(21px,1.55vw,28px);letter-spacing:-.6px}
 .header-row .subtitle,.panel .panel-note,.header-row .update{color:var(--muted)}
 .header-row .update{font-size:12px;padding:0;border:0;line-height:1.6;white-space:normal;overflow-wrap:anywhere;max-width:285px;background:transparent}
 .osp-hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .header-row .net{background:var(--tint);border-color:var(--line);margin:0}
-.header-row .net a[aria-current=page],.shell #copyAging{background:#087958!important;color:white}
+.header-row .net a[aria-current=page]{background:#087958!important;color:white}
 .hctl,.disclose{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:7px 11px;font-size:13px;color:var(--forest);font-family:inherit;font-weight:700}
 .hctl:hover,.disclose:hover{border-color:#40a381}
 .shell .cards{gap:12px;margin:13px 0}
@@ -369,8 +369,8 @@ body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b
 .jobbar{height:7px;background:#e8f0ec;display:flex;width:clamp(60px,7vw,115px);border-radius:9px;overflow:hidden;justify-self:end}
 .total .jobbar{background:#387260}
 .jobbar i{height:100%}
-.shell .panel-head{background:var(--paper);padding:12px 18px;border-bottom:none;gap:9px;flex-wrap:wrap}
-.shell .panel-title{color:var(--forest);font-size:17px}
+.shell .panel:not(.osp-age-panel) .panel-head{background:var(--paper);padding:12px 18px;border-bottom:none;gap:9px;flex-wrap:wrap}
+.shell .panel:not(.osp-age-panel) .panel-title{color:var(--forest);font-size:17px}
 #teamOverview .team-cards{padding:0 12px;gap:5px;grid-template-columns:1.18fr repeat(5,1fr) 1.55fr}
 #teamOverview .team-stat{background:transparent;border:none;border-right:1px solid var(--line);border-radius:0;padding:5px 10px}
 #teamOverview .team-stat .label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
@@ -386,32 +386,41 @@ body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b
 #teamOverview .onTotal .label,#teamOverview .value.onTotal{background:none;color:#105940}
 #teamOverview .onTotal .label:before{display:none}
 #teamOverview .team-detail{padding:10px 17px;color:var(--muted);font-size:12px}
-.shell .zone-group-panel,.shell .osp-age-hours-panel{margin-top:13px}
+.shell .zone-group-panel{margin-top:13px}
 .shell .zone-group-table thead th{background:#104f40!important;color:white!important}
-.shell .osp-age-table :is(td,th){padding:7px 4px;font-size:13px;border-color:var(--line)}
-.shell .osp-age-table .subsystem-cell{padding-left:16px;text-align:left}
-.shell .osp-age-table .group-critical{background:#d83d56!important;color:white!important}
-.shell .osp-age-table .group-major{background:#f4ab45!important;color:#412702!important}
-.shell .osp-age-table .group-minor{background:#e6ce49!important;color:#413608!important}
-.shell .osp-age-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){background:var(--paper)!important}
-.shell .osp-age-table :is(.zg-eds,.aging-group-eds) .subsystem-cell{background:#ffe1e6!important}
-.shell .osp-age-table :is(.zg-fbb,.aging-group-fbb) .subsystem-cell{background:#ffe6c3!important}
-.shell .osp-age-table :is(.zg-mbb,.aging-group-mbb) .subsystem-cell{background:#fff3aa!important}
-.shell .osp-age-table [hidden]{display:none!important}
+.shell .zone-group-table :is(td,th){padding:7px 4px;font-size:13px;border-color:var(--line)}
+.shell .zone-group-table .subsystem-cell{padding-left:16px;text-align:left}
+.shell .zone-group-table .group-critical{background:#d83d56!important;color:white!important}
+.shell .zone-group-table .group-major{background:#f4ab45!important;color:#412702!important}
+.shell .zone-group-table .group-minor{background:#e6ce49!important;color:#413608!important}
+.shell .zone-group-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){background:var(--paper)!important}
+.shell .zone-group-table :is(.zg-eds,.aging-group-eds) .subsystem-cell{background:#ffe1e6!important}
+.shell .zone-group-table :is(.zg-fbb,.aging-group-fbb) .subsystem-cell{background:#ffe6c3!important}
+.shell .zone-group-table :is(.zg-mbb,.aging-group-mbb) .subsystem-cell{background:#fff3aa!important}
+.shell .zone-group-table [hidden]{display:none!important}
 .rowOpen{border:0;background:transparent;color:#223d33;font:inherit;font-weight:700;cursor:pointer;padding:2px 0;width:100%;text-align:left}
 .rowOpen:before{content:'⊞';margin-right:9px}
 .rowOpen[aria-expanded=true]:before{content:'⊟'}
-.osp-age-note{color:var(--muted)}
+
 @media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.header-row{justify-content:flex-start}.shell .cards .card{padding:10px}.shell .cards .card .label{font-size:13px}}
 @media(max-width:760px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pct{padding:3px 5px;font-size:11px}.shell .header{padding:10px}.shell .cards .card .value{font-size:24px}}
 html.night,html.night body{background:#0b171b;color:#e3f1ee;--paper:#15262c;--line:#33494b;--forest:#c5f1e6;--muted:#bcd1cb;--tint:#223c3c}
 .night .side-toggle,.night .nav-card,.night .side .wfm .nav-card,.night .header-row .net a:not([aria-current]),.night .section-title{background:#1c3735;color:#ddf3de}
 .night .side .wfm .nav-card{background:#163950;color:#d1eeff}
 .night .cards .card:not(.total) .value,.night #teamOverview .team-stat:not(.onTotal) .value{color:#effffa}
-.night .shell .osp-age-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){color:white!important}
-.night .panel .osp-age-table td,.night .panel .osp-age-table th,.night .osp,.night .done-summary{color:#203c32}
+.night .shell .zone-group-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){color:white!important}
+.night .panel .zone-group-table td,.night .panel .zone-group-table th,.night .osp,.night .done-summary{color:#203c32}
 .night .side .nav-card:hover{background:#255249}
-.night .panel .osp-age-table td{background-color:#f3f8f6}
+.night .panel .zone-group-table td{background-color:#f3f8f6}
+.night .osp-age-hours-panel{background:#fff;color:#243629}
+.night .osp-age-hours-panel .panel-note{color:#506b63}
+.osp-age-hours-panel .aging-group-eds{--band:#ffe1e6;--text:#752836}
+.osp-age-hours-panel .aging-group-fbb{--band:#ffe6c3;--text:#783e08}
+.osp-age-hours-panel .aging-group-mbb{--band:#fff3aa;--text:#524600}
+.shell .osp-age-hours-panel table.osp-age-table-v3 tbody tr.aging-group-row td{
+ background:var(--band,#e5f1da)!important;color:var(--text,#203c32)!important;font-weight:800
+}
+.osp-age-hours-panel .aging-group-row td .aging-group-badge{background:transparent;color:inherit;padding-left:0}
 </style><div id="teamOverview" class="panel team-panel">
 <div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · {{ 'ทุกเครือข่าย' if network=='all' else label }}</div><div class="panel-note">รวม <b data-team="total">{{ team_summary.total }}</b> ทีม</div></div>
 <div class="team-cards">
@@ -564,7 +573,7 @@ tick();document.addEventListener('visibilitychange',syncTeams);
     <div class="panel-title">OSP Job Aging Summary</div>
     <div class="panel-note">อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <button hidden type="button" class="disclose">ขยาย Sub System</button><span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
+      <span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
       <button id="copyAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป</button>
     </div>
   </div>
@@ -714,7 +723,7 @@ document.addEventListener('DOMContentLoaded', function(){
      const end=j+cell.colSpan;
      occupied.fill(r+cell.rowSpan,j,end);
      const left=x(j),width=x(end)-left,h=H*cell.rowSpan,y=top+r*H;
-     const text=cell.textContent.replace(/\s+/g,' ').trim();
+     const text=cell.innerText.replace(/\s+/g,' ').trim();
      const priority=j>0&&j<n-1?Math.floor((j-1)/5):-1;
      let bg=foot?'#d9ead1':group?({EDS:'#f8d4d0',FBB:'#ffdab2',MBB:'#fff183'}[name]||'#e5f1da'):head?'#daeacf':r%2?'#f7faf6':'#fff';
      let fg='#203c32';
@@ -722,7 +731,9 @@ document.addEventListener('DOMContentLoaded', function(){
       bg=(r===0?['#d64242','#ffc846','#eeee57']:['#fde1df','#ffebcb','#faf8c5'])[priority];
       if(!r&&!priority)fg='#fff';
      }
-     if(j===n-1){bg=foot||head?'#bcddee':'#e0f0f9';fg='#194969'}
+     if(group){
+      const band=getComputedStyle(row.cells[0]);bg=band.backgroundColor;fg=band.color;
+     }else if(j===n-1){bg=foot||head?'#bcddee':'#e0f0f9';fg='#194969'}
      else if(!head&&!foot&&!group&&j>0&&j%5===0)bg=['#ffe9e7','#fff1df','#fdfbd5'][priority];
      box(left,y,width,h,bg);c.strokeStyle='#cdd9d2';c.strokeRect(left+.5,y+.5,width-1,h-1);
      label(text,left,y+h/2+1,width,15,head||foot||group||j===n-1||(j>0&&j%5===0),fg,j===0);
@@ -766,13 +777,13 @@ document.addEventListener('DOMContentLoaded', function(){
  theme.onclick=()=>{const v=root.classList.contains('night')?'day':'night';apply(v);try{localStorage.setItem(key,v)}catch{}};
  window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
  document.getElementById('reloadHome').onclick=()=>location.reload();
- for(const panel of document.querySelectorAll('.zone-group-panel,.osp-age-hours-panel')){
+ for(const panel of document.querySelectorAll('.zone-group-panel')){
   const buttons=[],all=panel.querySelector('.disclose');
-  const title=panel.classList.contains('zone-group-panel')?'Priority':'Sub System';
-  for(const row of panel.querySelectorAll('tbody tr.zg-group,tbody tr.aging-group-row')){
+  const title='Priority';
+  for(const row of panel.querySelectorAll('tbody tr.zg-group')){
    const rows=[];
    let next=row.nextElementSibling;
-   while(next&&!next.matches('.zg-group,.aging-group-row')){rows.push(next);next=next.nextElementSibling}
+   while(next&&!next.matches('.zg-group')){rows.push(next);next=next.nextElementSibling}
    if(!rows.length)continue;
    const cell=row.cells[0],b=document.createElement('button');
    b.className='rowOpen';b.type='button';b.textContent=cell.textContent.replace('⊟','').trim();cell.replaceChildren(b);
