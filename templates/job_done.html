@@ -1560,6 +1560,21 @@ const routeInfo = [{"code": "AR66/BKS/US/0052", "name": "ถนนเคหะ�
 const roadBase = name => String(name||'').split('(')[0].trim().replace(/\s+(ขาเข้า|ขาออก|ฝั่งคี่|ฝั่งคู่|ฝั่งเหนือ|รวมซอยแยก|ทุกแยกซอย).*$/,'').replace(/^ถนนอุดมสุข.*$/,'ถนนอุดมสุข');
 const roadKey = name => roadBase(name).replace(/^ถ\./,'ถนน').replace(/^ซ\./,'ซอย').replace(/\s+/g,'');
 const sharedRoads={features:[],state:"waiting"};
+// Store only public road geometry, never job records.
+const streetCacheKey='osp.geometry.v2.'+routeInfo.map(r=>r.code+r.name).join('|').split('').reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261);
+async function fetchStreetWays(names,endpoint){
+ const quoted=JSON.stringify('^('+names.map(v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')$');
+ const bbox='(13.3,100.1,14.2,101.1)';
+ const query='[out:json][timeout:60];(way["highway"]["name"~'+quoted+']'+bbox+';way["highway"]["name:th"~'+quoted+']'+bbox+';);out tags geom;';
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),70000);
+ try{
+   const response=await fetch(endpoint,{method:'POST',body:new URLSearchParams({data:query}),signal:ctrl.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const result=await response.json();
+   if(!Array.isArray(result.elements))throw Error('Missing road data');
+   return result;
+ }finally{clearTimeout(timer)}
+}
 function roadHits(coordinates,cellRoadFeatures,radius){
     const hits=new Set(), buckets=new Map(), r2=radius*radius;
     function project(p){return [repairRadius*(p[0]-repairOrigin[0])*repairRadians*repairParallel,repairRadius*(Math.sin(p[1]*repairRadians)-repairOriginSin)/repairParallel];}
@@ -1746,7 +1761,7 @@ function createRepairMapView(prefix = '', autoFit = false) {
           const roadPopup = new maplibregl.Popup({closeButton:false,closeOnClick:false,maxWidth:'360px',offset:12});
           if(roadSource){
             // Preserve actual named road geometries after vector tiles change with zoom.
-            const roadCache=new Map();
+            const roadCache=new Map(),roadNameKeys=new Set(routeInfo.map(r=>roadKey(r.name)));
             const cacheSource='osp-road-persistent-source', cacheLayer='osp-road-persistent';
             repairMap.addSource(cacheSource,{type:'geojson',data:{type:'FeatureCollection',features:[]},maxzoom:18,tolerance:0});
             const roadStyle=repairMap.getLayer('osp-organized-roads');
@@ -1762,7 +1777,7 @@ function createRepairMapView(prefix = '', autoFit = false) {
               for(const f of view.querySourceFeatures(src,{sourceLayer:'transportation_name'})){
                 if(!['LineString','MultiLineString'].includes(f.geometry?.type)||!metroGeometry(f.geometry))continue;
                 const props=f.properties||{};
-                if(!['name','name:th','name_th','name:local'].some(k=>roadNames.includes(props[k])))continue;
+                if(!['name','name:th','name_th','name:local'].some(k=>props[k]&&roadNameKeys.has(roadKey(props[k]))))continue;
                 const key=JSON.stringify([props.name,props['name:th'],f.geometry]);
                 if(!roadCache.has(key)){roadCache.set(key,{type:'Feature',geometry:f.geometry,properties:props});changed=true;}
               }
@@ -1780,17 +1795,38 @@ function createRepairMapView(prefix = '', autoFit = false) {
               if(roadLoading||roadLoaded)return;
               roadLoading=true;sharedRoads.state="loading";sharedRoads.notify?.();status.textContent='กำลังโหลดแนวถนนอัตโนมัติ กรุณารอสักครู่';
               try{
-                const escapeRegex=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-                const pattern='^('+roadNames.map(escapeRegex).join('|')+')$';
-                const quoted=JSON.stringify(pattern);
-                const bbox='13.3,100.1,14.2,101.1';
-                const query='[out:json][timeout:90];(way[highway][name~'+quoted+']('+bbox+');way[highway]["name:th"~'+quoted+']('+bbox+'););out geom;';
-                const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),110000);
-                let data;try{const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:controller.signal});if(!res.ok)throw Error('HTTP '+res.status);data=await res.json();}finally{clearTimeout(timer);}
-                for(const w of data.elements||[]){const g={type:'LineString',coordinates:(w.geometry||[]).map(p=>[p.lon,p.lat])};if(g.coordinates.length<2||!metroGeometry(g))continue;const props=w.tags||{};roadCache.set(JSON.stringify([props.name,props['name:th'],g]),{type:'Feature',geometry:g,properties:props});}
-                roadLoaded=roadCache.size>0;sharedRoads.state=data.remark?"error":"ready";refreshRoadCache();status.textContent=roadLoaded?'โหลดแนวถนนแล้ว '+roadCache.size+' ช่วง (อ้างอิงชื่อถนน OSM)':'ไม่พบแนวถนนที่ตรงกัน กรุณาลองโหลดใหม่';
-              }catch(e){status.textContent='โหลดแนวถนนไม่สำเร็จ กรุณากดโหลดแนวถนนใหม่';console.warn(e);}finally{roadLoading=false;if(sharedRoads.state==="loading")sharedRoads.state="error";sharedRoads.notify?.();}
+                const names=[...new Set(routeInfo.flatMap(r=>exactRoadNames(r.name)))];
+                const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+                let complete=false;
+                for(const endpoint of endpoints){
+                  try{
+                    const data=await fetchStreetWays(names,endpoint);
+                    let added=0;
+                    for(const w of data.elements){
+                      const geometry={type:'LineString',coordinates:(w.geometry||[]).map(p=>[p.lon,p.lat])};
+                      if(geometry.coordinates.length<2||!metroGeometry(geometry))continue;
+                      const properties={name:w.tags?.name,'name:th':w.tags?.['name:th']};
+                      roadCache.set('way:'+w.id,{type:'Feature',geometry,properties});added++;
+                    }
+                    if(added)refreshRoadCache();
+                    if(added&&!data.remark){complete=true;break}
+                  }catch(err){console.warn('Road service',err)}
+                }
+                roadLoaded=complete;
+                sharedRoads.state=complete?'ready':'error';
+                if(complete){
+                  try{localStorage.setItem(streetCacheKey,JSON.stringify({ts:Date.now(),entries:[...roadCache].filter(([key])=>key.startsWith('way:'))}))}catch{}
+                }
+                status.textContent=complete?'โหลดแนวถนนแล้ว '+roadCache.size+' ช่วง':roadCache.size?'แสดงเฉพาะช่วงถนนที่โหลดได้':'โหลดแนวถนนไม่สำเร็จ กรุณาลองอีกครั้ง';
+              }finally{roadLoading=false;sharedRoads.notify?.()}
             }
+            try{
+              const stored=JSON.parse(localStorage.getItem(streetCacheKey));
+              if(stored&&Date.now()-stored.ts<7*86400000&&Array.isArray(stored.entries)){
+                for(const [key,f] of stored.entries)if(f?.geometry?.type==='LineString'&&metroGeometry(f.geometry))roadCache.set(key,f);
+                if(roadCache.size){sharedRoads.cached=true;refreshRoadCache()}
+              }
+            }catch{}
             sharedRoads.retry=()=>{if(!roadLoading){roadLoaded=false;loadAllRoadGeometry()}};const reload=el('button','','โหลดแนวถนนใหม่');reload.type='button';reload.onclick=loadAllRoadGeometry;status.after(reload);
             if(!prefix){mapElement('repair-road-cell').addEventListener('change',()=>{if(mapElement('repair-road-cell').value!=='all')loadAllRoadGeometry();});setTimeout(loadAllRoadGeometry,500);}
             const hoverRoad=event=>{const keys=new Set(event.features.flatMap(f=>['name','name:th','name_th','name:local'].map(k=>roadKey(f.properties[k]||'')).filter(Boolean)));const selected=selectRoad.value;const items=routeInfo.filter((r,i)=>(selected===''||Number(selected)===i)&&keys.has(roadKey(r.name)));const node=el('div','road-hover');if(items.length)showRoadInfo(node,items);else node.textContent='ไม่พบข้อมูลเส้นทางที่ตรงกันใน Excel';repairMap.getCanvas().style.cursor='help';roadPopup.setLngLat(event.lngLat).setDOMContent(node).addTo(repairMap);};
@@ -2093,7 +2129,7 @@ const monthlyRepair=(()=>{
  }
  function nearby(rows){
    if(mode.value==='all')return rows;
-   if(!lines.length)return [];
+   if(!lines.length)return rows;
    const coords=new Set(rows.filter(r=>isRepairCoordinate(r[7],r[8])).map(r=>r[8]+','+r[7]));
    const hits=roadHits(coords,lines,Number(distance.value));
    return rows.filter(r=>hits.has(r[8]+','+r[7])===(mode.value==='yes'));
@@ -2114,6 +2150,9 @@ const monthlyRepair=(()=>{
    byId('brinfo').textContent=r?[r.name,r.code,r.status,r.date].join(' · '):'';
    const note=sharedRoads.state==='loading'?'กำลังโหลดแนวถนน':sharedRoads.state==='error'?'โหลดข้อมูลถนนได้ไม่ครบ':sharedRoads.state==='waiting'?'กำลังเตรียมข้อมูลถนน':'โหลดข้อมูลถนนแล้ว';
    byId('brstatus').textContent=note+' · '+(lines.length?fmt(lines.length)+' ช่วงถนน':'ยังไม่มีแนวถนนที่ตรงกัน')+(mode.value==='all'?'':' · '+distance.value+' ม.');
+   if(sharedRoads.cached)byId('brstatus').textContent+=' · มีข้อมูลถนนที่บันทึกไว้';
+   if(!lines.length&&mode.value!=='all')byId('brstatus').textContent+=' · ยังไม่ได้กรองระยะ แสดงทุกงานตามตัวกรองหลักและเดือน';
+   byId('brstatus').style.color=(!lines.length||sharedRoads.state==='error')?'#974500':'';
    if(ready){
      map.getSource('day-roads').setData({type:'FeatureCollection',features:lines});
      map.setLayoutProperty('day-road-line','visibility',show.checked?'visible':'none');
@@ -2132,7 +2171,7 @@ const monthlyRepair=(()=>{
  query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(selectRoute.options.length>1){selectRoute.selectedIndex=1;choose(true)}}};
  selectRoute.onchange=()=>choose(true);
  byId('brgo').onclick=()=>{if(!selectRoute.value&&query.value.trim()){if(selectRoute.options.length<2)return;selectRoute.selectedIndex=1}choose(true)};
- byId('brreload').onclick=()=>sharedRoads.retry?.();
+ byId('brreload').onclick=()=>{sharedRoads.retry?.();if(ready){const src=map.getStyle().layers.find(l=>l['source-layer']==='transportation_name')?.source;if(src)sharedRoads.collect?.(map,src)}};
  show.onchange=()=>{if(ready)map.setLayoutProperty('day-road-line','visibility',show.checked?'visible':'none')};
  mode.onchange=distance.onchange=()=>{syncLines();update(baseRows,true)};
  sharedRoads.notify=()=>{
@@ -2141,7 +2180,7 @@ const monthlyRepair=(()=>{
      const changed=sharedRoads.features!==lastFeatures;
      lastFeatures=sharedRoads.features;
      syncLines();
-     if(changed&&seen&&mode.value!=='all')update(baseRows,false);
+     if(seen&&mode.value!=='all'){if(changed)update(baseRows,false);else refresh(false)}
    },220);
  };
  let lastFeatures=null;
@@ -2152,7 +2191,7 @@ const monthlyRepair=(()=>{
    const head=el('div','bdtop bdline'),pages=Math.ceil(visible.length/40);
    head.append(el('b','','วันที่ · จุดกึ่งกลางช่อง'),el('span','','งาน'));
    side.replaceChildren(head);
-   if(!pages)side.append(el('article','','ไม่พบงานที่มีพิกัดในช่วงที่เลือก'));
+   if(!pages)side.append(el('article','',mode.value!=='all'&&lines.length?'ไม่พบงานตามเงื่อนไขจากช่วงถนนที่โหลดได้':'ไม่พบงานที่มีพิกัดในช่วงที่เลือก'));
    for(let i=page*40;i<Math.min(visible.length,page*40+40);i++){
      const g=visible[i],b=button('',()=>detail(i,true),'bdpick'),text=el('span');
      text.append(dot(g.month),g.date,el('small','',coords(g)));
@@ -2203,7 +2242,7 @@ const monthlyRepair=(()=>{
      lookup.get(g.key).push(i);
      return {type:'Feature',geometry:{type:'Point',coordinates:g.point},properties:{idx:i,c:colors[g.month-1],n:g.jobs.size}};
    })};
-   byId('bdsummary').textContent=fmt(counts[active])+' งาน · '+fmt(visible.length)+' จุด · '+fmt(lookup.size)+' ช่อง';
+   byId('bdsummary').textContent=(mode.value==='all'?'':!lines.length?'ยังไม่กรองระยะ · ':sharedRoads.state!=='ready'?'อิงแนวที่โหลดได้ · ':'')+fmt(counts[active])+' งาน · '+fmt(visible.length)+' จุด · '+fmt(lookup.size)+' ช่อง';
    byId('bdnote').textContent='ใช้ตัวกรองหลักของหน้า · เดือนที่เลือกมีผลเฉพาะแผนที่นี้'+(skipped?' · ข้าม '+fmt(skipped)+' งานที่ข้อมูลไม่ครบ':'');
    if(ready){map.getSource('day-jobs').setData(source);if(refit)fit()}
    list();
@@ -2223,7 +2262,12 @@ const monthlyRepair=(()=>{
        map.addSource('day-roads',{type:'geojson',data:{type:'FeatureCollection',features:lines},tolerance:0,maxzoom:18});
        map.addLayer({id:'day-road-line',type:'line',source:'day-roads',layout:{visibility:show.checked?'visible':'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#ed2536','line-opacity':0.9,'line-width':['interpolate',['linear'],['zoom'],9,1.7,14,4,18,7]}});
        const src=map.getStyle().layers.find(l=>l['source-layer']==='transportation_name')?.source;
-       if(src)map.on('idle',()=>sharedRoads.collect?.(map,src));
+       if(src){
+         const collect=()=>sharedRoads.collect?.(map,src);
+         map.on('idle',collect);
+         map.on('moveend',collect);
+         collect();
+       }
        map.addSource('day-jobs',{type:'geojson',data:source});
        const radius=['interpolate',['linear'],['zoom'],8,3,12,5,15,11,18,15];
        map.addLayer({id:'day-dots',type:'circle',source:'day-jobs',paint:{'circle-radius':radius,'circle-color':['get','c'],'circle-stroke-width':1,'circle-stroke-color':'#ffffff'}});
