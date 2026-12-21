@@ -5,6 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Status Team AIS</title>
 
+<script>
+(()=>{
+ const root=document.documentElement,key='osp.statusTeam.theme';
+ function apply(value){
+  const dark=value==='night';
+  root.dataset.teamTheme=dark?'night':'day';
+  const b=document.getElementById('themeSwitch');
+  if(b){
+   b.textContent=dark?'☀  กลางวัน':'☾  กลางคืน';
+   b.title=dark?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';
+   b.setAttribute('aria-label',b.title);
+  }
+ }
+ try{apply(localStorage.getItem(key))}catch{apply('day')}
+ document.addEventListener('DOMContentLoaded',()=>{
+  apply(root.dataset.teamTheme);
+  document.getElementById('themeSwitch').onclick=()=>{
+   apply(root.dataset.teamTheme==='day'?'night':'day');
+   try{localStorage.setItem(key,root.dataset.teamTheme)}catch{}
+  };
+ });
+ window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
+})();
+</script>
 <style>
 *{box-sizing:border-box}
 html,body{
@@ -339,11 +363,53 @@ body:not(.noPhone) #ais{min-width:1220px}
 #ais th:nth-child(6){white-space:normal}
 #ais tr:not(.away) td.team-name{background:var(--zone-color)}
 .panel #free{white-space:nowrap}
+
+#themeSwitch{display:inline-flex;align-items:center;justify-content:center;height:34px;min-width:96px;padding:0 10px;background:#fff;color:#10593e;border:1px solid #bfdacf;border-radius:9px;font:600 13px "Segoe UI",Tahoma,sans-serif;cursor:pointer}
+#themeSwitch:hover{box-shadow:0 0 0 2px #48b99675}
+html[data-team-theme=night]{color-scheme:dark;background:#0b171b}
+html[data-team-theme=night] body{
+ --edge:#30494b;--mint:#147658;--ink:#e3f1ee;--muted:#b5cdc8;--card:#15262c;--field:#20363c;
+ background:#0b171b;color:var(--ink);
+}
+html[data-team-theme=night] .rail{background:#102e28;border-color:var(--edge)}
+html[data-team-theme=night] :is(.rail a,.brand,.rail small,.mintMain h1,.mintMain .date,.st-tools,.metric,.mintSide small,.mintSide .metric b,.tableFoot #note,.tableFoot #result){color:var(--ink)}
+html[data-team-theme=night] .rail a:hover{background:#235448}
+html[data-team-theme=night] .rail a[aria-current]{background:#0d7659;color:white}
+html[data-team-theme=night] :is(.panel,.mintSide section,.mintSide .metric,.table-wrap,.st-upload,.st-refresh,dialog){background:var(--card);color:var(--ink);border-color:var(--edge)}
+html[data-team-theme=night] :is(.st-refresh b,.st-refresh button,.st-upload input[type=file],#themeSwitch,.filters select,.filters #q,.filters button,.filters #zones button,.panel #readyOnly,.panel #staffToggle,.panel #reset,dialog input,dialog textarea,dialog button,.staffEdit){
+ background:var(--field);color:var(--ink);border-color:#3f605f
+}
+html[data-team-theme=night] .filters :is(#zones button,#readyOnly,#free,#contactToggle)[aria-pressed=true],html[data-team-theme=night] .filters #staffToggle[aria-expanded=true],html[data-team-theme=night] .st-refresh button.paused{background:#116b54;color:white;border-color:#52ba98}
+html[data-team-theme=night] .filters #q::placeholder{color:var(--muted)}
+html[data-team-theme=night] .mintSide .metric strong{color:#7de5be}
+html[data-team-theme=night] .mintSide .metric:nth-child(3) strong{color:#ffcd85}
+html[data-team-theme=night] .mintSide .metric:nth-child(4) strong{color:#c3ccdb}
+html[data-team-theme=night] .meter{background:#32474c}
+html[data-team-theme=night] .meter i{background:#4bc49e}
+html[data-team-theme=night] :is(.mintSide .active,.pickedZone){background:#19443e;color:#92efd2}
+html[data-team-theme=night] :is(#ais,#staffTable) th{background:#124939;color:#f1fff9}
+html[data-team-theme=night] :is(#ais,#staffTable) td{background:#16282f;color:var(--ink);border-color:#2a4248}
+html[data-team-theme=night] :is(#ais,#staffTable) tr:nth-child(even) td{background:#1b3037}
+html[data-team-theme=night] :is(#ais,#staffTable) tr:hover td{background:#234047}
+html[data-team-theme=night] #ais td.z,html[data-team-theme=night] #ais tr:not(.away) td.team-name,html[data-team-theme=night] #staffTable td.zone,html[data-team-theme=night] #staffTable tr:not(.offline) td.user{
+ background:color-mix(in srgb,var(--zone,var(--zone-color)) 26%,#10202b)!important;color:#fff
+}
+html[data-team-theme=night] #staffTable tr:not(.offline) td.current span,html[data-team-theme=night] #staffTable .pill{color:#193637}
+html[data-team-theme=night] #staffTable tr:not(.offline) td :is(.input,summary,.edited-by),html[data-team-theme=night] #ais .remark .cell:after{color:#bcdfd7}
+html[data-team-theme=night] #ais .cell:is(:hover,:focus),html[data-team-theme=night] #staffTable tr:not(.offline) td .input:hover{background:#2c4a51;color:white}
+html[data-team-theme=night] #ais tr.away td:not(.z),html[data-team-theme=night] #staffTable tr.offline td:not(.zone),html[data-team-theme=night] #staffTable tr.offline td :is(summary,button,.edited-by),html[data-team-theme=night] #staffTable tr.offline td.current span{
+ background:#414e5e!important;color:#f0f4fa!important;border-color:#58687a
+}
+html[data-team-theme=night] #staffTable tr.offline td.status:not(.current),html[data-team-theme=night] #ais .dark{background:#263242!important}
+html[data-team-theme=night] #staffTable tr.offline .pill,html[data-team-theme=night] #staffTable tr.offline td button:hover{color:white!important;background:#263242!important}
+html[data-team-theme=night] :is(.tableFoot,.mintSide hr){border-color:var(--edge)}
+html[data-team-theme=night] :is(#error,#err){color:#ffacac}
+html[data-team-theme=night] .flash{background:#4c3920;color:#ffdd9b}
 </style></head><body class="noPhone">
 <aside class="rail"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V12 M12 21V7 M20 21V2" stroke="white" stroke-width="4"/></svg>OSP BKK</div><small>เมนูหลัก</small><nav aria-label="เมนูหลัก">
 <a href="/">หน้าแรก</a><a href="/dashboard" aria-current="page">Status Team AIS</a><a href="/status_team_3bb">Status Team 3BB</a><a href="/job_monitor">Job Monitor</a><a href="/all_jobs?network=all">All Jobs</a></nav></aside>
 <main class="mintMain"><div class="st-tools"><div><h1>Status Team AIS</h1><div class="date">อัปเดต {{ last_update or '—' }}</div></div>
-  <span class="st-grow"></span><span class="st-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
+  <span class="st-grow"></span><button id="themeSwitch" type="button">☾ กลางคืน</button><span class="st-refresh">รีเฟรชใน <b id="refreshCountdown">05:00</b>
     <button id="refreshToggle" type="button" aria-label="หยุดรีเฟรชอัตโนมัติ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
   </span>
   <form class="st-upload" method="post" enctype="multipart/form-data">
@@ -439,7 +505,7 @@ function render(){
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'">'+(first?'<td class="z" rowspan="'+n+'" style="background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name" style="--zone-color:'+shade+'"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name" style="--zone-color:'+shade+'"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  กำลังทำงาน '+list.filter(t=>t.state==='Working').length;
 }
