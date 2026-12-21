@@ -1,0 +1,791 @@
+
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard OSP BKK</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,"Noto Sans Thai",sans-serif;background:#f3f7f1;color:#243629}
+body{padding:12px}
+.shell{max-width:1500px;margin:0 auto}
+.header{background:linear-gradient(135deg,#ffffff,#edf7e8);border:1px solid #d6e6ce;border-radius:14px;padding:14px 16px;box-shadow:0 4px 18px rgba(50,100,40,.08)}
+.header-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;color:#4f8f18;font-size:28px;font-weight:900}.subtitle{margin-top:4px;color:#637361;font-size:13px}.update{font-size:12px;color:#61705f;background:#fff;border:1px solid #dce8d7;border-radius:8px;padding:7px 10px;white-space:nowrap}
+.section-title{margin:14px 2px 7px;font-size:16px;font-weight:900;color:#416c32}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}.card{background:#fff;border:1px solid #dce8d7;border-radius:12px;padding:11px 13px;box-shadow:0 2px 10px rgba(50,90,40,.05)}.card .label{font-size:12px;color:#697766;font-weight:700}.card .value{font-size:27px;font-weight:900;margin-top:2px;color:#355e27}.card.total{border-left:5px solid #69a91f}.card.critical{border-left:5px solid #dc3545}.card.major{border-left:5px solid #f28c28}.card.minor{border-left:5px solid #f0c900}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}@media(max-width:1200px){.nav{grid-template-columns:repeat(3,1fr)}}@media(max-width:860px){.nav{grid-template-columns:repeat(2,1fr)}}.nav-card{display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none;background:#fff;border:1px solid #d7e7d1;border-radius:12px;padding:12px;color:#29472c;box-shadow:0 2px 10px rgba(50,90,40,.05)}.nav-card:hover{border-color:#8fca32;background:#fbfff9}.icon{width:34px;height:34px;border-radius:9px;background:#EDF7E4;border:1px solid #D6E8C6;color:#4F8F18;display:flex;align-items:center;justify-content:center;margin-bottom:6px}.icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nav-title{font-size:15px;font-weight:900;color:#355e27}.nav-desc{font-size:11px;color:#70806f;margin-top:2px}.go{font-size:11px;font-weight:900;color:#fff;background:#69a91f;border-radius:8px;padding:7px 9px;white-space:nowrap}
+.grid-2{display:grid;grid-template-columns:minmax(0,820px) minmax(500px,1fr);gap:10px;align-items:start}.panel{background:#fff;border:1px solid #d8e7d2;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(50,90,40,.05)}.panel-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f2f8ef;border-bottom:1px solid #dce8d7}.panel-title{font-weight:900;color:#355e27}.panel-note{font-size:11px;color:#71806f}
+.table-scroll{overflow:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}th{background:#70a92d;color:#fff;padding:7px 8px;text-align:center;white-space:nowrap}td{padding:6px 8px;border-bottom:1px solid #e7eee4;white-space:nowrap}tbody tr:nth-child(even){background:#fafcf9}td.num{text-align:center;font-weight:800}td.total{font-weight:900;background:#f0f7ec}.priority-critical{color:#b4232e}.priority-major{color:#c96812}.priority-minor{color:#7b6a00}.zone-chip{font-weight:900}.team-total{color:#355e27}
+.team-cards{
+    display:grid;
+    grid-template-columns:repeat(5,minmax(110px,1fr));
+    gap:8px;
+    padding:10px;
+}.team-stat{border:1px solid #dce8d7;border-radius:10px;padding:10px;background:#fafcf9}.team-stat .label{font-size:11px;color:#6d7a6a;font-weight:700}.team-stat .value{
+    font-size:24px;
+    font-weight:900;
+    margin-top:2px;
+    white-space:nowrap;
+}.working{color:#b4232e}.onsite{color:#16743d}.departed{color:#a56a00}.free{color:#16743d}.missing{color:#9a6200}.late{color:#6f42c1}.ready{color:#355e27}.team-detail{padding:0 10px 10px;font-size:11px;color:#748073}
+.zone-summary-panel{max-width:900px}
+.zone-summary-panel .team-cards{grid-template-columns:repeat(5,minmax(105px,1fr));padding:10px}
+.zone-summary-panel .team-stat{padding:8px 10px}
+.zone-summary-panel .team-stat .value{font-size:23px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;padding:0 10px 10px;font-size:11px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.dot.work{background:#dc3545}.dot.onsite{background:#2f9e44}.dot.departed{background:#d08a00}.dot.free{background:#5aa66a}.dot.missing{background:#e0a600}.dot.late{background:#7b4ab5}
+.osp{margin-top:10px;background:#fff;border:1px solid #d8e7d2;border-radius:12px;padding:12px}.osp-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.osp-title{font-weight:900;color:#355e27}.osp-meta{font-size:11px;color:#6f7c6d}.osp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:9px}.osp-item{background:#f5f9f2;border:1px solid #e0eadb;border-radius:9px;padding:8px}.osp-item b{display:block;font-size:19px;color:#355e27;margin-top:2px}.empty{color:#777;font-size:12px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.nav{grid-template-columns:1fr}.grid-2{grid-template-columns:1fr}.team-cards{grid-template-columns:repeat(2,1fr)}.ready-total{
+    font-size:18px !important;
+    white-space:nowrap;
+}
+.zone-cards{grid-template-columns:repeat(2,1fr)}
+.total-zone{grid-column:1/-1;background:#f1f8ed}
+.zone-click{width:100%;border:1px solid #d9e6d3;text-align:left;font:inherit;cursor:default}
+}
+.zone-cards .team-stat:nth-child(1){background:#eaf4ff;border-color:#9ec5e8}.zone-cards .team-stat:nth-child(2){background:#eaf8f0;border-color:#9ed2b2}.zone-cards .team-stat:nth-child(3){background:#fff4df;border-color:#e5bf72}.zone-cards .team-stat:nth-child(4){background:#f2ecff;border-color:#b9a2e6}.zone-cards .total-zone{background:#eef5e8;border-color:#a8c98d}.osp-item:nth-child(1){background:#fff0f0;border-color:#efb0b0}.osp-item:nth-child(1) b{color:#d64545}.osp-item:nth-child(2){background:#fff4e5;border-color:#edc27a}.osp-item:nth-child(2) b{color:#d88919}.osp-item:nth-child(3){background:#fffbe5;border-color:#e3d26a}.osp-item:nth-child(3) b{color:#b39a00}.osp-item:nth-child(4){background:#eaf5e8;border-color:#a8c98d}.osp-item:nth-child(4) b{color:#4e8f2d}
+@media(max-width:600px){body{padding:7px}.header{padding:12px}.header-row{align-items:flex-start;flex-direction:column}h1{font-size:23px}.update{white-space:normal}.cards{gap:7px}.card{padding:9px}.card .value{font-size:23px}.nav-card{padding:10px}.go{display:none}.osp-grid{grid-template-columns:repeat(2,1fr)}.panel-head{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+/* =========================
+   SUB SYSTEM SUMMARY
+========================= */
+.subsystem-chart-panel{overflow:hidden}
+.subsystem-filterbar{display:flex;gap:7px;flex-wrap:wrap;padding:9px 11px;background:#fbfdf9;border-bottom:1px solid #e1eadc}
+.subsystem-filter-btn{border:1px solid #cbdcc4;background:#fff;color:#42633a;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:900;cursor:pointer}
+.subsystem-filter-btn:hover,.subsystem-filter-btn.active{background:#69a91f;color:#fff;border-color:#69a91f}
+.subsystem-chart{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:10px}
+.subsystem-group{background:#fbfdf9;border:1px solid #dce8d7;border-radius:10px;padding:9px 11px}
+.subsystem-name{font-weight:900;color:#355e27;margin-bottom:7px;display:flex;justify-content:space-between;gap:10px}
+.subsystem-total{font-size:11px;font-weight:800;color:#6e7b6b}
+.bars{display:grid;gap:5px}
+.bar-row{display:grid;grid-template-columns:62px minmax(80px,1fr) 32px;align-items:center;gap:7px}
+.bar-label{font-size:11px;font-weight:800}.critical-label{color:#c62828}.major-label{color:#d97706}.minor-label{color:#9a8b00}
+.bar-track{height:17px;background:#edf3e9;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;min-width:0}.critical-fill{background:#d9534f}.major-fill{background:#f0a22e}.minor-fill{background:#e0c341}
+.bar-value{text-align:right;font-size:12px;color:#35412f}
+@media(max-width:700px){.subsystem-chart{grid-template-columns:1fr;padding:8px}.subsystem-filterbar{overflow-x:auto;flex-wrap:nowrap}.subsystem-filter-btn{white-space:nowrap}.bar-row{grid-template-columns:58px minmax(60px,1fr) 30px}}
+
+/* =========================
+   OSP AGE SUMMARY TABLE
+========================= */
+.osp-age-panel{overflow:hidden}
+.osp-age-wrap{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 0 2px}
+.osp-age-table{width:100%;min-width:1220px;border-collapse:separate;border-spacing:0;font-size:11px;table-layout:fixed;background:#fff}
+.osp-age-table th,.osp-age-table td{border-right:1px solid #d8e4d4;border-bottom:1px solid #d8e4d4;text-align:center;padding:6px 4px;white-space:nowrap;line-height:1.15}
+.osp-age-table thead th{font-weight:900;vertical-align:middle}
+.osp-age-table thead tr:first-child th{height:32px;font-size:12px}
+.osp-age-table thead tr:nth-child(2) th{height:36px;font-size:10.5px}
+.osp-age-table th:first-child,.osp-age-table td:first-child{border-left:1px solid #d8e4d4}
+.osp-age-table .group-critical{background:linear-gradient(#f46f63,#e85b50);color:#fff;border-color:#df6a61}
+.osp-age-table .group-major{background:linear-gradient(#ffd04a,#f5bf27);color:#4b3900;border-color:#e5bd42}
+.osp-age-table .group-minor{background:linear-gradient(#eadb4b,#ddcb35);color:#413a00;border-color:#d1c23b}
+.osp-age-table .age-critical{background:#fff0ee;color:#8e2f28}
+.osp-age-table .age-major{background:#fff6d9;color:#765900}
+.osp-age-table .age-minor{background:#fffbe0;color:#756a00}
+.osp-age-table .subsystem-head{background:#dcebd6;color:#234c27;text-align:left;min-width:145px;position:sticky;left:0;z-index:4}
+.osp-age-table .total-head{font-weight:900}
+.osp-age-table .critical-total-head{background:#f7d0cb;color:#7f2525}
+.osp-age-table .major-total-head{background:#f8e5ad;color:#765500}
+.osp-age-table .minor-total-head{background:#f2ebb0;color:#756a00}
+.osp-age-table .grand-total-head{background:#cfe2ef;color:#214c67;min-width:72px}
+.osp-age-table tbody td{background:#fff;transition:background .15s ease}
+.osp-age-table tbody tr:nth-child(even) td{background:#f9fcf7}
+.osp-age-table tbody tr:hover td{background:#eef8e9}
+.osp-age-table td.num{font-variant-numeric:tabular-nums;font-weight:800;color:#30402f}
+.osp-age-table td.subsystem-cell{text-align:left;font-weight:900;color:#315d29;background:#f1f7ee!important;position:sticky;left:0;z-index:2}
+.osp-age-table td.priority-total-critical{background:#fbe1dd!important;color:#9b302b;font-weight:900}
+.osp-age-table td.priority-total-major{background:#fff0c7!important;color:#8a6500;font-weight:900}
+.osp-age-table td.priority-total-minor{background:#f7f0c9!important;color:#837600;font-weight:900}
+.osp-age-table td.grand-total{background:#dcebf3!important;color:#245775;font-weight:900;font-size:12px}
+.osp-age-table tfoot td{border-top:2px solid #b9cdb3;font-weight:900}
+.osp-age-table tfoot .subsystem-head{background:#d7e8d1!important;color:#234c27}
+.osp-age-table tfoot td.priority-total-critical{background:#f4ccc7!important}
+.osp-age-table tfoot td.priority-total-major{background:#f7e1a8!important}
+.osp-age-table tfoot td.priority-total-minor{background:#eee5a5!important}
+.osp-age-table tfoot td.grand-total{background:#c5ddeb!important;font-size:12px}
+.osp-age-table .age-label{display:block;font-size:11px;font-weight:900}
+.osp-age-table .age-sub{display:block;margin-top:2px;font-size:9px;font-weight:700;opacity:.78}
+.team-row{margin-bottom:10px}
+.team-panel .team-cards{grid-template-columns:repeat(7,minmax(110px,1fr))}
+.zone-group-panel{margin-bottom:10px}
+.zone-group-table{min-width:640px;font-size:13px}
+.zone-group-table th,.zone-group-table td{padding:7px 8px}
+.zone-group-table .zone-head{background:#dcebd6;color:#234c27;font-size:13px}
+.zone-group-table .subsystem-head{width:190px}
+.zone-group-table .grand-total-head{width:120px}
+.zone-group-table tr.zg-group td{font-weight:900;font-size:14px}
+.zone-group-table tr.zg-eds td{background:#f6d3d0!important;color:#7a2a24}
+.zone-group-table tr.zg-fbb td{background:#fbd7b8!important;color:#7a3f0c}
+.zone-group-table tr.zg-mbb td{background:#fff27a!important;color:#5b5000}
+.zone-group-table tr.zg-group td.grand-total{background:#cfe2ef!important;color:#245775}
+.zone-group-table td.zg-pri{padding-left:30px;font-weight:700;background:#fff!important}
+.zone-group-table td.zg-pri-critical{color:#b4232e}
+.zone-group-table td.zg-pri-major{color:#a56a00}
+.zone-group-table td.zg-pri-minor{color:#7d7000}
+.zone-group-table tfoot td.zg-foot{background:#e8f1e4!important;color:#234c27;font-size:13px}
+@media(max-width:900px){.team-panel .team-cards{grid-template-columns:repeat(2,1fr)}}
+.osp-age-note{padding:8px 11px;color:#647262;font-size:10.5px;background:#f7fbf5;border-top:1px solid #dfe9db}
+.done-summary{margin-top:10px;background:#fff;border:1px solid #d8e7d2;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(50,90,40,.05)}
+.done-summary-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#f2f8ef;border-bottom:1px solid #dce8d7}
+.done-summary-title{font-weight:900;color:#355e27}.done-summary-total{font-size:12px;font-weight:900;color:#4f7d3d;background:#eaf5e5;border:1px solid #cfe2c7;border-radius:8px;padding:5px 9px}
+.done-table{width:100%;border-collapse:collapse;font-size:12px}.done-table th{background:#70a92d;color:#fff;padding:7px 9px;text-align:left}.done-table th:last-child,.done-table td:last-child{text-align:center;width:130px}.done-table td{padding:7px 9px;border-bottom:1px solid #e7eee4}.done-table tbody tr:nth-child(even){background:#fafcf9}.done-table tfoot td{font-weight:900;background:#eef6ea;border-top:2px solid #c8dcc1}.done-empty{padding:14px 12px;color:#748073;font-size:12px}
+@media(max-width:700px){
+ .osp-age-table{min-width:1220px}
+ .osp-age-table th,.osp-age-table td{padding:6px 3px}
+ .osp-age-table .subsystem-head,.osp-age-table td.subsystem-cell{min-width:135px}
+}
+    /* =========================================================
+   GROUP TOTAL
+========================================================= */
+
+.osp-age-table tr.aging-group-total td {
+    background: #eef6e9;
+    font-weight: 900;
+    border-top: 2px solid #8db879;
+    border-bottom: 2px solid #8db879;
+}
+
+.osp-age-table tr.aging-group-total .subsystem-cell {
+    text-align: left;
+}
+
+.aging-group-total .aging-group-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 150px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: #4f8f18;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.aging-group-total .priority-total-critical {
+    background: #ffe4e0;
+    color: #9d2921;
+}
+
+.aging-group-total .priority-total-major {
+    background: #fff0c2;
+    color: #755600;
+}
+
+.aging-group-total .priority-total-minor {
+    background: #f4efb5;
+    color: #665f00;
+}
+
+.aging-group-total .grand-total {
+    background: #dfeeda;
+    color: #315d20;
+    font-weight: 900;
+}
+
+/* OSP aging v3: requested group/order and Transmission title breakdown */
+.osp-age-table-v3{min-width:1260px}
+.osp-age-table-v3.osp-age-hours{min-width:1080px}
+.osp-age-hours-panel{margin-top:14px}
+.osp-age-table-v3 .subsystem-head,.osp-age-table-v3 td.subsystem-cell{min-width:190px;width:190px}
+.osp-age-table-v3 .age-sub{display:block;margin-top:2px;font-size:8.5px;font-weight:700;opacity:.72}
+.osp-age-table-v3 .aging-group-row td{padding:5px 8px;text-align:left;background:#edf6e8!important;border-top:2px solid #c9dcc2;border-bottom:1px solid #d7e6d1;color:#315a2c}
+.osp-age-table-v3 .aging-group-row td.num{text-align:center;font-weight:900;font-size:12px}
+.osp-age-table-v3 .aging-group-eds td{background:#f6d3d0!important;color:#7a2a24}
+.osp-age-table-v3 .aging-group-fbb td{background:#fbd7b8!important;color:#7a3f0c}
+.osp-age-table-v3 .aging-group-mbb td{background:#fff27a!important;color:#5b5000}
+.osp-age-table-v3 .aging-group-row td.grand-total{background:#cfe2ef!important;color:#245775}
+.osp-age-table-v3 .aging-group-row .aging-group-badge{background:rgba(255,255,255,.55);color:inherit}
+.aging-group-badge{display:inline-block;min-width:68px;padding:3px 10px;border-radius:999px;background:#d5e9cc;color:#245323;font-weight:900;letter-spacing:.2px}
+.osp-age-table-v3 .subsystem-label{font-weight:900}
+.osp-age-table-v3 .transmission-subsystem{display:block;font-size:11px;font-weight:900;color:#315d29}
+.osp-age-table-v3 .transmission-kind{display:block;margin-top:2px;padding-left:12px;font-size:10px;font-weight:800;color:#68755f}
+.osp-age-table-v3 .transmission-child td{background:#fbfdf9}
+.osp-age-table-v3 .transmission-child td.subsystem-cell{background:#f2f8ef!important;border-left:4px solid #a8c79e}
+.osp-age-table-v3 tbody tr:not(.aging-group-row):hover td{background:#eef8e9!important}
+.osp-age-table-v3 tfoot td{font-size:11px}
+@media(max-width:700px){
+ .osp-age-table-v3{min-width:1260px}
+ .osp-age-table-v3 .subsystem-head,.osp-age-table-v3 td.subsystem-cell{min-width:180px;width:180px}
+}
+
+.done-filter-bar{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 8px}
+.done-filter{border:1px solid #cfe3bf;background:#f7fbf3;color:#456b3d;border-radius:8px;padding:6px 14px;font-weight:800;cursor:pointer}
+.done-filter:hover{background:#eaf5e3}
+.done-filter.active{background:#6fae24;color:#fff;border-color:#5b9819;box-shadow:0 2px 7px rgba(73,128,37,.18)}
+
+.header-row{justify-content:flex-start;gap:clamp(18px,3vw,50px)}
+.osp-hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.net{display:flex;align-items:center;gap:4px;padding:4px;background:#e9f2e2;border:1px solid #d3e4c8;border-radius:13px}
+.net a{border:1px solid transparent;display:flex;align-items:center;justify-content:center;gap:10px;min-width:106px;height:37px;padding:0 13px;font:600 14px Tahoma,sans-serif;color:#34562c;background:none;border-radius:9px;text-decoration:none;cursor:pointer}
+.net a:hover{background:#fff}.net a[aria-current=page]{color:#fff;background:#427c1c;box-shadow:0 2px 5px #31592129}
+.net b{padding:2px 7px;background:#ffffffb0;border-radius:6px;font:700 13px Arial;color:#396224}
+.net a[aria-current=page] b{background:#ffffff35;color:white}
+.net a:focus-visible{outline:3px solid #3083b9}
+@media(max-width:1120px){.header-row{flex-wrap:wrap;gap:10px}.net{order:3}.osp-hdr-right{margin-left:auto}}
+@media(max-width:760px){.header-row{flex-direction:column;align-items:flex-start}.net{align-self:stretch}.net a{min-width:0;flex:1;padding:0 5px;gap:5px}.osp-hdr-right{margin:0}}
+</style>
+<style>
+.menu-heading,.dashboard-menu{--tone:#355723;--rule:#dce5db;--action:#51841f}
+.menu-heading.wfm,.dashboard-menu.wfm{--tone:#165989;--rule:#bfdcf1;--action:#126fb4}
+.menu-heading{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:800;color:var(--tone);margin:18px 0 10px}
+.menu-heading::before,.menu-heading::after{content:"";width:5px;height:23px;background:var(--tone);border-radius:4px}
+.menu-heading::after{height:1px;background:var(--rule);flex:1}
+
+.shell{max-width:1800px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:16px}
+.side{position:sticky;top:12px;width:272px;max-height:calc(100dvh - 24px);overflow:auto;padding:10px;background:white;border:1px solid #d9e5d6;border-radius:14px;box-shadow:0 4px 18px #3264280a}
+.side-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 10px 10px;border:0;background:white;color:#355e26;cursor:pointer;font-family:inherit;font-size:19px;font-weight:800}
+.side-toggle svg{width:22px;height:22px;stroke:currentColor;stroke-width:2}
+.dashboard-menu{display:flex;flex-direction:column;gap:5px}
+.side .nav-card{min-height:46px;gap:3px;padding:5px 9px 5px 7px;border:1px solid transparent;background:#f6faf3;border-radius:9px;box-shadow:none;color:var(--tone)}
+.side .nav-card>div{display:flex;align-items:center;gap:9px}
+.side .icon{flex:none;margin:0}
+.side .nav-title{color:inherit;font-weight:700}
+.side .wfm .nav-card{background:#edf7ff}
+.side .wfm .icon{color:#126fb4;background:#d9eeff;border-color:#cde7fb}
+.side .nav-card::after{content:"›";font-size:20px;color:var(--action)}
+.side [target="_blank"]::after{content:"↗";font-size:16px}
+.side .nav-card:hover,.side .nav-card:focus-visible{border-color:var(--action);background:white}
+.side #wfm-menu{font-size:16px;margin:15px 6px 10px}
+.shell>main{min-width:0}
+.header-row,.team-panel .team-cards{flex-wrap:wrap}
+@media(min-width:961px){
+.side.compact{width:80px;padding:8px}
+.compact .nav-title,.compact .side-toggle span,.compact .nav-card::after,.compact .menu-heading::before,.compact .menu-heading::after{display:none}
+.compact .nav-card,.compact .side-toggle,.compact #wfm-menu{justify-content:center}
+.compact #wfm-menu{font-size:12px}
+}
+@media(max-width:1420px){.team-panel .team-cards{grid-template-columns:repeat(auto-fit,minmax(122px,1fr))}.shell .grid-2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:960px){
+.shell{display:block}.side{position:relative;top:0;width:100%;max-height:75dvh;margin-bottom:10px;padding:6px}
+.side-toggle{padding:6px 10px;font-size:16px}
+.side.compact #side-links{display:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side" id="dashboard-side">
+<button type="button" class="side-toggle" aria-controls="side-links" aria-expanded="true"><span id="main-menu">เมนูหลัก</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
+<nav id="side-links" aria-label="เมนู Dashboard">
+<section class="nav dashboard-menu" aria-labelledby="main-menu">
+<a class="nav-card" href="/dashboard" title="Status Team AIS — สถานะทีม จำนวนงาน และข้อมูลติดต่อ"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team AIS</div></div></a>
+<a class="nav-card" href="/status_team_3bb" title="Status Team 3BB — ทีมและงาน 3BB"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="nav-title">Status Team 3BB</div></div></a>
+<a class="nav-card" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="nav-title">Job Monitor</div></div></a>
+<a class="nav-card" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="nav-title">All Jobs</div></div></a>
+<a class="nav-card" href="/map" title="Job Map — แผนที่งานและสถานะรายโซน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="nav-title">Job Map</div></div></a>
+<a class="nav-card" href="/resource_monitor" title="Resource Monitor — ตรวจสอบงานและทีมรายช่วงเวลา"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="nav-title">Resource Monitor</div></div></a>
+<a class="nav-card" href="/daily_osp_remain" title="Daily Job OSP Remain — สรุปแนวโน้มงานค้างรายวัน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="nav-title">Daily Job OSP Remain</div></div></a>
+<a class="nav-card" href="/team_done" title="Team Done — งานที่ปิดแล้วแยกตามทีมและบริษัท"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="nav-title">Team Done</div></div></a>
+{% if monthly_report_url %}<a class="nav-card" href="{{ monthly_report_url }}" title="Monthly Report — รายงานผลการทำงานรายเดือน"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Monthly Report</div></div></a>{% endif %}
+<a class="nav-card" href="/job_history" title="Job History — ค้นหาประวัติการซ่อม"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="nav-title">Job History</div></div></a>
+</section>
+<h2 class="menu-heading wfm" id="wfm-menu">WFM</h2>
+<section class="nav dashboard-menu wfm" aria-labelledby="wfm-menu">
+<a class="nav-card" href="/job_remain_all" title="Job Remain All — สรุปงานค้าง งานเข้า และงานที่ปิดตามกลุ่มและ Priority"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8h3v8zM11 20V3h3v17zM18 20V8h3v12z"/></svg></div><div class="nav-title">Job Remain All</div></div></a>
+<a class="nav-card" href="/shift_transfer" title="Shift Transfer — ส่งมอบงานกะ AM / PM และติดตาม Critical SLA"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20l-5-5M22 17H2l5 5"/></svg></div><div class="nav-title">Shift Transfer</div></div></a>
+<a class="nav-card" href="/job_done" target="_blank" rel="noopener noreferrer" aria-label="Job Done Dashboard (เปิดในแท็บใหม่)" title="Job Done Dashboard — วิเคราะห์งานที่ปิดแล้วและแนวทางปรับปรุง"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 3 3 6-7M16 6h5v5"/></svg></div><div class="nav-title">Job Done Dashboard</div></div></a>
+<a class="nav-card" href="https://osp-waive-ai.onrender.com/" target="_blank" rel="noopener noreferrer" aria-label="OSP Waive AI (เปิดในแท็บใหม่)" title="OSP Waive AI — ตรวจสอบและวิเคราะห์การ Waive งาน OSP"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7l-5-5v5h5M8 14l3 3 5-6"/></svg></div><div class="nav-title">OSP Waive AI</div></div></a>
+<a class="nav-card" href="/site_to_site" target="_blank" rel="noopener noreferrer" aria-label="Site to Site (เปิดในแท็บใหม่)" title="Site to Site — ค้นหาพิกัดและดูเส้นทางระหว่างไซต์ A และ B"><div><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg></div><div class="nav-title">Site to Site</div></div></a>
+</section>
+
+</nav></aside>
+<script>
+(() => {
+ const side=document.getElementById('dashboard-side'), button=side.querySelector('button');
+ const mobile=matchMedia('(max-width:960px)');
+ side.querySelectorAll('a').forEach(a=>{if(!a.hasAttribute('aria-label'))a.setAttribute('aria-label',a.querySelector('.nav-title').textContent)});
+ function setCompact(value){
+   side.classList.toggle('compact',value);
+   button.setAttribute('aria-expanded',String(!value));
+   button.title=value?'ขยายเมนู':'ย่อเมนู';
+   button.setAttribute('aria-label',button.title);
+ }
+ function init(){
+   let compact=mobile.matches;
+   try{if(!mobile.matches)compact=localStorage.getItem('osp.home.compact')==='1'}catch{}
+   setCompact(compact);
+ }
+ button.addEventListener('click',()=>{
+   const compact=!side.classList.contains('compact');
+   setCompact(compact);
+   try{if(!mobile.matches)localStorage.setItem('osp.home.compact',compact?'1':'0')}catch{}
+ });
+ side.addEventListener('keydown',e=>{if(e.key==='Escape'){setCompact(true);button.focus()}});
+ mobile.addEventListener('change',init);
+ init();
+})();
+</script>
+<main>
+<header class="header"><div class="header-row"><div><h1>Dashboard OSP BKK</h1><div class="subtitle">หน้าสรุปภาพรวมการปฏิบัติงาน OSP กรุงเทพมหานคร</div></div><nav class="net" aria-label="เลือกเครือข่าย">
+{% for key,name,num in tabs %}
+<a href="/?network={{ key }}" {% if network == key %}aria-current="page"{% endif %}>{{ name }} <b>{{ num }}</b></a>
+{% endfor %}
+</nav><div class="osp-hdr-right"><div class="update">อัปเดต <b>{{ last_update or '-' }}</b><br>อัปโหลด Excel โดย <b>{{ uploaded_by|default('ไม่ระบุ',true)|e }}</b></div><button class="hctl" id="homeTheme" type="button">☾ กลางคืน</button><button class="hctl" type="button" id="reloadHome">↻ รีเฟรช</button>{% include "_user_bar.html" %}</div></div></header>
+
+<section class="cards">
+{% set parts=[('critical','Critical',total_critical,'#ec6678'),('major','Major',total_major,'#f2a447'),('minor','Minor',total_minor,'#e6cc43')] %}
+<div class="card total"><div class="label">Total Jobs</div><span class="pct">{{ label }}</span><div class="value">{{ total_jobs }}</div><div class="jobbar">{% for k,v,n,c in parts %}<i style="width:{{ n*100/total_jobs if total_jobs else 0 }}%;background:{{ c }}"></i>{% endfor %}</div></div>
+{% for k,v,n,c in parts %}
+{% set percent=n*100/total_jobs if total_jobs else 0 %}
+<div class="card {{ k }}"><div class="label">{{ v }}</div><span class="pct">{{ percent|round(1) }}%</span><div class="value">{{ n }}</div><div class="jobbar"><i style="width:{{ percent }}%;background:{{ c }}"></i></div></div>
+{% endfor %}
+</section>
+<section class="team-row">
+<style>
+#teamOverview .team-cards{grid-template-columns:repeat(7,minmax(0,1fr))}
+#teamOverview .team-stat{min-width:0}
+#teamOverview .team-stat .label{white-space:normal}
+#teamOverview .offTotal{background:#e6eaf0;border-color:#bcc7d3;color:#39495c}
+#teamOverview .onTotal{background:#e3f5e9;border-color:#b8dfc5;color:#176340}
+#teamOverview .team-detail{display:flex;gap:7px 18px;flex-wrap:wrap;padding:0 12px 10px;color:#41576a}
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:700px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style>html,body{background:#edf8f1;color:#183637}
+body{--green:#087958;--forest:#104f40;--line:#d9e8e0;--paper:white;--muted:#506b63;--tint:#f2f8f4}
+.shell{max-width:1900px;gap:18px}
+.shell .header,.shell .card,.shell .panel:not(.osp-age-panel),.shell .side{border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:0 2px 8px #153d2510}
+.shell .header{padding:12px 18px}
+.header-row h1{color:var(--forest);font-size:clamp(21px,1.55vw,28px);letter-spacing:-.6px}
+.header-row .subtitle,.panel .panel-note,.header-row .update{color:var(--muted)}
+.header-row .update{font-size:12px;padding:0;border:0;line-height:1.6;white-space:normal;overflow-wrap:anywhere;max-width:285px;background:transparent}
+.osp-hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.header-row .net{background:var(--tint);border-color:var(--line);margin:0}
+.header-row .net a[aria-current=page]{background:#087958!important;color:white}
+.hctl,.disclose{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:7px 11px;font-size:13px;color:var(--forest);font-family:inherit;font-weight:700}
+.hctl:hover,.disclose:hover{border-color:#40a381}
+.shell .cards{gap:12px;margin:13px 0}
+.shell .cards .card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;padding:12px 18px;min-width:0;--accent:#087958;--badge:#d8f8ec}
+.shell .cards .critical{--accent:#b72543;--badge:#ffedf0}
+.shell .cards .major{--accent:#975409;--badge:#fff0db}
+.shell .cards .minor{--accent:#806306;--badge:#fff7c5}
+.shell .cards .card .label{font-size:15px;font-weight:700;color:inherit}
+.shell .cards .card .value{margin:0;font-weight:800;font-size:31px;line-height:1.14;color:var(--accent)}
+.shell .cards .total{background:#104f40;color:white}
+.shell .cards .total .value{color:white}
+.pct{justify-self:end;border-radius:16px;padding:4px 11px;font-weight:700;color:var(--accent);background:var(--badge);font-size:13px}
+.jobbar{height:7px;background:#e8f0ec;display:flex;width:clamp(60px,7vw,115px);border-radius:9px;overflow:hidden;justify-self:end}
+.total .jobbar{background:#387260}
+.jobbar i{height:100%}
+.shell .panel:not(.osp-age-panel) .panel-head{background:var(--paper);padding:12px 18px;border-bottom:none;gap:9px;flex-wrap:wrap}
+.shell .panel:not(.osp-age-panel) .panel-title{color:var(--forest);font-size:17px}
+#teamOverview .team-cards{padding:0 12px;gap:5px;grid-template-columns:1.18fr repeat(5,1fr) 1.55fr}
+#teamOverview .team-stat{background:transparent;border:none;border-right:1px solid var(--line);border-radius:0;padding:5px 10px}
+#teamOverview .team-stat .label{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:7px}
+#teamOverview .team-stat .label:before{content:'';width:9px;height:9px;flex:none;border-radius:50%;background:currentColor}
+#teamOverview .team-stat:nth-child(1) .label:before{background:#d43950}
+#teamOverview .team-stat:nth-child(2) .label:before{background:#138966}
+#teamOverview .team-stat:nth-child(3) .label:before{background:#db9511}
+#teamOverview .team-stat:nth-child(4) .label:before{background:#836cca}
+#teamOverview .team-stat:nth-child(5) .label:before{background:#46a474}
+#teamOverview .team-stat .value{font-size:23px;margin:3px 0 0}
+#teamOverview .team-stat .offTotal{background:none;color:#56647a}
+#teamOverview .team-stat.onTotal{background:#e2f6ec;border-radius:11px;color:#105940;border:0}
+#teamOverview .onTotal .label,#teamOverview .value.onTotal{background:none;color:#105940}
+#teamOverview .onTotal .label:before{display:none}
+#teamOverview .team-detail{padding:10px 17px;color:var(--muted);font-size:12px}
+.shell .zone-group-panel{margin-top:13px}
+.shell .zone-group-table thead th{background:#104f40!important;color:white!important}
+.shell .zone-group-table :is(td,th){padding:7px 4px;font-size:13px;border-color:var(--line)}
+.shell .zone-group-table .subsystem-cell{padding-left:16px;text-align:left}
+.shell .zone-group-table .group-critical{background:#d83d56!important;color:white!important}
+.shell .zone-group-table .group-major{background:#f4ab45!important;color:#412702!important}
+.shell .zone-group-table .group-minor{background:#e6ce49!important;color:#413608!important}
+.shell .zone-group-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){background:var(--paper)!important}
+.shell .zone-group-table :is(.zg-eds,.aging-group-eds) .subsystem-cell{background:#ffe1e6!important}
+.shell .zone-group-table :is(.zg-fbb,.aging-group-fbb) .subsystem-cell{background:#ffe6c3!important}
+.shell .zone-group-table :is(.zg-mbb,.aging-group-mbb) .subsystem-cell{background:#fff3aa!important}
+.shell .zone-group-table [hidden]{display:none!important}
+.rowOpen{border:0;background:transparent;color:#223d33;font:inherit;font-weight:700;cursor:pointer;padding:2px 0;width:100%;text-align:left}
+.rowOpen:before{content:'⊞';margin-right:9px}
+.rowOpen[aria-expanded=true]:before{content:'⊟'}
+
+@media(max-width:1250px){ #teamOverview .team-cards{grid-template-columns:repeat(4,minmax(0,1fr))}.header-row{justify-content:flex-start}.shell .cards .card{padding:10px}.shell .cards .card .label{font-size:13px}}
+@media(max-width:760px){ #teamOverview .team-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.shell .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pct{padding:3px 5px;font-size:11px}.shell .header{padding:10px}.shell .cards .card .value{font-size:24px}}
+html.night,html.night body{background:#0b171b;color:#e3f1ee;--paper:#15262c;--line:#33494b;--forest:#c5f1e6;--muted:#bcd1cb;--tint:#223c3c}
+.night .side-toggle,.night .nav-card,.night .side .wfm .nav-card,.night .header-row .net a:not([aria-current]),.night .section-title{background:#1c3735;color:#ddf3de}
+.night .side .wfm .nav-card{background:#163950;color:#d1eeff}
+.night .cards .card:not(.total) .value,.night #teamOverview .team-stat:not(.onTotal) .value{color:#effffa}
+.night .shell .zone-group-table :is(.zg-group,.aging-group-row) td:not(.subsystem-cell,.grand-total,[class*="priority-total"]){color:white!important}
+.night .panel .zone-group-table td,.night .panel .zone-group-table th,.night .osp,.night .done-summary{color:#203c32}
+.night .side .nav-card:hover{background:#255249}
+.night .panel .zone-group-table td{background-color:#f3f8f6}
+.night .osp-age-hours-panel{background:#fff;color:#243629}
+.night .osp-age-hours-panel .panel-note{color:#506b63}
+</style><div id="teamOverview" class="panel team-panel">
+<div class="panel-head"><div class="panel-title">ทีมพร้อมทำงาน · {{ 'ทุกเครือข่าย' if network=='all' else label }}</div><div class="panel-note">รวม <b data-team="total">{{ team_summary.total }}</b> ทีม</div></div>
+<div class="team-cards">
+{% for key,title,style in [('working','รอรับงาน','working'),('onsite','On-site','onsite'),('departed','Departed','departed'),('other','งานอื่น',''),('free','ว่าง','free'),('unavailable','ไม่พร้อมรับงาน','offTotal'),('ready','พร้อมทำงาน','onTotal')] %}
+<div class="team-stat {{ style }}"><div class="label">{{ title }}</div><div class="value {{ style }}"><span data-team="{{ key }}">{{ team_summary[key] }}</span>{% if key=='ready' %} / <span data-team="total">{{ team_summary.total }}</span>{% endif %}</div></div>
+{% endfor %}
+</div>
+<div class="team-detail"><b>สาเหตุที่ไม่พร้อมรับงาน</b>
+<span>ทีมขาด{% if network!='ais' %} / หยุด / Plan{% endif %} <b data-team="missing">{{ team_summary.missing }}</b></span>
+{% if network!='3bb' %}<span>ทีมเลิกดึก / รอเวลา Available <b data-team="late">{{ team_summary.late }}</b></span>{% endif %}
+<span>นอกกะ <b data-team="outside">{{ team_summary.outside }}</b></span><span>นับทีมละ 1 ครั้ง · พร้อมทำงานรวมทีมที่กำลังทำงานและทีมว่าง</span><span id="teamWarning" role="status"></span></div></div>
+<script>
+(()=>{
+const panel=document.getElementById('teamOverview'), warn=document.getElementById('teamWarning');
+let busy=false;
+async function syncTeams(){
+ if(document.hidden||busy)return;
+ busy=true;
+ try{
+  const r=await fetch('/api/home/team-availability?network={{ network }}',{cache:'no-store',headers:{Accept:'application/json'}});
+  if(!r.ok)throw Error();
+  const v=await r.json();
+  if(!Number.isInteger(v.total)||v.ready+v.unavailable!==v.total)throw Error();
+  panel.querySelectorAll('[data-team]').forEach(el=>{el.textContent=v[el.dataset.team]});
+  warn.textContent='';
+ }catch{warn.textContent='อัปเดตยอดทีมไม่สำเร็จ กำลังแสดงยอดก่อนหน้า'}
+ finally{busy=false}
+}
+function tick(){setTimeout(()=>{syncTeams();tick()},60100-Date.now()%60000)}
+tick();document.addEventListener('visibilitychange',syncTeams);
+})();
+</script>
+</section>
+
+<section class="panel zone-group-panel">
+  <div class="panel-head" style="flex-wrap:wrap">
+    <div class="panel-title">Job แยก Zone · {{ label }}</div><button hidden type="button" class="disclose">ขยาย Priority</button>
+  </div>
+  <div class="osp-age-wrap">
+    <table class="osp-age-table zone-group-table">
+      <thead>
+        <tr>
+          <th class="subsystem-head">กลุ่ม / Priority</th>
+          {% for z in zone_group_summary.zones %}<th class="zone-head">{{ z }}</th>{% endfor %}
+          <th class="grand-total-head">Grand Total</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for g in zone_group_summary.groups %}
+        <tr class="zg-group zg-{{ g.group|lower }}">
+          <td class="subsystem-cell">⊟ {{ g.group }}</td>
+          {% for z in zone_group_summary.zones %}<td class="num">{{ g.totals[z] or '' }}</td>{% endfor %}
+          <td class="num grand-total">{{ g.totals.total or '' }}</td>
+        </tr>
+        {% for r in g.rows %}
+        <tr class="zg-priority">
+          <td class="subsystem-cell zg-pri zg-pri-{{ r.priority|lower }}">{{ r.priority }}</td>
+          {% for z in zone_group_summary.zones %}<td class="num">{{ r[z] or '' }}</td>{% endfor %}
+          <td class="num grand-total">{{ r.total or '' }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td class="subsystem-head"><b>Grand Total</b></td>
+          {% for z in zone_group_summary.zones %}<td class="num zg-foot">{{ zone_group_summary.grand[z] or '' }}</td>{% endfor %}
+          <td class="num grand-total">{{ zone_group_summary.grand.total or '' }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+{#- One OSP aging table: groups EDS / FBB / MBB, Critical / Major / Minor, one column per age bucket.
+    rows   = build_osp_aging_summary(...) output
+    buckets = [(key, label, sub-label)] in display order; keys match the row fields (critical_<key>) -#}
+{% macro aging_table(rows, buckets, extra_class='') %}
+{% set P = ['critical', 'major', 'minor'] %}
+{% set n = buckets|length %}
+<div class="osp-age-wrap">
+  <table class="osp-age-table osp-age-table-v3 {{ extra_class }}">
+    <thead>
+      <tr>
+        <th class="subsystem-head" rowspan="2">กลุ่ม / Sub System</th>
+        {% for p in P %}<th class="group-{{ p }}" colspan="{{ n + 1 }}">{{ p|capitalize }}</th>{% endfor %}
+        <th class="grand-total-head" rowspan="2">Grand<br>Total</th>
+      </tr>
+      <tr>
+        {% for p in P %}
+          {% for key, label, sub in buckets %}<th class="age-{{ p }}">{{ label }}{% if sub %}<span class="age-sub">{{ sub }}</span>{% endif %}</th>{% endfor %}
+          <th class="{{ p }}-total-head">Total</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+    {% set ns = namespace(last_group='', transmission_shown=false) %}
+    {% for r in rows %}
+      {% if r.group != ns.last_group %}
+        {% set grows = rows|selectattr('group','equalto',r.group)|list %}
+        <tr class="aging-group-row aging-group-{{ r.group|lower }}">
+          <td class="subsystem-cell"><span class="aging-group-badge">{{ r.group }}</span></td>
+          {% for p in P %}
+            {% for key, label, sub in buckets %}<td class="num">{{ (grows|sum(attribute=p ~ '_' ~ key)) or '' }}</td>{% endfor %}
+            <td class="num priority-total-{{ p }}">{{ (grows|sum(attribute=p ~ '_total')) or '' }}</td>
+          {% endfor %}
+          <td class="num grand-total">{{ (grows|sum(attribute='total')) or '' }}</td>
+        </tr>
+        {% set ns.last_group = r.group %}
+      {% endif %}
+      <tr class="{% if r.transmission %}transmission-child{% endif %}">
+        <td class="subsystem-cell">
+          {% if r.transmission %}
+            {% if not ns.transmission_shown %}
+              <span class="transmission-subsystem">Transmission-OSP</span>
+              {% set ns.transmission_shown = true %}
+            {% endif %}
+            <span class="transmission-kind">{{ r.label }}</span>
+          {% else %}
+            <span class="subsystem-label">{{ r.label }}</span>
+          {% endif %}
+        </td>
+        {% for p in P %}
+          {% for key, label, sub in buckets %}<td class="num">{{ r[p ~ '_' ~ key] or '' }}</td>{% endfor %}
+          <td class="num priority-total-{{ p }}">{{ r[p ~ '_total'] or '' }}</td>
+        {% endfor %}
+        <td class="num grand-total">{{ r.total or '' }}</td>
+      </tr>
+    {% endfor %}
+    {% if not rows %}
+      <tr><td colspan="{{ 2 + 3 * (n + 1) }}" class="empty">ขณะนี้ไม่มี Job ค้าง หรือไม่พบ Create Time ที่อ่านได้</td></tr>
+    {% endif %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td class="subsystem-head"><b>Grand Total</b></td>
+        {% for p in P %}
+          {% for key, label, sub in buckets %}<td class="num priority-total-{{ p }}">{{ (rows|sum(attribute=p ~ '_' ~ key)) or '' }}</td>{% endfor %}
+          <td class="num priority-total-{{ p }}">{{ (rows|sum(attribute=p ~ '_total')) or '' }}</td>
+        {% endfor %}
+        <td class="num grand-total">{{ (rows|sum(attribute='total')) or '' }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endmacro %}
+
+<section class="panel osp-age-panel osp-age-hours-panel">
+  <div class="panel-head" style="flex-wrap:wrap">
+    <div class="panel-title">OSP Job Aging Summary</div>
+    <div class="panel-note">อายุงานนับจาก Create Time · &lt;3 → 3-10 → 10-24 → &gt;24 ชั่วโมง</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span id="agingCopyStatus" role="status" style="font-size:12px;color:#365d28"></span>
+      <button id="copyAging" type="button" data-network="{{ label }}" style="border:0;border-radius:8px;padding:7px 13px;background:#487e21;color:white;font-weight:700;cursor:pointer">Copy รูป</button>
+    </div>
+  </div>
+  {{ aging_table(osp_aging_hours, [('h3', '<3 hr', ''), ('h10', '3-10 hr', ''), ('h24', '10-24 hr', ''), ('over24', '>24 hr', '')], 'osp-age-hours') }}
+  <div class="osp-age-note">ขอบเขตช่วง: ครบ 3 ชม. พอดีนับใน 3-10 hr · ครบ 10 ชม. นับใน 10-24 hr · ครบ 24 ชม. ขึ้นไปนับใน &gt;24 hr</div>
+</section>
+
+
+
+<div class="section-title">สรุป OSP ล่าสุด · {{ label }}</div>
+<section class="osp">{% if latest_osp %}<div class="osp-head"><div class="osp-title">Snapshot {{ latest_osp.get('slot','-') }}</div><div class="osp-meta">{{ latest_osp.get('timestamp','-') }}</div></div><div class="osp-grid"><div class="osp-item">Critical<b>{{ latest_osp.get('totals',{}).get('critical',0) }}</b></div><div class="osp-item">Major<b>{{ latest_osp.get('totals',{}).get('major',0) }}</b></div><div class="osp-item">Minor<b>{{ latest_osp.get('totals',{}).get('minor',0) }}</b></div><div class="osp-item">Grand Total<b>{{ latest_osp.get('totals',{}).get('grand_total',0) }}</b></div></div>{% else %}<div class="empty">{% if network == 'all' %}ยังไม่มีข้อมูล Snapshot Daily OSP{% else %}ยังไม่มี Snapshot แยก {{ label }} จะแสดงเมื่อบันทึกรอบถัดไป{% endif %}</div>{% endif %}</section>
+
+<div class="section-title">Status Done(not leave) · {{ label }}</div>
+<section class="done-summary" id="doneSummarySection">
+  <div class="done-summary-head">
+    <div class="done-summary-title">จำนวน Status Done(not leave) แยกตาม User</div>
+    <div class="done-summary-total" id="doneSummaryTotal">รวม {{ done_not_leave_total }} Job</div>
+  </div>
+
+  <div class="done-filter-bar">
+    <button type="button" class="done-filter active" data-group="all">ทั้งหมด</button>
+    <button type="button" class="done-filter" data-group="mbb">MBB</button>
+    <button type="button" class="done-filter" data-group="eds">EDS</button>
+    <button type="button" class="done-filter" data-group="fbb">FBB</button>
+  </div>
+
+  <div class="table-scroll">
+    <table class="done-table">
+      <thead><tr><th>User</th><th>จำนวน</th></tr></thead>
+      <tbody id="doneSummaryBody"></tbody>
+      <tfoot><tr><td>Grand Total</td><td id="doneSummaryGrandTotal">{{ done_not_leave_total }}</td></tr></tfoot>
+    </table>
+    <div class="done-empty" id="doneSummaryEmpty" style="display:none">ยังไม่มี Job ที่มี Status = Done(not leave) ใน Sub System ที่เลือก</div>
+  </div>
+</section>
+</main>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const bars = Array.from(document.querySelectorAll('.bar-fill'));
+  const values = bars.map(el => Number(el.dataset.value || 0)).filter(v => v > 0);
+  const max = Math.max(1, ...values);
+  bars.forEach(el => {
+    const value = Number(el.dataset.value || 0);
+    el.style.width = ((value / max) * 100) + '%';
+  });
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+  document.querySelectorAll(".subsystem-group").forEach(function(group){
+    const vals=[...group.querySelectorAll(".bar-fill")].map(x=>Number(x.dataset.value||0));
+    const max=Math.max(...vals,1);
+    group.querySelectorAll(".bar-fill").forEach(function(el){
+      el.style.width=(Number(el.dataset.value||0)/max*100)+"%";
+    });
+  });
+  document.querySelectorAll(".subsystem-filter-btn").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      document.querySelectorAll(".subsystem-filter-btn").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      const key=btn.dataset.subsystem;
+      document.querySelectorAll(".subsystem-group").forEach(function(g){
+        g.style.display=(key==="all" || g.dataset.subsystem===key) ? "" : "none";
+      });
+    });
+  });
+});
+</script>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  const data = {{ done_not_leave_by_group|tojson }};
+  const body = document.getElementById('doneSummaryBody');
+  const total = document.getElementById('doneSummaryTotal');
+  const grand = document.getElementById('doneSummaryGrandTotal');
+  const empty = document.getElementById('doneSummaryEmpty');
+
+  function render(group){
+    const item = data[group] || {total:0, rows:[]};
+    body.innerHTML = '';
+    (item.rows || []).forEach(function(r){
+      const tr = document.createElement('tr');
+      const tdUser = document.createElement('td');
+      const tdCount = document.createElement('td');
+      tdUser.textContent = r.user;
+      tdCount.textContent = r.count;
+      tr.appendChild(tdUser);
+      tr.appendChild(tdCount);
+      body.appendChild(tr);
+    });
+    total.textContent = 'รวม ' + item.total + ' Job';
+    grand.textContent = item.total;
+    empty.style.display = (item.total === 0) ? 'block' : 'none';
+  }
+
+  document.querySelectorAll('.done-filter').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('.done-filter').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      render(btn.dataset.group);
+    });
+  });
+
+  render('all');
+});
+</script>
+<script>
+(()=>{
+ const button=document.getElementById('copyAging');
+ const msg=document.getElementById('agingCopyStatus');
+ async function makeImage(){
+  if(document.fonts)await document.fonts.ready;
+  const panels=['.osp-age-hours-panel'].map(s=>document.querySelector(s));
+  const tables=panels.map(p=>p.querySelector('table'));
+  const canvas=document.createElement('canvas'),W=1560,H=32;
+  const height=100+tables.reduce((a,t)=>a+56+t.rows.length*H,0);
+  canvas.width=W*2;canvas.height=height*2;
+  const c=canvas.getContext('2d');c.scale(2,2);
+  function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function label(s,x,y,w,size,bold,color,left=false){
+   c.font=(bold?'700 ':'400 ')+size+'px Arial, "Noto Sans Thai", Tahoma, sans-serif';
+   c.textBaseline='middle';c.textAlign=left?'left':'center';c.fillStyle=color;
+   c.fillText(s,left?x+12:x+w/2,y,w-18);
+  }
+  box(0,0,W,height,'#f2f6f0');
+  box(0,0,W,58,'#214d38');
+  label('Dashboard OSP BKK  ·  '+button.dataset.network,12,30,800,23,true,'white',true);
+  label(document.querySelector('.update').innerText.trim().replace(/\s+/g,' '),W-376,30,360,17,false,'white');
+  let top=69;
+  tables.forEach((table,i)=>{
+   const n=Array.from(table.rows[0].cells).reduce((a,v)=>a+v.colSpan,0);
+   const first=266, last=112;
+   const x=j=>j===0?16:j===n?W-16:16+first+Math.round((j-1)*(W-32-first-last)/(n-2));
+   label(panels[i].querySelector('.panel-title').textContent.trim(),6,top+20,1050,20,true,'#2b5926',true);
+   top+=44;
+   const occupied=Array(n).fill(0);
+   Array.from(table.rows).forEach((row,r)=>{
+    const head=row.parentElement.tagName==='THEAD',foot=row.parentElement.tagName==='TFOOT';
+    const group=row.matches('.aging-group-row');
+    const name=row.cells[0].textContent.replace('⊟','').trim();
+    let j=0;
+    for(const cell of row.cells){
+     while(occupied[j]>r)j++;
+     const end=j+cell.colSpan;
+     occupied.fill(r+cell.rowSpan,j,end);
+     const left=x(j),width=x(end)-left,h=H*cell.rowSpan,y=top+r*H;
+     const text=cell.innerText.replace(/\s+/g,' ').trim();
+     const priority=j>0&&j<n-1?Math.floor((j-1)/5):-1;
+     let bg=foot?'#d9ead1':group?({EDS:'#f8d4d0',FBB:'#ffdab2',MBB:'#fff183'}[name]||'#e5f1da'):head?'#daeacf':r%2?'#f7faf6':'#fff';
+     let fg='#203c32';
+     if(priority>=0&&head){
+      bg=(r===0?['#d64242','#ffc846','#eeee57']:['#fde1df','#ffebcb','#faf8c5'])[priority];
+      if(!r&&!priority)fg='#fff';
+     }
+     if(j===n-1){bg=foot||head?'#bcddee':'#e0f0f9';fg='#194969'}
+     else if(!head&&!foot&&!group&&j>0&&j%5===0)bg=['#ffe9e7','#fff1df','#fdfbd5'][priority];
+     box(left,y,width,h,bg);c.strokeStyle='#cdd9d2';c.strokeRect(left+.5,y+.5,width-1,h-1);
+     label(text,left,y+h/2+1,width,15,head||foot||group||j===n-1||(j>0&&j%5===0),fg,j===0);
+     j=end;
+    }
+   });
+   top+=table.rows.length*H+12;
+  });
+  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'));
+ }
+ button.addEventListener('click',async()=>{
+  button.disabled=true;msg.textContent='กำลังสร้างภาพ…';
+  const image=makeImage();
+  try{
+   try{
+    await navigator.clipboard.write([new ClipboardItem({'image/png':image})]);
+    msg.textContent='คัดลอกแล้ว วางด้วย Ctrl+V';
+   }catch{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(await image);
+    link.download='OSP_Job_Aging_Summary_'+button.dataset.network+'.png';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    msg.textContent='คัดลอกไม่ได้ จึงดาวน์โหลด PNG แทน';
+   }
+  }catch{msg.textContent='สร้างภาพไม่ได้ กรุณาลองใหม่'}
+  finally{button.disabled=false}
+ });
+})();
+
+</script>
+<script>
+(()=>{
+ const root=document.documentElement,theme=document.getElementById('homeTheme'),key='osp.statusTeam.theme';
+ function apply(value){
+  const night=value==='night';
+  root.classList.toggle('night',night);
+  theme.textContent=night?'☀ กลางวัน':'☾ กลางคืน';
+ }
+ try{apply(localStorage.getItem(key))}catch{apply('day')}
+ theme.onclick=()=>{const v=root.classList.contains('night')?'day':'night';apply(v);try{localStorage.setItem(key,v)}catch{}};
+ window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
+ document.getElementById('reloadHome').onclick=()=>location.reload();
+ for(const panel of document.querySelectorAll('.zone-group-panel')){
+  const buttons=[],all=panel.querySelector('.disclose');
+  const title='Priority';
+  for(const row of panel.querySelectorAll('tbody tr.zg-group')){
+   const rows=[];
+   let next=row.nextElementSibling;
+   while(next&&!next.matches('.zg-group')){rows.push(next);next=next.nextElementSibling}
+   if(!rows.length)continue;
+   const cell=row.cells[0],b=document.createElement('button');
+   b.className='rowOpen';b.type='button';b.textContent=cell.textContent.replace('⊟','').trim();cell.replaceChildren(b);
+   function set(open){b.setAttribute('aria-expanded',String(open));for(const r of rows)r.hidden=!open}
+   set(false);buttons.push({b,set});b.onclick=()=>{set(b.getAttribute('aria-expanded')!=='true');sync()};
+  }
+  function expanded(){return buttons.every(x=>x.b.getAttribute('aria-expanded')==='true')}
+  function sync(){all.textContent=(expanded()?'ย่อ ':'ขยาย ')+title+(expanded()?' ▴':' ▾')}
+  all.hidden=!buttons.length;all.onclick=()=>{const v=!expanded();buttons.forEach(x=>x.set(v));sync()};sync()
+ }
+})();
+</script>
+</body>
+</html>
