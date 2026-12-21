@@ -328,6 +328,15 @@ body:not(.noPhone) #ais{min-width:1220px}
 #edit button{padding:7px 15px;border-radius:8px;border:1px solid var(--edge);cursor:pointer}
 #error{color:#a31e33}
 @media(min-width:1331px){.rail{overflow:auto}.mintSide{padding-bottom:10px}}
+#ais td.area .cell,#ais td.remark .cell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
+#ais th:nth-child(1){width:8%}
+#ais th:nth-child(2){width:14%}
+#ais th:nth-child(4){width:11%}
+#ais th:nth-child(5){width:8%}
+#ais th:nth-child(6){width:11%}
+#ais th:nth-child(7){width:16%}
+.noPhone #ais th:nth-child(7){width:22%}
+#ais th:nth-child(6){white-space:normal}
 </style></head><body class="noPhone">
 <aside class="rail"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V12 M12 21V7 M20 21V2" stroke="white" stroke-width="4"/></svg>OSP BKK</div><small>เมนูหลัก</small><nav aria-label="เมนูหลัก">
 <a href="/">หน้าแรก</a><a href="/dashboard" aria-current="page">Status Team AIS</a><a href="/status_team_3bb">Status Team 3BB</a><a href="/job_monitor">Job Monitor</a><a href="/all_jobs?network=all">All Jobs</a></nav></aside>
@@ -384,7 +393,7 @@ function status(t,now){
  const day=hm>='09:00'&&hm<'21:00';
  const local=hm>='07:00'&&hm<'19:00';
  const unavailable='ไม่พร้อมรับงาน';
- if(/ไม่มี\s*ทีม/.test(text)||(expr?night===day:!local))return unavailable;
+ if(/ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย/.test(text)||(expr?night===day:!local))return unavailable;
  const match=text.match(/(?:avliable|available|avialable|avlable|aviable|aviliable|avilable)\s+on\s*(?:(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/i);
  if(match){
   const [,dd,mm,yy,h,m]=match;
