@@ -60,6 +60,15 @@
 .jobs small.power-note{width:fit-content;max-width:100%;padding:3px 6px;border-radius:5px}
 @keyframes impactOrangeFlash{0%,100%{background:#ff9b27;color:#482000}50%{background:#ffebd2;color:#883800}}
 @media(prefers-reduced-motion:reduce){.jobs .tag.cin.orange,.jobs small.power-note{animation:none}}
+
+.jobs .appt{background:#e3f4ef;color:#105f50;border-left:4px solid currentColor;border-radius:6px;padding:6px 8px;margin-bottom:6px;font-weight:700}
+.jobs .appt span{display:block;font-size:12px}
+.jobs .appt.orange{animation:impactOrangeFlash 1.6s steps(1,end) infinite;color:#793500;background:#ffdcac}
+.jobs .appt.red{animation:impactFlash 1.6s steps(1,end) infinite;color:white;background:#b41127}
+.jobs .appt.overdue,#apptSummary.overdue td{color:#99172a;background:#fee2e2}
+#apptSummary.overdue td button{color:#99172a}
+#apptSummary.overdue td:last-child button{background:#a20f22;color:white}
+@media(prefers-reduced-motion:reduce){.jobs .appt.orange,.jobs .appt.red{animation:none}}
 </style></head><body><main>
 <header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดตข้อมูล <b>{{updated or '—'}}</b> · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
@@ -67,12 +76,12 @@
 <div class="follow-grid"><aside class="box totals">
 <h2>งานที่ต้องติดตาม</h2>
 <table class="summary"><thead><tr><th>รายการ</th><th>รวม</th></tr></thead><tbody>
-{% for label,nums in counts.items() %}<tr{% if label in ("CIN","NIN") and nums[3]>0 %} class="cin alert-live {{ (signals|default({})).get(label,'red') }}"{% endif %}>
+{% for label,nums in counts.items() %}<tr{% if label=="EDS นัดหมาย" %} id="apptSummary"{% endif %}{% if label in ("CIN","NIN") and nums[3]>0 %} class="cin alert-live {{ (signals|default({})).get(label,'red') }}"{% endif %}>
 <td><button data-cat="{{label}}" data-pri="">{{label}}</button></td>
 <td>{% if nums[3] %}<button data-cat="{{label}}" data-pri="" aria-label="{{label}} {{nums[3]}} งาน">{{nums[3]}}</button>{% else %}–{% endif %}</td></tr>{% endfor %}
-</tbody></table><div class="report-tools"><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button><details><summary>เงื่อนไข</summary><p class="hint">Site Down (P1) รวม 3G Down และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · EPL รวม SME และ Focus ทุก Priority · Copy รายงานครบทั้ง 6 หมวดตามเครือข่ายที่เลือก<br><b class="Critical">CIN และ NIN</b> · Site Down / 3G Down ตามรายชื่ออ้างอิง ทุก Priority · สีส้มเตือน AC FAIL and BATT DISCHARGE ก่อน Site Down · สีแดงมีลำดับสูงกว่า · CIN รวม Effect EDS LM ตั้งแต่ 10 Link ขึ้นไป · Impact เป็นข้อมูลย้อนหลัง<br><b>EDS High</b> ทุก Priority · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Highly Important โดยไม่นับซ้ำกับ CIN หรือ NIN</p></details></div></aside><div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
-<div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th class="age-head" aria-sort="descending">Age (Hrs) ↓</th><th>Title / Site</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th><th>รายงาน</th></tr></thead><tbody>
-{% for f,site,wf,tags in rows %}<tr data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag{% if tag in ("CIN","NIN") %} cin {{ f[11].get(tag) if f|length>11 else "red" }}{% endif %}">{{tag}}{% if f|length>11 and f[11].get(tag)=="orange" %} · เฝ้าระวังไฟฟ้า{% endif %}</span>{% endfor %}{% if f|length>10 %}{% for kind,ref in f[10].items() %}<small class="{{ 'power-note' if f|length>11 and f[11].get(kind)=='orange' else 'impact-red' }}">{{kind}} · Impact อ้างอิง {{ref}}</small>{% endfor %}{% endif %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
+</tbody></table><div class="report-tools"><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button><details><summary>เงื่อนไข</summary><p class="hint">Site Down (P1) รวม 3G Down และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · EPL รวม SME และ Focus ทุก Priority · Copy รายงานครบทั้ง 7 หมวดตามเครือข่ายที่เลือก<br><b class="Critical">CIN และ NIN</b> · Site Down / 3G Down ตามรายชื่ออ้างอิง ทุก Priority · สีส้มเตือน AC FAIL and BATT DISCHARGE ก่อน Site Down · สีแดงมีลำดับสูงกว่า · CIN รวม Effect EDS LM ตั้งแต่ 10 Link ขึ้นไป · Impact เป็นข้อมูลย้อนหลัง<br><b>EDS นัดหมาย</b> · เวลาไทย เรียงนัดแรกก่อน · ภายใน 12 ชม. สีส้ม ภายใน 6 ชม. สีแดง เกินนัดสีแดงคงที่<br><b>EDS High</b> ทุก Priority · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Highly Important โดยไม่นับซ้ำกับ CIN หรือ NIN</p></details></div></aside><div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
+<div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th class="age-head" >Age (Hrs)</th><th aria-sort="ascending">Title / Site · นัดหมาย ↑</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th><th>รายงาน</th></tr></thead><tbody>
+{% for f,site,wf,tags in rows %}<tr data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td>{% if f|length>12 and f[12] %}<div class="appt" data-due="{{f[12].ms}}">นัด {{f[12].text}} น. <span></span></div>{% endif %}<b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag{% if tag in ("CIN","NIN") %} cin {{ f[11].get(tag) if f|length>11 else "red" }}{% endif %}">{{tag}}{% if f|length>11 and f[11].get(tag)=="orange" %} · เฝ้าระวังไฟฟ้า{% endif %}</span>{% endfor %}{% if f|length>10 %}{% for kind,ref in f[10].items() %}<small class="{{ 'power-note' if f|length>11 and f[11].get(kind)=='orange' else 'impact-red' }}">{{kind}} · Impact อ้างอิง {{ref}}</small>{% endfor %}{% endif %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
 </tbody></table><div id="empty" {% if rows %}hidden{% endif %}>{{'ไม่พบงานตามเงื่อนไข' if loaded else 'ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ที่หน้า All Jobs'}}</div></div></div></div></main>
 <dialog id="message"><b>ข้อความรายงาน</b><textarea readonly id="report">{{report if loaded else 'ยังไม่มีข้อมูล All Jobs'}}</textarea><button onclick="this.closest('dialog').close()">ปิด</button></dialog>
 <script>
@@ -143,9 +152,11 @@ function parseDateTime(raw){
  const body=document.querySelector('.jobs tbody');
  for(const r of rows){
    const cell=r.querySelector('.age-cell');
+   r.appointment=r.querySelector('.appt');
+   r.due=r.appointment?Number(r.appointment.dataset.due):Infinity;
    r.started=parseDateTime(cell.dataset.time)?.getTime()??Infinity;
  }
- rows.sort((a,b)=>a.started-b.started);
+ rows.sort((a,b)=>(a.due-b.due)||(a.started-b.started));
  for(const r of rows)body.appendChild(r);
  function updateAge(){
    const now=Date.now();
@@ -160,6 +171,25 @@ function parseDateTime(raw){
      c.classList.toggle('blink-red',h>24&&p!=='Minor');
    }
  }
+ function appointmentState(ms){
+   return ms<0?'overdue':ms<=21600000?'red':ms<=43200000?'orange':'';
+ }
+ function updateAppointments(){
+   const now=Date.now(),states=new Set();
+   for(const r of rows){
+     if(!r.appointment)continue;
+     const ms=r.due-now,state=appointmentState(ms),mins=Math.ceil(Math.abs(ms)/60000);
+     states.add(state);
+     r.appointment.className='appt '+state;
+     r.appointment.querySelector('span').textContent=ms===0?'ถึงเวลานัด':(ms<0?'เกินนัด ':'อีก ')+Math.floor(mins/60)+' ชม. '+mins%60+' นาที';
+   }
+   const summary=el('apptSummary');
+   if(summary){
+     const state=['red','overdue','orange'].find(v=>states.has(v));
+     summary.className=state==='overdue'?'overdue':state?'cin alert-live '+state:'';
+   }
+ }
+ updateAppointments();setInterval(updateAppointments,1000);
  updateAge();setInterval(updateAge,60000);
  const singleReports=[{% for f,site,wf,tags in rows %}{{ [f,site,wf,tags]|tojson }},{% endfor %}];
  const notes={'on-site':'FE Onsite กำลังตรวจสอบ','departed':'FE กำลังเดินทางเข้าตรวจสอบ','accepted':'FE รับงานแล้ว','assigned':'รอ FE รับงาน'};
@@ -185,7 +215,7 @@ function parseDateTime(raw){
      const onlyPower=power&&!Object.values(f[11]).includes('red');
      const text=[onlyPower?'🟠 '+tags.join(' / '):(tags.some(t=>t==='CIN'||t==='NIN')?'🔴 ':'📋 ')+tags.join(' / '),'📍 '+(f[8].slice(0,5).toUpperCase()||'—')+' | '+(site||'—'),
        '🔖 '+f[0]+' | Priority: '+f[1],'🕒 '+(f[5]||'—')+' | Age: '+r.querySelector('.age-cell').textContent,
-       '👷 '+team+' | '+(f[3]||'—'),...(power?['🟠 AC FAIL and BATT DISCHARGE · เฝ้าระวัง']:[]),'📝 '+note,...Object.entries(f[10]||{}).map(([k,v])=>k+' · Impact อ้างอิง '+v)].join('\n');
+       ...(f[12]?['📅 นัดหมาย '+f[12].text+' น.']:[]),'👷 '+team+' | '+(f[3]||'—'),...(power?['🟠 AC FAIL and BATT DISCHARGE · เฝ้าระวัง']:[]),'📝 '+note,...Object.entries(f[10]||{}).map(([k,v])=>k+' · Impact อ้างอิง '+v)].join('\n');
      copyText(btn,text);
    };
  }
