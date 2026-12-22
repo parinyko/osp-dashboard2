@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
 """Logins for the OSP dashboard (and the Monthly Report on the same domain).
 
-SQLite file (AUTH_DB). One device per account: a user who is signed in somewhere cannot sign
-in on another device until they sign out there, or an admin releases the device.
-The browser's device id (a long-lived cookie) lets the same browser sign in again after its
-session cookie is lost. Admins are not limited to one device.
+SQLite file (AUTH_DB). A successful login replaces prior sessions for non-admin users.
 
 Tables
   companies(id, name, active)
@@ -62,6 +59,10 @@ def init():
                 token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 device_id TEXT NOT NULL DEFAULT '', device_label TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS viewer_presence(
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
+                page TEXT NOT NULL, entered INTEGER NOT NULL, seen INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
             """)
             if not con.execute("SELECT 1 FROM companies LIMIT 1").fetchone():
@@ -111,13 +112,6 @@ def login(username, password, device_id, user_agent, ip):
         if not u["active"] or (u["company_id"] and u["company_active"] == 0):
             raise LoginError("บัญชีนี้ถูกปิดการใช้งาน ติดต่อผู้ดูแลระบบ")
         if u["role"] != "admin":
-            other = con.execute("SELECT * FROM sessions WHERE user_id = ? AND device_id != ?",
-                                (u["id"], device_id or "")).fetchone()
-            if other:
-                raise LoginError("บัญชีนี้กำลังใช้งานอยู่ที่เครื่องอื่น — ออกจากระบบที่เครื่องเดิมก่อน "
-                                 "หรือให้ผู้ดูแลระบบปลดเครื่องให้",
-                                 other_device={"label": other["device_label"], "last_seen": other["last_seen_at"]})
-            # same browser signing in again: replace its old session
             con.execute("DELETE FROM sessions WHERE user_id = ?", (u["id"],))
         token = secrets.token_urlsafe(32)
         con.execute("""INSERT INTO sessions(token_hash, user_id, device_id, device_label, ip, created_at, last_seen_at)
@@ -277,3 +271,43 @@ def backup(dest):
         os.replace(tmp, dest)
     finally:
         src.close()
+
+VIEW_PAGES = ("ais", "3bb", "monitor", "all")
+
+
+def viewer_snapshot(token, page="", show="", home=False):
+    if not token:
+        return None
+    init()
+    key = _hash(token)
+    now = int(time.time())
+    cutoff = now - 60
+    with _db() as con:
+        con.execute("BEGIN IMMEDIATE" if page or home else "BEGIN")
+        user = con.execute("""SELECT u.id FROM sessions s JOIN users u ON s.user_id=u.id
+            LEFT JOIN companies c ON c.id=u.company_id WHERE s.token_hash=?
+            AND u.active=1 AND COALESCE(c.active,1)=1""", (key,)).fetchone()
+        if not user:
+            return None
+        if page:
+            con.execute("""INSERT INTO viewer_presence(user_id,token_hash,page,entered,seen)
+                VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+                entered=CASE WHEN page=excluded.page AND token_hash=excluded.token_hash AND seen>?
+                    THEN entered ELSE excluded.entered END,
+                token_hash=excluded.token_hash,page=excluded.page,seen=excluded.seen""",
+                (user["id"], key, page, now, now, cutoff))
+        elif home:
+            con.execute("DELETE FROM viewer_presence WHERE token_hash=?", (key,))
+        counts = dict.fromkeys(VIEW_PAGES, 0)
+        viewers = []
+        for r in con.execute("""SELECT p.page,p.entered,u.display_name,u.username,c.name company
+            FROM viewer_presence p JOIN sessions s ON p.token_hash=s.token_hash AND p.user_id=s.user_id
+            JOIN users u ON u.id=p.user_id LEFT JOIN companies c ON c.id=u.company_id
+            WHERE p.seen>? AND u.active=1 AND COALESCE(c.active,1)=1 ORDER BY p.entered""", (cutoff,)):
+            counts[r["page"]] += 1
+            if r["page"] == show:
+                name = r["display_name"].strip()
+                if not name or name.casefold() == r["username"].strip().casefold():
+                    name = "ไม่ระบุชื่อ"
+                viewers.append(dict(name=name, company=r["company"] or "—", seconds=max(0,now-r["entered"])))
+        return dict(counts=counts, viewers=viewers)
