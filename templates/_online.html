@@ -49,7 +49,7 @@ function start(){
    return b;
  }
  if(page||home){
-   document.querySelectorAll('a.nav-card,#teamNav a,.ab-nav a,aside a[href],nav a[href]').forEach(a=>{
+   document.querySelectorAll('#ospRail .ospCard').forEach(a=>{
      const key=a.hostname==='osp-waive-ai.onrender.com'?'waive':monthly&&a.href===new URL(monthly,location.href).href?'monthly':a.origin===location.origin?routes[a.pathname]:null;
      if(!key)return;
      if(['monthly','waive'].includes(key))external(a,key);
