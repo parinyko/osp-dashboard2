@@ -103,15 +103,22 @@ def logout_page():
 
 @app.after_request
 def inject_viewer_script(response):
-    if (request.path in ('/dashboard', '/status_team_3bb', '/job_monitor', '/all_jobs', '/map', '/resource_monitor', '/daily_osp_remain', '/team_done', '/job_history', '/job_remain_all', '/shift_transfer', '/job_done', '/site_to_site', '/job_3bb') and getattr(g,"user",None)
+    if (request.path in ('/', '/dashboard', '/status_team_3bb', '/job_monitor', '/all_jobs', '/map', '/resource_monitor', '/daily_osp_remain', '/team_done', '/job_history', '/job_remain_all', '/shift_transfer', '/job_done', '/site_to_site', '/job_3bb') and getattr(g,"user",None)
             and response.status_code == 200 and response.mimetype == "text/html"
             and not response.direct_passthrough):
         html = response.get_data(as_text=True)
+        if request.args.get("preview") and request.path in ("/job_remain_all", "/shift_transfer"):
+            return response
+        network = request.args.get("network")
+        if network not in ("ais","3bb","all"):
+            network = "3bb" if request.path in ("/status_team_3bb","/job_3bb") else "all" if request.path=="/all_jobs" else "ais"
+        pos = html.lower().rfind("</body>")
+        if pos < 0:
+            pos = len(html)
+        extra = render_template("_osp_menu.html",network=network)
         if 'id="ospLiveScript"' not in html:
-            pos = html.lower().rfind("</body>")
-            if pos < 0:
-                pos = len(html)
-            response.set_data(html[:pos] + render_template("_online.html") + html[pos:])
+            extra += render_template("_online.html")
+        response.set_data(html[:pos] + extra + html[pos:])
     return response
 
 @app.route("/api/online-viewers", methods=["POST"])
