@@ -2485,6 +2485,11 @@ def eds_appointment(subsystem, title):
     if "EDS" not in subsystem.upper():
         return None
     matches = re.findall(r"\[\s*Appointment\s+Date\s*\]\s*[:：]?\s*(\d{1,2}/\d{1,2}/\d{4})\s+(\d{1,2}:[0-5]\d)(?!\d)",title,re.I)
+    # An explicit customer availability with both date and time overrides the original booking.
+    customer = re.findall(
+        r"ลูกค้า\s*สะดวก\s*[:：]?\s*(?:วันที่|วัน)?\s*(\d{1,2}/\d{1,2}/\d{4})"
+        r"\s*(?:ช่วง\s*)?(?:เวลา\s*)?[:：]?\s*(\d{1,2}[:.][0-5]\d)(?!\d)", title)
+    matches.extend((day, clock.replace(".", ":")) for day, clock in customer)
     for day, clock in reversed(matches):
         try:
             when = datetime.strptime(day+" "+clock,"%d/%m/%Y %H:%M").replace(tzinfo=TZ)
