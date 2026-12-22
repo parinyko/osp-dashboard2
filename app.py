@@ -2302,25 +2302,29 @@ def st_build(a,b,stamp,leads):
                                   "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
 
-FOLLOW_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus", "EDS")
+CIN_LABEL = "CIN / NIN / ISI"
+EDS_LABEL = "EDS Highly Important"
+WATCH_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
+FOLLOW_LABELS = (CIN_LABEL, *WATCH_LABELS, EDS_LABEL)
+
+def follow_cin(title):
+    return bool(re.search(r"(?<![A-Z0-9])Effect\s+EDS\s+LM\s*[:=-]?\s*0*[1-9][0-9]+\s*Links?(?![A-Z0-9])",
+                          title.replace("_", " "), re.I))
 
 def follow_eds(subsystem, title):
     if "EDS" not in subsystem.upper():
         return False
-    if re.search(r"(?<![A-Z0-9])HQ(?![A-Z0-9])", title, re.I):
+    if re.search(r"(?<![A-Z0-9])(?:HQ|Highly\s+Important)(?![A-Z0-9])", title, re.I):
         return True
-    for links in re.findall(r"Effect\s+EDS\s+LM\s*[:=-]?\s*([0-9]+)\s*Links?\b", title.replace("_"," "), re.I):
-        if len(links.lstrip("0")) >= 2:
-            return True
     for value,unit in re.findall(r"(?<![0-9.])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*([MG])bps(?![a-z])", title, re.I):
         if float(value.replace(",","")) >= (0.2 if unit.upper()=="G" else 200):
             return True
     return False
 
 def report_match(label, priority, title, include_sme=False):
-    if label == FOLLOW_LABELS[2]:
+    if label == WATCH_LABELS[2]:
         return "[EPL PACK+++]" in title.upper() or (include_sme and any(tag in title.upper() for tag in ("[SME PACK]", "[FOCUS AREA]")))
-    if label in FOLLOW_LABELS[:2]:
+    if label in WATCH_LABELS[:2]:
         return priority == "Critical" and (label != "DWDM" or not re.search(r"high[\s_-]*loss", title, re.I))
     return True
 
@@ -2337,9 +2341,11 @@ def follow_data(frame, include_sme):
             continue
         title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
         dw,site,pack,_ = watch_matches(title.upper())
-        labels = [l for l,flag in zip(FOLLOW_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
-        if follow_eds(get("Sub System"),title):
-            labels.append("EDS")
+        labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
+        if follow_cin(title):
+            labels.insert(0,CIN_LABEL)
+        elif follow_eds(get("Sub System"),title):
+            labels.append(EDS_LABEL)
         if not labels:
             continue
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
@@ -2384,10 +2390,11 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
     bar="━"*28
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
     if follow:
-        rules=rules[:3]+[("EDS","🟡","EDS","ไม่มีงาน EDS ตามเงื่อนไข")]
+        rules=rules[:3]+[(EDS_LABEL,"🟡",EDS_LABEL,"ไม่มีงาน "+EDS_LABEL)]
         output[0]="📋 OSP BKK | Job Follow-up"
         if include_sme:
-            rules[2]=(FOLLOW_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
+            rules[2]=(WATCH_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
+        rules.insert(0,(CIN_LABEL,"🔴",CIN_LABEL,"ไม่มีงาน "+CIN_LABEL))
     for label,icon,heading,empty in rules:
         jobs=[]
         names=data.get("site_names",{}).get(label,[])
