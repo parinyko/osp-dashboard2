@@ -70,7 +70,8 @@ def init():
                 page TEXT NOT NULL, entered INTEGER NOT NULL, seen INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
             """)
-            if not con.execute("SELECT 1 FROM companies LIMIT 1").fetchone():
+            con.execute("CREATE TABLE IF NOT EXISTS company_seed_state (id INTEGER PRIMARY KEY)")
+            if con.execute("INSERT OR IGNORE INTO company_seed_state VALUES (1)").rowcount and not con.execute("SELECT 1 FROM companies LIMIT 1").fetchone():
                 con.executemany("INSERT INTO companies(name) VALUES (?)", [(c,) for c in DEFAULT_COMPANIES])
             admin_user = os.environ.get("ADMIN_USERNAME", "").strip()
             admin_pw = os.environ.get("ADMIN_PASSWORD", "")
@@ -321,3 +322,33 @@ def viewer_snapshot(token, page="", show="", home=False, tabs=()):
                     name = "ไม่ระบุชื่อ"
                 viewers.append(dict(name=name, company=r["company"] or "—", seconds=max(0,now-r["entered"])))
         return dict(counts=counts, viewers=viewers)
+
+
+def delete_record(token, action, target, confirm):
+    if not token or type(target) is not int or not 0 < target < 2**63 or not isinstance(confirm, str):
+        raise ValueError("กรุณายืนยันรายการที่ต้องการลบ")
+    init()
+    with _db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        actor = con.execute("""SELECT u.id FROM sessions s JOIN users u ON s.user_id=u.id
+            LEFT JOIN companies c ON c.id=u.company_id
+            WHERE s.token_hash=? AND u.active=1 AND u.role='admin' AND COALESCE(c.active,1)=1""",
+            (_hash(token),)).fetchone()
+        if not actor:
+            raise ValueError("เฉพาะผู้ดูแลระบบที่เข้าสู่ระบบอยู่เท่านั้น")
+        if action == "delete_user":
+            if actor["id"] == target:
+                raise ValueError("ลบบัญชีตัวเองไม่ได้")
+            row = con.execute("SELECT username FROM users WHERE id=?", (target,)).fetchone()
+            if not row or row["username"] != confirm:
+                raise ValueError("บัญชีเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่")
+            con.execute("DELETE FROM users WHERE id=?", (target,))
+        elif action == "delete_company":
+            row = con.execute("SELECT name FROM companies WHERE id=?", (target,)).fetchone()
+            if not row or row["name"] != confirm:
+                raise ValueError("บริษัทเปลี่ยนแปลงแล้ว กรุณาโหลดหน้าใหม่")
+            if con.execute("SELECT 1 FROM users WHERE company_id=? LIMIT 1", (target,)).fetchone():
+                raise ValueError("กรุณาย้ายผู้ใช้ออกจากบริษัทก่อน รวมถึงบัญชีที่ปิดไว้")
+            con.execute("DELETE FROM companies WHERE id=?", (target,))
+        else:
+            raise ValueError("ไม่รู้จักรายการ")

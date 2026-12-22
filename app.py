@@ -137,7 +137,11 @@ def api_me():
 # ---- admin: users and companies
 @app.route("/admin/users")
 def admin_users_page():
-    return render_template("admin_users.html")
+    html = render_template("admin_users.html")
+    pos = html.lower().rfind("</body>")
+    if pos < 0:
+        pos = len(html)
+    return html[:pos] + render_template("_admin_delete.html") + html[pos:]
 
 @app.route("/admin/api/state")
 def admin_state():
@@ -147,7 +151,11 @@ def admin_state():
 def admin_action(action):
     d = request.get_json(silent=True) or {}
     try:
-        if action == "create_user":
+        if action in ("delete_user", "delete_company"):
+            if not isinstance(d, dict) or not request.is_json:
+                raise ValueError("ข้อมูลไม่ถูกต้อง")
+            acc.delete_record(request.cookies.get(acc.SESSION_COOKIE), action, d.get("id"), d.get("confirm"))
+        elif action == "create_user":
             acc.create_user(d.get("username"), d.get("password"), d.get("display_name"), d.get("company_id"), d.get("role", "user"))
         elif action == "update_user":
             if d.get("role") == "user" and int(d.get("id", 0)) == g.user["id"]:
