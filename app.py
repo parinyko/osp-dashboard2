@@ -68,7 +68,7 @@ def login_page():
     if request.method == "GET":
         if g.user:
             return redirect(nxt)
-        return render_template("login.html", next=nxt, error=None, other=None, username="")
+        return render_template("login.html", next=nxt, error=("เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง" if request.args.get("expired") == "1" else None), other=None, username="")
     ip, now_ts = client_ip(), time.time()
     fails = [t for t in LOGIN_FAILS.get(ip, []) if now_ts - t < 900]
     username = request.form.get("username", "")
@@ -100,6 +100,19 @@ def logout_page():
     resp = redirect("/login")
     resp.delete_cookie(acc.SESSION_COOKIE)
     return resp
+
+@app.route("/api/online-viewers", methods=["POST"])
+def online_viewers():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or any(data.get(k, "") not in ("", *acc.VIEW_PAGES) for k in ("page", "show")):
+        return jsonify(success=False), 400
+    result = acc.viewer_snapshot(request.cookies.get(acc.SESSION_COOKIE), data.get("page", ""),
+                                 data.get("show", ""), data.get("home") is True)
+    if result is None:
+        return jsonify(login=True), 401
+    response = jsonify(result)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 @app.route("/api/me")
 def api_me():
@@ -1737,7 +1750,7 @@ def jr_morning(when):
 def jr_history_path(day):
     return JR_FILE.with_name("jr_morning_" + day.isoformat() + ".json")
 
-def jr_store(when, counts, source, user, updated=None):
+def jr_store(when, counts, source, user, updated=None, job_ids=None):
     if not jr_morning(when):
         return
     key = when.isoformat(timespec="microseconds")
@@ -1746,7 +1759,7 @@ def jr_store(when, counts, source, user, updated=None):
         if load_json_file(path,{}).get("key","") >= key:
             return
         atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
-            source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
+            **({"job_ids": job_ids} if job_ids is not None else {}), source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
 
 def pending_monitor(frame):
     if "Zone" not in frame:
@@ -1766,7 +1779,7 @@ def jr_save_monitor(frame, when, source, user, updated=None):
     counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
-    jr_store(when,counts,source,user,updated)
+    jr_store(when,counts,source,user,updated,jr_ids(frame))
 
 def jr_apply_old(report, day):
     snapshot=load_json_file(jr_history_path(day),{})
@@ -1798,9 +1811,58 @@ def jr_recover_previous():
             jr_store(when,previous["counts"],previous["names"][0],previous.get("user",""))
             break
 
+def jr_id(value):
+    return re.sub(r"\s*\(AT\)$", "", clean_text(value).upper()).strip()
+
+
+def jr_ids(frame):
+    return sorted({jr_id(v) for v in frame["Job ID"] if jr_id(v)})
+
+
+def jr_supplement(frame, income, start, end):
+    if "Create Time" not in frame:
+        return []
+    old = load_json_file(jr_history_path(start.date()), {})
+    seen = {jr_id(v) for v in income["JB ID"]}
+    seen.update(old.get("job_ids", []))
+    # Older snapshots only recorded totals. Avoid overlap with that morning.
+    cutoff = None
+    if "job_ids" not in old:
+        try:
+            cutoff = datetime.strptime(old["stamp"], "%d/%m/%Y %H:%M:%S")
+        except (ValueError, KeyError, TypeError):
+            cutoff = start.replace(hour=9)
+        cutoff = cutoff.replace(second=59)
+    extra = []
+    for row in frame.to_dict("records"):
+        job = jr_id(row["Job ID"])
+        if not job or job in seen:
+            continue
+        priority = clean_text(row["Priority"]).capitalize()
+        group = jr_group(row["Job Title"], [row["Group"]] if "Group" in row else [])
+        if not group or priority not in JR_PRI:
+            continue
+        raw = clean_text(row["Create Time"])
+        for fmt in ("%d-%b-%y %H:%M","%d-%b-%Y %H:%M","%d/%m/%Y %H:%M","%Y-%m-%d %H:%M",
+                    "%d-%b-%y %H:%M:%S","%d-%b-%Y %H:%M:%S","%d/%m/%Y %H:%M:%S","%Y-%m-%d %H:%M:%S"):
+            try:
+                created = datetime.strptime(raw, fmt)
+                break
+            except ValueError:
+                continue
+        else:
+            continue
+        if not start <= created <= end or (cutoff and created <= cutoff):
+            continue
+        seen.add(job)
+        extra.append(dict(job=job, priority=priority, group=group, created=raw))
+    return extra
+
+
 def jr_report(remain, income, user, names, backfill=None):
     received_monitor=len(remain)
-    remain=pending_monitor(remain).drop(columns=["Zone"])
+    monitor=pending_monitor(remain)
+    remain=monitor.drop(columns=["Zone","Create Time"],errors="ignore")
     end = now_local().astimezone(TZ).replace(tzinfo=None)
     start = (end - timedelta(days=1)).replace(hour=7,minute=0,second=0,microsecond=0)
     raw = income["Start Date"].fillna("").astype(str).str.strip()
@@ -1845,7 +1907,13 @@ def jr_report(remain, income, user, names, backfill=None):
                 future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
                 site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
     jr_recover_previous()
-    jr_store(end,counts,names[0],user)
+    extra = jr_supplement(monitor, income, start, end)
+    for item in extra:
+        for group in ("All",item["group"]):
+            counts[group][JR_PRI.index(item["priority"])][2] += 1
+            counts[group][-1][2] += 1
+    report["supplemented_jobs"] = extra
+    jr_store(end,counts,names[0],user,job_ids=jr_ids(monitor))
     return jr_apply_old(report,start.date())
 
 @app.route("/job_remain_all", methods=["GET","POST"])
@@ -1862,7 +1930,7 @@ def job_remain_all():
                 backfill=(jr_read(old_file,"Job Monitor เมื่อวาน",["Job ID","Priority","Job Title","Status","Zone"]),
                           request.form.get("old_time",""),Path(old_file.filename).name)
             base_cols=["Job ID","Priority","Job Title","Status","Zone"]+(["Group"] if "Group" in a else [])
-            report=jr_report(a[base_cols],b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
+            report=jr_report(a[base_cols + (["Create Time"] if "Create Time" in a else [])],b,user.get("username") or user.get("display_name") or "ไม่ระบุ",
                              [Path(f.filename).name for f in files],backfill)
             form=getattr(request,"form",{})
             leads={k:form.get("lead_"+k,"").strip()[:80] for k in ("AM","PM")}
