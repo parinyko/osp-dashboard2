@@ -69,12 +69,45 @@
 .jobs .appt.red{animation:impactFlash 1.6s steps(1,end) infinite;color:white;background:#b41127}
 @media(prefers-reduced-motion:reduce){.jobs .appt.orange,.jobs .appt.red{animation:none}}
 
-.jobs .appt.onsite,.jobs tr.onsite .fe-cell,#apptSummary.onsite td{background:#dcfce7;color:#11613a;animation:none}
-.jobs .appt.travel,.jobs tr.travel .fe-cell,#apptSummary.travel td{background:#ffebd2;color:#894009;animation:none}
+.jobs .appt.onsite,#apptSummary.onsite td{background:#dcfce7;color:#11613a;animation:none}
+.jobs .appt.travel,#apptSummary.travel td{background:#ffebd2;color:#894009;animation:none}
 .jobs .appt.onsite{border-color:#169657}
 .jobs .appt.travel{border-color:#ed912e}
 #apptSummary.travel td:last-child button{background:#a34c0a}
 #apptSummary.travel td:first-child button{color:#894009}
+
+.jobs{table-layout:fixed;width:100%;min-width:1170px}
+.jobs th:nth-child(1){width:156px}
+.jobs th:nth-child(2){width:96px}
+.jobs th:nth-child(3){width:33%}
+.jobs th:nth-child(4){width:12%}
+.jobs th:nth-child(5){width:10%}
+.jobs th:nth-child(7){width:125px}
+.jobs th,.jobs td{padding:8px 10px}
+.jobs td:first-child{min-width:0}
+.jobs tbody tr{height:110px}
+.jobs .job-content{line-height:18px}
+.jobs tr:not(.expanded) .job-content{max-height:92px;overflow:hidden}
+.jobs .site-line{display:block}
+.jobs tr:not(.expanded) .site-line,.jobs tr:not(.expanded) .flags,.jobs tr:not(.expanded) .appt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jobs .appt{font-size:12px;padding:2px 5px;margin:0 0 2px;line-height:17px}
+.jobs .appt span{display:inline;margin-left:6px}
+.jobs .title-text{white-space:pre-line}
+.jobs tr:not(.expanded) .title-text{max-height:36px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.jobs .flags{margin-top:2px;font-size:0;line-height:0}
+.jobs .flags .tag,.jobs .flags small{display:inline-block;vertical-align:top;font-size:11px;line-height:15px;padding:2px 4px;margin:0 3px 1px 0}
+.jobs .more-title{display:block;margin:6px auto 0;font-size:12px;color:#11644e;border:0;background:transparent;text-decoration:underline;padding:3px}
+.jobs .more-title[hidden]{display:none}
+.jobs tr.expanded td:nth-child(3){background-color:#f1f9f5}
+
+
+.jobs .fe-cell.st-onsite{background:#c6efce}
+.jobs .fe-cell.st-departed{background:#ffe699}
+.jobs .fe-cell.st-assigned{background:#ffc7ce}
+.jobs .fe-cell.st-held{background:#9fd5ff}
+.jobs .fe-cell.st-new{background:#f00;color:white;font-weight:700;animation:blinkAge 1s infinite}
+.jobs .fe-cell[class*="st-"] small{color:inherit}
+@media(prefers-reduced-motion:reduce){.jobs .fe-cell.st-new{animation:none}}
 </style></head><body><main>
 <header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดตข้อมูล <b>{{updated or '—'}}</b> · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
@@ -87,7 +120,7 @@
 <td>{% if nums[3] %}<button data-cat="{{label}}" data-pri="" aria-label="{{label}} {{nums[3]}} งาน">{{nums[3]}}</button>{% else %}–{% endif %}</td></tr>{% endfor %}
 </tbody></table><div class="report-tools"><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button><details><summary>เงื่อนไข</summary><p class="hint">Site Down (P1) รวม 3G Down และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · EPL รวม SME และ Focus ทุก Priority · Copy รายงานครบทั้ง 7 หมวดตามเครือข่ายที่เลือก<br><b class="Critical">CIN และ NIN</b> · Site Down / 3G Down ตามรายชื่ออ้างอิง ทุก Priority · สีส้มเตือน AC FAIL and BATT DISCHARGE ก่อน Site Down · สีแดงมีลำดับสูงกว่า · CIN รวม Effect EDS LM ตั้งแต่ 10 Link ขึ้นไป · Impact เป็นข้อมูลย้อนหลัง<br><b>EDS นัดหมาย</b> · เวลาไทย เกินนัดอยู่บนสุด งานที่ยังไม่ถึงนัดอยู่ท้ายตาราง · ภายใน 12 ชม. สีส้ม ภายใน 6 ชม. สีแดง เกินนัดกระพริบสีแดง · เมื่อ FE เดินทางหรือถึงหน้างานแล้ว ป้ายเวลานัดจะหยุดกระพริบและแสดงสถานะ FE<br><b>EDS High</b> ทุก Priority · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Highly Important โดยไม่นับซ้ำกับ CIN หรือ NIN</p></details></div></aside><div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
 <div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th class="age-head" >Age (Hrs)</th><th>Title / Site · นัดหมาย</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th><th>รายงาน</th></tr></thead><tbody>
-{% for f,site,wf,tags in rows %}<tr data-status="{{f[3]}}" data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td>{% if f|length>12 and f[12] %}<div class="appt" data-due="{{f[12].ms}}">นัด {{f[12].text}} น. <span></span></div>{% endif %}<b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag{% if tag in ("CIN","NIN") %} cin {{ f[11].get(tag) if f|length>11 else "red" }}{% endif %}">{{tag}}{% if f|length>11 and f[11].get(tag)=="orange" %} · เฝ้าระวังไฟฟ้า{% endif %}</span>{% endfor %}{% if f|length>10 %}{% for kind,ref in f[10].items() %}<small class="{{ 'power-note' if f|length>11 and f[11].get(kind)=='orange' else 'impact-red' }}">{{kind}} · Impact อ้างอิง {{ref}}</small>{% endfor %}{% endif %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td class="fe-cell"><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
+{% for f,site,wf,tags in rows %}<tr data-status="{{f[3]}}" data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><div class="job-content"><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></div></td><td class="age-cell" data-time="{{f[5]}}">-</td><td><div class="job-content" id="job-text-{{loop.index0}}">{% if f|length>12 and f[12] %}<div class="appt" data-due="{{f[12].ms}}">นัด {{f[12].text}} น. <span></span></div>{% endif %}<b class="site-line">{{site}}</b><div class="title-text">{{f[8]}}</div><div class="flags">{% for tag in tags %}<span class="tag{% if tag in ("CIN","NIN") %} cin {{ f[11].get(tag) if f|length>11 else "red" }}{% endif %}">{{tag}}{% if f|length>11 and f[11].get(tag)=="orange" %} · เฝ้าระวังไฟฟ้า{% endif %}</span>{% endfor %}{% if f|length>10 %}{% for kind,ref in f[10].items() %}<small class="{{ 'power-note' if f|length>11 and f[11].get(kind)=='orange' else 'impact-red' }}">{{kind}} · Impact อ้างอิง {{ref}}</small>{% endfor %}{% endif %}</div></div></td><td><div class="job-content">{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></div></td>{% set st=f[3]|lower|replace(' ','')|replace('-','')|replace('_','') %}<td class="fe-cell {% if 'created' in st or 'transfered' in st or 'transferred' in st %}st-new{% elif 'onsite' in st %}st-onsite{% elif 'departed' in st or 'deperted' in st %}st-departed{% elif 'accepted' in st or 'assigned' in st %}st-assigned{% elif 'held' in st %}st-held{% endif %}"><div class="job-content"><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></div></td><td><div class="job-content">{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</div></td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button><button type="button" class="more-title" aria-controls="job-text-{{loop.index0}}" aria-expanded="false" hidden>ขยาย Title ▾</button></td></tr>{% endfor %}
 </tbody></table><div id="empty" {% if rows %}hidden{% endif %}>{{'ไม่พบงานตามเงื่อนไข' if loaded else 'ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ที่หน้า All Jobs'}}</div></div></div></div></main>
 <dialog id="message"><b>ข้อความรายงาน</b><textarea readonly id="report">{{report if loaded else 'ยังไม่มีข้อมูล All Jobs'}}</textarea><button onclick="this.closest('dialog').close()">ปิด</button></dialog>
 <script>
@@ -204,7 +237,9 @@ function parseDateTime(raw){
      const ms=r.due-now,state=r.fe||appointmentState(ms),mins=Math.ceil(Math.abs(ms)/60000);
      states.add(state);
      r.appointment.className='appt '+state;
-     r.appointment.querySelector('span').textContent=r.fe?feMessages[r.fe]:ms===0?'ถึงเวลานัด':(ms<0?'เกินนัด ':'อีก ')+Math.floor(mins/60)+' ชม. '+mins%60+' นาที';
+     const displayText=r.fe?feMessages[r.fe]:ms===0?'ถึงเวลานัด':(ms<0?'เกินนัด ':'อีก ')+Math.floor(mins/60)+' ชม. '+mins%60+' นาที';
+     const timeLabel=r.appointment.querySelector('span');
+     if(timeLabel.textContent!==displayText){timeLabel.textContent=displayText;requestAnimationFrame(()=>measureRow(r))}
    }
    const summary=el('apptSummary');
    if(summary){
@@ -243,10 +278,43 @@ function parseDateTime(raw){
      copyText(btn,text);
    };
  }
+ function measureRow(r){
+   if(r.hidden||r.classList.contains('expanded'))return;
+   const btn=r.querySelector('.more-title');
+   const clipped=node=>node.scrollHeight>node.clientHeight+1||node.scrollWidth>node.clientWidth+1;
+   const titleClipped=[...r.querySelectorAll('.site-line,.title-text,.flags,.appt')].some(clipped);
+   const otherClipped=[...r.querySelectorAll('.job-content')].some(clipped);
+   btn.hidden=!(titleClipped||otherClipped);
+   const caption=titleClipped?'ขยาย Title ▾':'ดูเพิ่มเติม ▾';
+   if(btn.textContent!==caption)btn.textContent=caption;
+ }
+ function measureAll(){rows.forEach(measureRow)}
+ for(const r of rows){
+   const btn=r.querySelector('.more-title');
+   btn.onclick=()=>{
+     const open=r.classList.toggle('expanded');
+     btn.setAttribute('aria-expanded',String(open));
+     if(open)btn.textContent='ย่อกลับ ▴';
+     else measureRow(r);
+   };
+ }
+ let frameId;
+ function scheduleMeasure(){
+   cancelAnimationFrame(frameId);
+   frameId=requestAnimationFrame(measureAll);
+ }
+ if('ResizeObserver' in window){
+   const observer=new ResizeObserver(scheduleMeasure);
+   observer.observe(body.closest('table'));
+ }
+ window.addEventListener('resize',scheduleMeasure);
+ if(document.fonts)document.fonts.ready.then(scheduleMeasure);
+ scheduleMeasure();
  let chosen=null;
  function filter(){
    const q=el('q').value.trim().toLowerCase(),{cat,pri}=chosen?.dataset||{};let n=0;
-   for(const r of rows){r.hidden=!!((cat&&!r.dataset.tags.split('|').includes(cat))||(pri&&r.dataset.level!==pri)||!r.textContent.toLowerCase().includes(q));if(!r.hidden)n++}
+   for(const r of rows){r.hidden=!!((cat&&!r.dataset.tags.split('|').includes(cat))||(pri&&r.dataset.level!==pri)||!Array.from(r.cells).slice(0,-1).some(c=>c.textContent.toLowerCase().includes(q)));if(!r.hidden)n++}
+   scheduleMeasure();
    buttons.forEach(b=>b.classList.toggle('selected',b===chosen));el('empty').hidden=n>0;
    el('result').textContent=[cat||'รายละเอียด',pri,n+' งาน'].filter(Boolean).join(' · ');
  }
