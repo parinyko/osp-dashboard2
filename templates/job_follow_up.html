@@ -24,9 +24,9 @@
 @media(prefers-reduced-motion:reduce){.blink-red{animation:none!important}}
 .summary tr.cin td,.tag.cin{background:#ffeded;color:#ae1125}.summary tr.cin button{color:#b20d22}.summary tr.cin td:first-child{border-left:4px solid #cf1930}.summary tr.cin button:is(:hover,.selected){background:#ffd0d6}
 </style></head><body><main>
-<header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดต {{updated or '—'}} · อัปโหลดโดย {{uploader or '—'}}</small></div>
+<header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดตข้อมูล <b>{{updated or '—'}}</b> · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}&amp;sme={{wide|int}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
-<button onclick="location.reload()">รีเฟรช</button>{% include "_user_bar.html" %}</header>
+<div class="tools"><small>รีเฟรชหน้าล่าสุด <b id="loadedAt">—</b> น.</small><span style="background:#edf9ee;padding:5px 9px;border-radius:8px;font-size:13px">รีเฟรชใน <b id="countdown" style="font-variant-numeric:tabular-nums">05:00</b> <button id="pauseAuto" style="padding:2px 7px">Ⅱ</button></span><button id="refreshNow">รีเฟรช</button></div>{% include "_user_bar.html" %}</header>
 <div class="box"><div class="bar"><h2 class="grow">งานที่ต้องติดตาม</h2><label><input type="checkbox" {% if wide %}checked{% endif %} onchange="location.href='?network={{network}}&sme='+Number(this.checked)"> รวม SME และ Focus</label><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button></div>
 <div class="scroll"><table class="summary"><thead><tr><th>รายการ</th>{% for p in priorities %}<th>{{p}}</th>{% endfor %}<th>รวม</th></tr></thead><tbody>
 {% for label,nums in counts.items() %}<tr{% if label=="CIN / NIN / ISI" %} class="cin"{% endif %}><td><button data-cat="{{label}}" data-pri="">{{label}}</button></td>{% for n in nums %}<td>{% if n %}<button data-cat="{{label}}" data-pri="{{priorities[loop.index0] if loop.index0<3 else ''}}">{{n}}</button>{% else %}–{% endif %}</td>{% endfor %}</tr>{% endfor %}
@@ -160,5 +160,47 @@ function parseDateTime(raw){
  el('q').oninput=filter;el('clear').onclick=()=>{chosen=null;el('q').value='';filter()};
  el('preview').onclick=()=>preview(full);
  el('copy').onclick=()=>copyText(el('copy'),full);
+ const key='followRefresh:'+location.pathname+location.search;
+ const pauseKey='jobRefreshPaused';
+ const pad=n=>String(n).padStart(2,'0');
+ el('loadedAt').textContent=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Bangkok',hour12:false});
+ let left=300,paused=false,reloading=false;
+ try{paused=localStorage.getItem(pauseKey)==='1'}catch{}
+ try{
+   const saved=JSON.parse(sessionStorage.getItem(key));
+   sessionStorage.removeItem(key);
+   if(saved){
+     chosen=Array.from(buttons).find(b=>b.dataset.cat===saved.cat&&b.dataset.pri===saved.pri)||null;
+     el('q').value=saved.q;filter();
+     const scroll=body.closest('.scroll');
+     scroll.scrollTop=saved.y;scroll.scrollLeft=saved.x;
+   }
+ }catch{}
+ function reload(){
+   if(reloading)return;
+   reloading=true;
+   const scroll=body.closest('.scroll');
+   try{sessionStorage.setItem(key,JSON.stringify({q:el('q').value,cat:chosen?.dataset.cat,pri:chosen?.dataset.pri,y:scroll.scrollTop,x:scroll.scrollLeft}))}catch{}
+   location.reload();
+ }
+ function paint(){
+   el('countdown').textContent=paused?'หยุด':pad(Math.floor(left/60))+':'+pad(left%60);
+   const btn=el('pauseAuto');
+   btn.textContent=paused?'▶':'Ⅱ';
+   btn.title=paused?'เริ่มรีเฟรชอัตโนมัติ':'หยุดรีเฟรชอัตโนมัติ';
+   btn.setAttribute('aria-label',btn.title);
+ }
+ el('pauseAuto').onclick=()=>{
+   paused=!paused;
+   try{localStorage.setItem(pauseKey,paused?'1':'0')}catch{}
+   paint();
+ };
+ el('refreshNow').onclick=reload;
+ paint();
+ setInterval(()=>{
+   if(paused||reloading||document.querySelector('dialog[open]'))return;
+   if(--left<=0){reload();return}
+   paint();
+ },1000);
 })();
 </script></body></html>
