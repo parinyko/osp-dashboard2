@@ -1,0 +1,97 @@
+<style>
+.osp-live-link{display:flex;align-items:center;gap:4px;min-width:0}
+.osp-live-link>a{flex:1;min-width:0}
+button.osp-live{display:inline-flex;align-items:center;gap:4px;background:#dcfce7;color:#075e43;border:1px solid #9cdfbd;cursor:pointer;border-radius:20px;padding:3px 7px;font:600 12px/1.4 system-ui;white-space:nowrap}
+button.osp-live:before{content:"";background:#059669;width:7px;height:7px;border-radius:50%}
+#ospViewers{margin:auto;width:min(420px,90vw);max-height:75vh;border:none;border-radius:16px;padding:18px;background:#fff;color:#163d32;font:14px/1.6 system-ui;box-shadow:0 15px 60px #001d1740}
+#ospViewers::backdrop{background:#06282166}
+#ospViewers button{float:right;border:none;border-radius:8px;color:#145844;background:#eaf7ef;padding:5px 12px;cursor:pointer}
+#ospViewers section>div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #dae8e0;padding:10px 0;overflow-wrap:anywhere}
+#ospViewers small{white-space:nowrap;color:#45685f}
+@media print{button.osp-live,#ospViewers{display:none}}
+</style>
+<script id="ospLiveScript">
+(()=>{
+function start(){
+ const routes={"/dashboard": "ais", "/status_team_3bb": "3bb", "/job_monitor": "monitor", "/all_jobs": "all", "/map": "map", "/resource_monitor": "resource", "/daily_osp_remain": "daily", "/team_done": "team", "/job_history": "history", "/job_remain_all": "remain", "/shift_transfer": "shift", "/job_done": "done", "/site_to_site": "site", "/job_3bb": "monitor"};
+ const labels={"ais": "Status Team AIS", "3bb": "Status Team 3BB", "monitor": "Job Monitor", "all": "All Jobs", "map": "Job Map", "resource": "Resource Monitor", "daily": "Daily Job OSP Remain", "team": "Team Done", "history": "Job History", "remain": "Job Remain All", "shift": "Shift Transfer", "done": "Job Done Dashboard", "site": "Site to Site", "monthly": "Monthly Report", "waive": "OSP Waive AI"};
+ const monthly={{ monthly_report_url|default('')|tojson }};
+ const tabs=new Map();
+ function external(a,key){
+   a.addEventListener('click',e=>{
+     if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+     const w=window.open('about:blank','_blank');
+     if(!w)return;
+     e.preventDefault();
+     w.opener=null;
+     w.document.head.innerHTML='<meta name="referrer" content="no-referrer">';
+     w.location.replace(a.href);
+     tabs.set(w,key);refresh();
+   });
+ }
+ const page=routes[location.pathname]||'', home=location.pathname==='/';
+ const buttons=[], dialog=document.createElement('dialog');
+ dialog.id='ospViewers';
+ dialog.innerHTML='<button type="button">ปิด</button><strong></strong><p>ผู้ที่กำลังดูหน้านี้</p><section></section>';
+ document.body.append(dialog);
+ const list=dialog.querySelector('section');
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ let show='',seq=0;
+ dialog.onclose=()=>{show='';list.replaceChildren()};
+ function badge(key,top){
+   const b=document.createElement('button');
+   b.type='button';b.className='osp-live';b.textContent='–';
+   b.title=(['monthly','waive'].includes(key)?'ผู้เปิดแท็บผ่าน Dashboard · ':'ดูผู้ชม ')+labels[key];buttons.push({b,key,top});
+   b.onclick=()=>{
+     show=key;dialog.querySelector('p').textContent=['monthly','waive'].includes(key)?'ผู้เปิดแท็บผ่าน Dashboard · ค่าประมาณ อาจค้างได้ 2 นาที':'ผู้ที่กำลังดูหน้านี้';dialog.querySelector('strong').textContent=labels[key];
+     list.textContent='กำลังโหลด…';dialog.showModal();refresh();
+   };
+   return b;
+ }
+ if(page||home){
+   document.querySelectorAll('a.nav-card,#teamNav a,.ab-nav a,aside a[href],nav a[href]').forEach(a=>{
+     const key=a.hostname==='osp-waive-ai.onrender.com'?'waive':monthly&&a.href===new URL(monthly,location.href).href?'monthly':a.origin===location.origin?routes[a.pathname]:null;
+     if(!key)return;
+     if(['monthly','waive'].includes(key))external(a,key);
+     const wrap=document.createElement('div');wrap.className='osp-live-link';
+     a.before(wrap);wrap.append(a,badge(key,false));
+   });
+   if(page)document.getElementById('ospAcctBtn')?.closest('.osp-acct')?.before(badge(page,true));
+ }
+ async function refresh(){
+   for(const w of tabs.keys())if(w.closed)tabs.delete(w);
+   if(document.hidden&&!tabs.size)return;
+   const id=++seq,active=!document.hidden&&document.hasFocus();
+   try{
+     const res=await fetch('/api/online-viewers',{method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({page:active?page:'',home:active&&home,show,tabs:[...new Set(tabs.values())]}),cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(id!==seq)return;
+     if(res.status===401){location.replace('/login?expired=1&next='+encodeURIComponent(location.pathname+location.search));return}
+     if(!res.ok)throw Error();
+     const data=await res.json();if(id!==seq)return;
+     for(const {b,key,top} of buttons){
+       b.textContent=data.counts[key]+(top?' คน':'');
+       b.setAttribute('aria-label',b.title+' '+data.counts[key]+' คน');
+     }
+     if(!show||!dialog.open)return;
+     list.replaceChildren();
+     if(!data.viewers.length)list.textContent='ยังไม่มีผู้ชม';
+     for(const v of data.viewers){
+       const row=document.createElement('div'),t=document.createElement('small');
+       row.textContent=v.name+' · '+v.company;
+       t.textContent=v.seconds<60?'ไม่ถึง 1 นาที':Math.floor(v.seconds/60)+' นาที';
+       row.append(t);list.append(row);
+     }
+   }catch(e){
+     if(id!==seq)return;
+     for(const {b} of buttons)b.textContent='–';
+     if(show)list.textContent='โหลดรายชื่อไม่ได้ กำลังรอลองใหม่';
+   }
+ }
+ window.addEventListener('focus',refresh);
+ document.addEventListener('visibilitychange',refresh);
+ setInterval(refresh,15000);refresh();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
