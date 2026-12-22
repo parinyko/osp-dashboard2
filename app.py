@@ -101,13 +101,29 @@ def logout_page():
     resp.delete_cookie(acc.SESSION_COOKIE)
     return resp
 
+@app.after_request
+def inject_viewer_script(response):
+    if (request.path in ('/dashboard', '/status_team_3bb', '/job_monitor', '/all_jobs', '/map', '/resource_monitor', '/daily_osp_remain', '/team_done', '/job_history', '/job_remain_all', '/shift_transfer', '/job_done', '/site_to_site', '/job_3bb') and getattr(g,"user",None)
+            and response.status_code == 200 and response.mimetype == "text/html"
+            and not response.direct_passthrough):
+        html = response.get_data(as_text=True)
+        if 'id="ospLiveScript"' not in html:
+            pos = html.lower().rfind("</body>")
+            if pos < 0:
+                pos = len(html)
+            response.set_data(html[:pos] + render_template("_online.html") + html[pos:])
+    return response
+
 @app.route("/api/online-viewers", methods=["POST"])
 def online_viewers():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or any(data.get(k, "") not in ("", *acc.VIEW_PAGES) for k in ("page", "show")):
         return jsonify(success=False), 400
+    tabs = data.get("tabs", [])
+    if not isinstance(tabs,list) or len(tabs)>2 or any(x not in ("monthly","waive") for x in tabs) or data.get("page") in ("monthly","waive"):
+        return jsonify(success=False), 400
     result = acc.viewer_snapshot(request.cookies.get(acc.SESSION_COOKIE), data.get("page", ""),
-                                 data.get("show", ""), data.get("home") is True)
+                                 data.get("show", ""), data.get("home") is True, tabs)
     if result is None:
         return jsonify(login=True), 401
     response = jsonify(result)
@@ -2143,7 +2159,7 @@ def job_done_site_names():
 
 @app.route("/job_done")
 def job_done_dashboard():
-    response = send_file("templates/job_done.html", mimetype="text/html")
+    response = make_response((Path(app.root_path) / "templates" / "job_done.html").read_text(encoding="utf-8"))
     response.headers["Cache-Control"] = "private, no-cache"
     return response
 
@@ -2334,7 +2350,7 @@ def job_done_workbook():
 
 @app.route("/site_to_site", methods=["GET"])
 def site_to_site():
-    response = send_file("templates/site_to_site.html", mimetype="text/html")
+    response = make_response((Path(app.root_path) / "templates" / "site_to_site.html").read_text(encoding="utf-8"))
     response.headers["Cache-Control"] = "private, no-store"
     return response
 

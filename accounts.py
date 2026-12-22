@@ -59,6 +59,11 @@ def init():
                 token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 device_id TEXT NOT NULL DEFAULT '', device_label TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '',
                 created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS viewer_tabs(
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                token_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
+                page TEXT NOT NULL, entered INTEGER NOT NULL, seen INTEGER NOT NULL,
+                PRIMARY KEY(user_id,page));
             CREATE TABLE IF NOT EXISTS viewer_presence(
                 user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
                 token_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
@@ -272,10 +277,10 @@ def backup(dest):
     finally:
         src.close()
 
-VIEW_PAGES = ("ais", "3bb", "monitor", "all")
+VIEW_PAGES = ('ais', '3bb', 'monitor', 'all', 'map', 'resource', 'daily', 'team', 'history', 'remain', 'shift', 'done', 'site', 'monthly', 'waive')
 
 
-def viewer_snapshot(token, page="", show="", home=False):
+def viewer_snapshot(token, page="", show="", home=False, tabs=()):
     if not token:
         return None
     init()
@@ -283,7 +288,7 @@ def viewer_snapshot(token, page="", show="", home=False):
     now = int(time.time())
     cutoff = now - 60
     with _db() as con:
-        con.execute("BEGIN IMMEDIATE" if page or home else "BEGIN")
+        con.execute("BEGIN IMMEDIATE" if page or home or tabs else "BEGIN")
         user = con.execute("""SELECT u.id FROM sessions s JOIN users u ON s.user_id=u.id
             LEFT JOIN companies c ON c.id=u.company_id WHERE s.token_hash=?
             AND u.active=1 AND COALESCE(c.active,1)=1""", (key,)).fetchone()
@@ -298,10 +303,15 @@ def viewer_snapshot(token, page="", show="", home=False):
                 (user["id"], key, page, now, now, cutoff))
         elif home:
             con.execute("DELETE FROM viewer_presence WHERE token_hash=?", (key,))
+        for tab in tabs:
+            con.execute("""INSERT INTO viewer_tabs VALUES(?,?,?,?,?)
+                ON CONFLICT(user_id,page) DO UPDATE SET
+                entered=CASE WHEN token_hash=excluded.token_hash AND seen>? THEN entered ELSE excluded.entered END,
+                token_hash=excluded.token_hash,seen=excluded.seen""",(user["id"],key,tab,now,now,now-120))
         counts = dict.fromkeys(VIEW_PAGES, 0)
         viewers = []
         for r in con.execute("""SELECT p.page,p.entered,u.display_name,u.username,c.name company
-            FROM viewer_presence p JOIN sessions s ON p.token_hash=s.token_hash AND p.user_id=s.user_id
+            FROM (SELECT user_id,token_hash,page,entered,seen FROM viewer_presence UNION ALL SELECT user_id,token_hash,page,entered,seen+60 FROM viewer_tabs) p JOIN sessions s ON p.token_hash=s.token_hash AND p.user_id=s.user_id
             JOIN users u ON u.id=p.user_id LEFT JOIN companies c ON c.id=u.company_id
             WHERE p.seen>? AND u.active=1 AND COALESCE(c.active,1)=1 ORDER BY p.entered""", (cutoff,)):
             counts[r["page"]] += 1
