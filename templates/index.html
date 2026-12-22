@@ -513,8 +513,10 @@ function status(t,now){
  const night=!fullDay&&expr&&/(?:\bnight\b|on[ -]?call)/i.test(text);
  const day=hm>='08:00'&&hm<'21:00';
  const local=hm>='06:00'&&hm<'18:00';
+ const activeSpare=t.count && /^team spare$/i.test(t.zone.trim()) &&
+   t.current.split(',').some(st=>/^(depart(ed)?|on[ -]?site)$/i.test(st.trim()));
  const unavailable='ไม่พร้อมรับงาน';
- if(/ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย/.test(text)||(!fullDay&&(expr?night===day:!local)))return unavailable;
+ if(/ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย/.test(text)||(!activeSpare&&!fullDay&&(expr?night===day:!local)))return unavailable;
  const match=text.match(/(?:avliable|available|avialable|avlable|aviable|aviliable|avilable)\s+on\s*(?:(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/i);
  if(match){
   const [,dd,mm,yy,h,m]=match;
