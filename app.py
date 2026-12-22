@@ -2473,7 +2473,7 @@ def report_match(label, priority, title, include_sme=False):
         return priority == "Critical" and (label != "DWDM" or not re.search(r"high[\s_-]*loss", title, re.I))
     return True
 
-def follow_data(frame, include_sme):
+def follow_data(frame):
     data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
     rows = []
     counts = {l:[0,0,0,0] for l in FOLLOW_LABELS}
@@ -2486,7 +2486,7 @@ def follow_data(frame, include_sme):
             continue
         title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
         dw,site,pack,_ = watch_matches(title.upper())
-        labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
+        labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme=True)]
         refs = follow_site_refs(title)
         if follow_cin(title):
             refs.setdefault(CIN_LABEL,"Effect EDS LM ≥ 10 Link")
@@ -2514,20 +2514,19 @@ def job_follow_up():
     if not ORIGINAL_DATA:
         load_latest_excel_into_memory()
     net = all_jobs_network()
-    wide = request.args.get("sme") == "1"
     with DATA_LOCK:
         frame = all_jobs_frame(net)
         updated, uploader = LAST_UPDATE, LAST_UPLOADER
-    rows,counts,data = follow_data(frame,wide)
+    rows,counts,data = follow_data(frame)
     stamp = now_local().astimezone(TZ).strftime("%d/%m/%Y %H:%M:%S")
-    report = st_line_report(data,stamp,follow=True,include_sme=wide)
+    report = st_line_report(data,stamp,follow=True)
     report = report.replace("Job Follow-up","Job Follow-up · "+{"all":"ทุกเครือข่าย","ais":"AIS","3bb":"3BB"}[net],1)
     response = make_response(render_template("job_follow_up.html",rows=rows,counts=counts,report=report,network=net,
-        updated=updated,uploader=uploader,wide=wide,loaded=bool(ORIGINAL_DATA),priorities=JR_PRI))
+        updated=updated,uploader=uploader,loaded=bool(ORIGINAL_DATA),priorities=JR_PRI))
     response.headers["Cache-Control"]="private, no-store"
     return response
 
-def st_line_report(data,stamp,follow=False,include_sme=False):
+def st_line_report(data,stamp,follow=False):
     rules=[
         ("Site Down / 3G Down (P1)","🔴","SITE P1 DOWN","ไม่มี Site P1 Down"),
         ("DWDM","🟠","DWDM LOS","ไม่มี DWDM LOS"),
@@ -2548,7 +2547,7 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
         for i,row in enumerate(data.get("details",{}).get(label,[])):
             job,priority,_,status,team=row[:5]
             title=clean_text(row[8])
-            if not report_match(label,priority,title,include_sme):continue
+            if not report_match(label,priority,title,include_sme=follow):continue
             site=names[i] if i<len(names) else ""
             wf=reasons[i] if i<len(reasons) else ""
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
