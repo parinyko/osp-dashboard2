@@ -55,6 +55,11 @@
 .jobs small.impact-red{width:fit-content;max-width:100%;padding:3px 6px;border-radius:5px}
 @keyframes impactFlash{0%,100%{background:#bf1026;color:#fff}50%{background:#ffe1e5;color:#a4081d}}
 @media(prefers-reduced-motion:reduce){.jobs .tag.cin.red,.jobs small.impact-red{animation:none}}
+
+.jobs .tag.cin.orange,.jobs small.power-note{background:#ffab45;color:#512200;font-weight:700;animation:impactOrangeFlash 1.6s steps(1,end) infinite}
+.jobs small.power-note{width:fit-content;max-width:100%;padding:3px 6px;border-radius:5px}
+@keyframes impactOrangeFlash{0%,100%{background:#ff9b27;color:#482000}50%{background:#ffebd2;color:#883800}}
+@media(prefers-reduced-motion:reduce){.jobs .tag.cin.orange,.jobs small.power-note{animation:none}}
 </style></head><body><main>
 <header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดตข้อมูล <b>{{updated or '—'}}</b> · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
