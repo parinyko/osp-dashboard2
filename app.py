@@ -1251,13 +1251,17 @@ def home_team_counts(frame, network, now=None):
         for zone,remark,count,status in rows:
             reason=home_unavailable_reason(net,zone,remark,now)
             normalized=re.sub(r"[ -]","",status.casefold())
+            active_spare = (net=="ais" and zone.strip().casefold()=="team spare" and count
+                            and any(st in ("depart","departed","onsite") for st in normalized.split(",")))
+            if active_spare and reason=="outside":
+                reason=None
             if reason:
                 key=reason
             elif not count:
                 key="free"
             elif "onsite" in normalized:
                 key="onsite"
-            elif "departed" in normalized:
+            elif "departed" in normalized or active_spare:
                 key="departed"
             elif "assigned" in normalized or "accepted" in normalized:
                 key="working"
