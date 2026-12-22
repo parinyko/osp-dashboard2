@@ -22,18 +22,19 @@
 .jobs .age-cell,.jobs td:last-child{vertical-align:middle}
 .copy-one{font-size:12px;white-space:nowrap;color:#09664c;background:#ebf8f0;border-color:#afdac4}
 @media(prefers-reduced-motion:reduce){.blink-red{animation:none!important}}
+.summary tr.cin td,.tag.cin{background:#ffeded;color:#ae1125}.summary tr.cin button{color:#b20d22}.summary tr.cin td:first-child{border-left:4px solid #cf1930}.summary tr.cin button:is(:hover,.selected){background:#ffd0d6}
 </style></head><body><main>
 <header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดต {{updated or '—'}} · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}&amp;sme={{wide|int}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
 <button onclick="location.reload()">รีเฟรช</button>{% include "_user_bar.html" %}</header>
 <div class="box"><div class="bar"><h2 class="grow">งานที่ต้องติดตาม</h2><label><input type="checkbox" {% if wide %}checked{% endif %} onchange="location.href='?network={{network}}&sme='+Number(this.checked)"> รวม SME และ Focus</label><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button></div>
 <div class="scroll"><table class="summary"><thead><tr><th>รายการ</th>{% for p in priorities %}<th>{{p}}</th>{% endfor %}<th>รวม</th></tr></thead><tbody>
-{% for label,nums in counts.items() %}<tr><td><button data-cat="{{label}}" data-pri="">{{label}}</button></td>{% for n in nums %}<td>{% if n %}<button data-cat="{{label}}" data-pri="{{priorities[loop.index0] if loop.index0<3 else ''}}">{{n}}</button>{% else %}–{% endif %}</td>{% endfor %}</tr>{% endfor %}
+{% for label,nums in counts.items() %}<tr{% if label=="CIN / NIN / ISI" %} class="cin"{% endif %}><td><button data-cat="{{label}}" data-pri="">{{label}}</button></td>{% for n in nums %}<td>{% if n %}<button data-cat="{{label}}" data-pri="{{priorities[loop.index0] if loop.index0<3 else ''}}">{{n}}</button>{% else %}–{% endif %}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div>
-<p class="hint">Site Down / 3G Down (P1) และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · {{'EPL / SME / Focus' if wide else 'เฉพาะ EPL PACK+++'}} ทุก Priority · Copy รายงานครบทั้ง 4 หมวดตามเครือข่ายที่เลือก<br><b>EDS ทุก Priority</b> · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Effect EDS LM ≥ 10 Link</p></div>
+<p class="hint">Site Down / 3G Down (P1) และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · {{'EPL / SME / Focus' if wide else 'เฉพาะ EPL PACK+++'}} ทุก Priority · Copy รายงานครบทั้ง 5 หมวดตามเครือข่ายที่เลือก<br><b class="Critical">CIN / NIN / ISI</b> · Effect EDS LM ตั้งแต่ 10 Link ขึ้นไป ทุก Sub System<br><b>EDS Highly Important</b> ทุก Priority · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Highly Important โดยไม่นับซ้ำกับ CIN / NIN / ISI</p></div>
 <div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
 <div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th class="age-head" aria-sort="descending">Age (Hrs) ↓</th><th>Title / Site</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th><th>รายงาน</th></tr></thead><tbody>
-{% for f,site,wf,tags in rows %}<tr data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag">{{tag}}</span>{% endfor %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
+{% for f,site,wf,tags in rows %}<tr data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag{% if tag=="CIN / NIN / ISI" %} cin{% endif %}">{{tag}}</span>{% endfor %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
 </tbody></table><div id="empty" {% if rows %}hidden{% endif %}>{{'ไม่พบงานตามเงื่อนไข' if loaded else 'ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ที่หน้า All Jobs'}}</div></div></div></main>
 <dialog id="message"><b>ข้อความรายงาน</b><textarea readonly id="report">{{report if loaded else 'ยังไม่มีข้อมูล All Jobs'}}</textarea><button onclick="this.closest('dialog').close()">ปิด</button></dialog>
 <script>
@@ -142,7 +143,7 @@ function parseDateTime(raw){
      updateAge();
      const note=f[9]||wf||notes[f[3].toLowerCase()]||f[3]||'—';
      const team=f[4].replace(/^team(?:\s+|$)/i,'')||'—';
-     const text=['📋 '+tags.join(' / '),'📍 '+(f[8].slice(0,5).toUpperCase()||'—')+' | '+(site||'—'),
+     const text=[(tags.includes('CIN / NIN / ISI')?'🔴 ':'📋 ')+tags.join(' / '),'📍 '+(f[8].slice(0,5).toUpperCase()||'—')+' | '+(site||'—'),
        '🔖 '+f[0]+' | Priority: '+f[1],'🕒 '+(f[5]||'—')+' | Age: '+r.querySelector('.age-cell').textContent,
        '👷 '+team+' | '+(f[3]||'—'),'📝 '+note].join('\n');
      copyText(btn,text);
