@@ -1,0 +1,34 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job Follow-up · OSP BKK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:14px;background:#f0f7f2;color:#193d35;font:14px/1.5 Tahoma,Arial,sans-serif}main{max-width:1640px;margin:auto}header,.box{background:white;border:1px solid #dae8df;border-radius:14px;margin-bottom:14px;box-shadow:0 2px 7px #163c2910}header,.bar,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.bar{padding:14px 16px}header{background:linear-gradient(110deg,#fff,#edf9e5)}h1,h2{margin:0;font-size:18px}h1{font-size:25px;color:#095f49}small,.hint{font-size:12px;color:#536c61}.hint{padding:11px 16px;margin:0}.grow{flex:1 auto}button,input,.tab{font:inherit;color:inherit;background:white;border:1px solid #cfdfd5;border-radius:8px;padding:7px 12px}button,.tab{cursor:pointer;text-decoration:none;font-weight:bold}button:hover,.tab:hover{border-color:#188158}.on,.tab[aria-current]{color:white;background:#087356;border-color:#087356}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left}th,td{padding:10px 13px;border-bottom:1px solid #dfebe5}th{position:sticky;top:0;background:#104f40;color:white;font-size:13px;white-space:nowrap}tbody tr:nth-child(even){background:#f7faf9}tbody tr:hover{background:#edf9ee}.scroll{overflow:auto;border-radius:0 0 13px 13px;max-height:60vh}.summary{min-width:570px}.summary :is(td,th):not(:first-child){text-align:center;width:15%}.summary button{border:0;background:transparent;padding:4px 10px;color:#106746}.summary button:hover,.summary button.selected{background:#d2f3df;text-decoration:underline}.summary td:last-child{background:#e9f6f0}.summary td{padding:6px}.Critical{color:#b02c45}.Major{color:#ad570b}.Minor{color:#836600}.jobs{min-width:1050px;font-size:13px}.jobs td{vertical-align:top;overflow-wrap:anywhere}.jobs td:first-child{min-width:165px}.jobs td:nth-child(2){width:32%}.jobs td:last-child{width:23%;white-space:pre-line}.jobs small{display:block;margin-top:4px}.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:5px;color:#185e50;background:#e1f1e9;margin:4px 3px 0 0}#empty{text-align:center;padding:30px}dialog{width:min(650px,95%);border:0;border-radius:14px}textarea{width:100%;height:55vh;font:14px/1.55 Tahoma;margin:10px 0}input[type=checkbox]{accent-color:#087356}#q{max-width:100%}
+</style></head><body><main>
+<header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดต {{updated or '—'}} · อัปโหลดโดย {{uploader or '—'}}</small></div>
+<div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}&amp;sme={{wide|int}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
+<button onclick="location.reload()">รีเฟรช</button>{% include "_user_bar.html" %}</header>
+<div class="box"><div class="bar"><h2 class="grow">งานที่ต้องติดตาม</h2><label><input type="checkbox" {% if wide %}checked{% endif %} onchange="location.href='?network={{network}}&sme='+Number(this.checked)"> รวม SME และ Focus</label><button id="preview">ดูข้อความ</button><button id="copy" class="on" {% if not loaded %}disabled{% endif %}>Copy รายงาน</button></div>
+<div class="scroll"><table class="summary"><thead><tr><th>รายการ</th>{% for p in priorities %}<th>{{p}}</th>{% endfor %}<th>รวม</th></tr></thead><tbody>
+{% for label,nums in counts.items() %}<tr><td><button data-cat="{{label}}" data-pri="">{{label}}</button></td>{% for n in nums %}<td>{% if n %}<button data-cat="{{label}}" data-pri="{{priorities[loop.index0] if loop.index0<3 else ''}}">{{n}}</button>{% else %}–{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<p class="hint">Site Down / 3G Down (P1) และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · {{'EPL / SME / Focus' if wide else 'เฉพาะ EPL PACK+++'}} ทุก Priority · Copy รายงานครบทั้ง 3 หมวดตามเครือข่ายที่เลือก</p></div>
+<div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
+<div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th>Title / Site</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th></tr></thead><tbody>
+{% for f,site,wf,tags in rows %}<tr data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag">{{tag}}</span>{% endfor %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td></tr>{% endfor %}
+</tbody></table><div id="empty" {% if rows %}hidden{% endif %}>{{'ไม่พบงานตามเงื่อนไข' if loaded else 'ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ที่หน้า All Jobs'}}</div></div></div></main>
+<dialog id="message"><b>ข้อความรายงาน</b><textarea readonly id="report">{{report if loaded else 'ยังไม่มีข้อมูล All Jobs'}}</textarea><button onclick="this.closest('dialog').close()">ปิด</button></dialog>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id),rows=[...document.querySelectorAll('.jobs tbody tr')],buttons=document.querySelectorAll('[data-cat]');
+ let chosen=null;
+ function filter(){
+   const q=el('q').value.trim().toLowerCase(),{cat,pri}=chosen?.dataset||{};let n=0;
+   for(const r of rows){r.hidden=!!((cat&&!r.dataset.tags.split('|').includes(cat))||(pri&&r.dataset.level!==pri)||!r.textContent.toLowerCase().includes(q));if(!r.hidden)n++}
+   buttons.forEach(b=>b.classList.toggle('selected',b===chosen));el('empty').hidden=n>0;
+   el('result').textContent=[cat||'รายละเอียด',pri,n+' งาน'].filter(Boolean).join(' · ');
+ }
+ buttons.forEach(b=>b.onclick=()=>{chosen=chosen===b?null:b;filter()});
+ el('q').oninput=filter;el('clear').onclick=()=>{chosen=null;el('q').value='';filter()};
+ el('preview').onclick=()=>el('message').showModal();
+ el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('report').value);el('copy').textContent='คัดลอกแล้ว';setTimeout(()=>el('copy').textContent='Copy รายงาน',1800)}catch{el('message').showModal();el('report').select()}};
+})();
+</script></body></html>
