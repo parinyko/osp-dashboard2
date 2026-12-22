@@ -101,24 +101,208 @@ def logout_page():
     resp.delete_cookie(acc.SESSION_COOKIE)
     return resp
 
+_OSP_UI = r'''<style>
+html.ospMenu body{--ospWidth:292px;--rail:var(--ospWidth)!important;box-sizing:border-box;padding-left:var(--ospWidth)!important;min-width:0}
+html.ospMenu.ospSmall body{--ospWidth:62px}
+html.ospMenu :is(#dashboard-side,#teamNav,#openMenu,.ab-nav){display:none!important}
+html.ospHome body .shell{display:block;max-width:none}
+html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table{max-width:none!important;width:100%}
+@media(min-width:1331px){html.ospTeam.ospMenu body{grid-template-columns:minmax(0,1fr) clamp(184px,13vw,250px)!important;gap:12px}}
+#ospRail{--bg:#fff;--wash:#f6faf3;--ink:#365827;--icon:#56832b;--chip:#ebf5df;--border:#d9e5d6;position:fixed;inset:9px auto 9px 9px;z-index:1001;width:272px;max-width:calc(100vw - 18px);padding:10px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:15px;box-shadow:0 3px 14px #152d2310;font:600 14px/1.25 "IBM Plex Sans Thai",Tahoma,sans-serif;color:var(--ink);scrollbar-width:thin;text-align:left}
+#ospRail,#ospRail *{box-sizing:border-box}
+#ospRail .ospWfm{--wash:#edf7ff;--ink:#145784;--icon:#1872ae;--chip:#d8eeff;color:var(--ink)}
+:is(.night,.dark,[data-theme=dark],[data-theme=night],[data-team-theme=night]) #ospRail{--bg:#142d29;--wash:#203c34;--ink:#d6edcc;--icon:#b9df8e;--chip:#324f40;--border:#36534a}
+:is(.night,.dark,[data-theme=dark],[data-theme=night],[data-team-theme=night]) #ospRail .ospWfm{--wash:#163950;--ink:#d1eeff;--icon:#8dd1ff;--chip:#254764}
+#ospRail .ospHead{display:flex;align-items:center;justify-content:space-between;margin:0 3px 8px 9px;font-size:17px}
+#ospRail .ospHead a{color:inherit;text-decoration:none;font-weight:700}
+#ospRail #ospFold{width:32px;height:32px;padding:4px;background:transparent;color:inherit;border:0;font:22px/1 sans-serif;cursor:pointer}
+#ospRail .ospGroup{display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
+#ospRail .ospGroup a,#ospRail .ospGroup a>div{display:flex;align-items:center;gap:7px;min-width:0}
+#ospRail .ospGroup a{min-height:46px;padding:5px 6px;border:1px solid transparent;border-radius:9px;background:var(--wash);color:var(--ink);text-decoration:none;font:inherit}
+#ospRail .ospGroup a:is(:hover,[aria-current]){border-color:var(--icon);box-shadow:inset 3px 0 var(--icon)}
+#ospRail .ospGroup a:after{content:'›';margin-left:auto;color:var(--icon)}
+#ospRail .ospGroup a[target]:after{content:'↗'}
+#ospRail .ospIcon{display:grid;place-items:center;border-radius:9px;background:var(--chip);color:var(--icon);width:32px;height:32px;flex:none}
+#ospRail svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#ospRail .ospLabel{font:inherit;white-space:normal}
+#ospRail .ospWfmTitle{display:flex;align-items:center;gap:10px;border-left:5px solid currentColor;padding-left:9px;margin:15px 6px 9px;font-size:16px;font-weight:800}
+#ospRail .ospWfmTitle:after{content:'';height:1px;background:currentColor;opacity:.22;flex:1}
+#ospRail .osp-live{flex:none;width:auto;min-width:30px;padding:4px 6px}
+.ospSmall #ospRail{width:43px;height:44px;padding:5px;overflow:hidden}
+.ospSmall #ospRail .ospHead{margin:0}
+.ospSmall #ospRail :is(.ospHead a,.ospLinks){display:none}
+@media(max-width:1050px){html.ospMenu body{--ospWidth:60px}}
+@media print{ #ospRail{display:none}html.ospMenu body{padding-left:0!important}}
+</style>
+<aside id="ospRail" aria-label="เมนูหลัก">
+<div class="ospHead"><a href="/" title="กลับหน้าแรก"><svg style="vertical-align:middle;margin-right:6px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11L12 3l9 8v10h-6v-7H9v7H3Z"/></svg>เมนูหลัก</a><button type="button" id="ospFold" aria-controls="ospLinks">☰</button></div>
+<div class="ospLinks" id="ospLinks"><div class="ospGroup">
+<a class="ospCard" href="/dashboard" title="Status Team AIS — สถานะทีม จำนวนงาน และข้อมูลติดต่อ"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="ospLabel">Status Team AIS</div></div></a>
+<a class="ospCard" href="/status_team_3bb" title="Status Team 3BB — ทีมและงาน 3BB"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="ospLabel">Status Team 3BB</div></div></a>
+<a class="ospCard" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="ospLabel">Job Monitor</div></div></a>
+<a class="ospCard" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="ospLabel">All Jobs</div></div></a>
+<a class="ospCard" href="/map" title="Job Map — แผนที่งานและสถานะรายโซน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="ospLabel">Job Map</div></div></a>
+<a class="ospCard" href="/resource_monitor" title="Resource Monitor — ตรวจสอบงานและทีมรายช่วงเวลา"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="ospLabel">Resource Monitor</div></div></a>
+<a class="ospCard" href="/daily_osp_remain" title="Daily Job OSP Remain — สรุปแนวโน้มงานค้างรายวัน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="ospLabel">Daily Job OSP Remain</div></div></a>
+<a class="ospCard" href="/team_done" title="Team Done — งานที่ปิดแล้วแยกตามทีมและบริษัท"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg></div><div class="ospLabel">Team Done</div></div></a>
+{% if monthly_report_url %}<a class="ospCard" href="{{ monthly_report_url }}" title="Monthly Report — รายงานผลการทำงานรายเดือน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="ospLabel">Monthly Report</div></div></a>{% endif %}
+<a class="ospCard" href="/job_history" title="Job History — ค้นหาประวัติการซ่อม"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="ospLabel">Job History</div></div></a>
+</div><div class="ospWfm"><div class="ospWfmTitle">WFM</div><div class="ospGroup">
+<a class="ospCard" href="/job_remain_all" title="Job Remain All — สรุปงานค้าง งานเข้า และงานที่ปิดตามกลุ่มและ Priority"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8h3v8zM11 20V3h3v17zM18 20V8h3v12z"/></svg></div><div class="ospLabel">Job Remain All</div></div></a>
+<a class="ospCard" href="/shift_transfer" title="Shift Transfer — ส่งมอบงานกะ AM / PM และติดตาม Critical SLA"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20l-5-5M22 17H2l5 5"/></svg></div><div class="ospLabel">Shift Transfer</div></div></a>
+<a class="ospCard" href="/job_done" target="_blank" rel="noopener noreferrer" aria-label="Job Done Dashboard (เปิดในแท็บใหม่)" title="Job Done Dashboard — วิเคราะห์งานที่ปิดแล้วและแนวทางปรับปรุง"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 3 3 6-7M16 6h5v5"/></svg></div><div class="ospLabel">Job Done Dashboard</div></div></a>
+<a class="ospCard" href="https://osp-waive-ai.onrender.com/" target="_blank" rel="noopener noreferrer" aria-label="OSP Waive AI (เปิดในแท็บใหม่)" title="OSP Waive AI — ตรวจสอบและวิเคราะห์การ Waive งาน OSP"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7l-5-5v5h5M8 14l3 3 5-6"/></svg></div><div class="ospLabel">OSP Waive AI</div></div></a>
+<a class="ospCard" href="/site_to_site" target="_blank" rel="noopener noreferrer" aria-label="Site to Site (เปิดในแท็บใหม่)" title="Site to Site — ค้นหาพิกัดและดูเส้นทางระหว่างไซต์ A และ B"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg></div><div class="ospLabel">Site to Site</div></div></a>
+</div></div></div></aside>
+<script>
+(()=>{
+ const root=document.documentElement,rail=document.getElementById('ospRail'),btn=document.getElementById('ospFold'),small=matchMedia('(max-width:1050px)');
+ document.body.append(rail);
+ root.classList.add('ospMenu');
+ root.classList.toggle('ospTeam',!!document.getElementById('teamNav'));
+ root.classList.toggle('ospHome',location.pathname==='/');
+ for(const a of rail.querySelectorAll('.ospCard'))if(a.origin===location.origin&&a.pathname===location.pathname)a.setAttribute('aria-current','page');
+ function fold(value){
+   root.classList.toggle('ospSmall',value);
+   btn.setAttribute('aria-expanded',String(!value));
+   btn.title=value?'แสดงเมนู':'ซ่อนเมนู';
+   btn.setAttribute('aria-label',btn.title);
+   requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
+ }
+ function init(){let v=small.matches;try{if(!v)v=localStorage.getItem('osp.home.compact')==='1'}catch{}fold(v)}
+ btn.onclick=()=>{const v=!root.classList.contains('ospSmall');fold(v);try{if(!small.matches)localStorage.setItem('osp.home.compact',v?'1':'0')}catch{}};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.contains(document.activeElement)){fold(true);btn.focus()}});
+ document.addEventListener('click',e=>{if(small.matches&&!rail.contains(e.target)&&!root.classList.contains('ospSmall')&&!e.target.closest('#ospViewers'))fold(true)});
+ small.addEventListener('change',init);init();
+})();
+</script>
+<style>
+.osp-live-link{display:flex;align-items:center;gap:4px;min-width:0}
+.osp-live-link>a{flex:1;min-width:0}
+button.osp-live{display:inline-flex;align-items:center;gap:4px;background:#dcfce7;color:#075e43;border:1px solid #9cdfbd;cursor:pointer;border-radius:20px;padding:3px 7px;font:600 12px/1.4 system-ui;white-space:nowrap}
+button.osp-live:before{content:"";background:#059669;width:7px;height:7px;border-radius:50%}
+#ospViewers{margin:auto;width:min(420px,90vw);max-height:75vh;border:none;border-radius:16px;padding:18px;background:#fff;color:#163d32;font:14px/1.6 system-ui;box-shadow:0 15px 60px #001d1740}
+#ospViewers::backdrop{background:#06282166}
+#ospViewers button{float:right;border:none;border-radius:8px;color:#145844;background:#eaf7ef;padding:5px 12px;cursor:pointer}
+#ospViewers section>div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #dae8e0;padding:10px 0;overflow-wrap:anywhere}
+#ospViewers small{white-space:nowrap;color:#45685f}
+@media print{button.osp-live,#ospViewers{display:none}}
+</style>
+<script id="ospLiveScript">
+(()=>{
+function start(){
+ const routes={"/dashboard": "ais", "/status_team_3bb": "3bb", "/job_monitor": "monitor", "/all_jobs": "all", "/map": "map", "/resource_monitor": "resource", "/daily_osp_remain": "daily", "/team_done": "team", "/job_history": "history", "/job_remain_all": "remain", "/shift_transfer": "shift", "/job_done": "done", "/site_to_site": "site", "/job_3bb": "monitor"};
+ const labels={"ais": "Status Team AIS", "3bb": "Status Team 3BB", "monitor": "Job Monitor", "all": "All Jobs", "map": "Job Map", "resource": "Resource Monitor", "daily": "Daily Job OSP Remain", "team": "Team Done", "history": "Job History", "remain": "Job Remain All", "shift": "Shift Transfer", "done": "Job Done Dashboard", "site": "Site to Site", "monthly": "Monthly Report", "waive": "OSP Waive AI"};
+ const monthly={{ monthly_report_url|default('')|tojson }};
+ const tabs=new Map();
+ function external(a,key){
+   a.addEventListener('click',e=>{
+     if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+     const w=window.open('about:blank','_blank');
+     if(!w)return;
+     e.preventDefault();
+     w.opener=null;
+     w.document.head.innerHTML='<meta name="referrer" content="no-referrer">';
+     w.location.replace(a.href);
+     tabs.set(w,key);refresh();
+   });
+ }
+ const page=routes[location.pathname]||'', home=location.pathname==='/';
+ const buttons=[], dialog=document.createElement('dialog');
+ dialog.id='ospViewers';
+ dialog.innerHTML='<button type="button">ปิด</button><strong></strong><p>ผู้ที่กำลังดูหน้านี้</p><section></section>';
+ document.body.append(dialog);
+ const list=dialog.querySelector('section');
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ let show='',seq=0;
+ dialog.onclose=()=>{show='';list.replaceChildren()};
+ function badge(key,top){
+   const b=document.createElement('button');
+   b.type='button';b.className='osp-live';b.textContent='–';
+   b.title=(['monthly','waive'].includes(key)?'ผู้เปิดแท็บผ่าน Dashboard · ':'ดูผู้ชม ')+labels[key];buttons.push({b,key,top});
+   b.onclick=()=>{
+     show=key;dialog.querySelector('p').textContent=['monthly','waive'].includes(key)?'ผู้เปิดแท็บผ่าน Dashboard · ค่าประมาณ อาจค้างได้ 2 นาที':'ผู้ที่กำลังดูหน้านี้';dialog.querySelector('strong').textContent=labels[key];
+     list.textContent='กำลังโหลด…';dialog.showModal();refresh();
+   };
+   return b;
+ }
+ if(page||home){
+   document.querySelectorAll('#ospRail .ospCard').forEach(a=>{
+     const key=a.hostname==='osp-waive-ai.onrender.com'?'waive':monthly&&a.href===new URL(monthly,location.href).href?'monthly':a.origin===location.origin?routes[a.pathname]:null;
+     if(!key)return;
+     if(['monthly','waive'].includes(key))external(a,key);
+     const wrap=document.createElement('div');wrap.className='osp-live-link';
+     a.before(wrap);wrap.append(a,badge(key,false));
+   });
+   if(page)document.getElementById('ospAcctBtn')?.closest('.osp-acct')?.before(badge(page,true));
+ }
+ async function refresh(){
+   for(const w of tabs.keys())if(w.closed)tabs.delete(w);
+   if(document.hidden&&!tabs.size)return;
+   const id=++seq,active=!document.hidden&&document.hasFocus();
+   try{
+     const res=await fetch('/api/online-viewers',{method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({page:active?page:'',home:active&&home,show,tabs:[...new Set(tabs.values())]}),cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(id!==seq)return;
+     if(res.status===401){location.replace('/login?expired=1&next='+encodeURIComponent(location.pathname+location.search));return}
+     if(!res.ok)throw Error();
+     const data=await res.json();if(id!==seq)return;
+     for(const {b,key,top} of buttons){
+       b.textContent=data.counts[key]+(top?' คน':'');
+       b.setAttribute('aria-label',b.title+' '+data.counts[key]+' คน');
+     }
+     if(!show||!dialog.open)return;
+     list.replaceChildren();
+     if(!data.viewers.length)list.textContent='ยังไม่มีผู้ชม';
+     for(const v of data.viewers){
+       const row=document.createElement('div'),t=document.createElement('small');
+       row.textContent=v.name+' · '+v.company;
+       t.textContent=v.seconds<60?'ไม่ถึง 1 นาที':Math.floor(v.seconds/60)+' นาที';
+       row.append(t);list.append(row);
+     }
+   }catch(e){
+     if(id!==seq)return;
+     for(const {b} of buttons)b.textContent='–';
+     if(show)list.textContent='โหลดรายชื่อไม่ได้ กำลังรอลองใหม่';
+   }
+ }
+ window.addEventListener('focus',refresh);
+ document.addEventListener('visibilitychange',refresh);
+ setInterval(refresh,15000);refresh();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+'''
+
+_OSP_PATHS = frozenset(("/", "/dashboard", "/status_team_3bb", "/job_monitor", "/job_3bb",
+    "/all_jobs", "/map", "/resource_monitor", "/daily_osp_remain", "/team_done", "/job_history",
+    "/job_remain_all", "/shift_transfer", "/job_done", "/site_to_site"))
+
 @app.after_request
 def inject_viewer_script(response):
-    if (request.path in ('/', '/dashboard', '/status_team_3bb', '/job_monitor', '/all_jobs', '/map', '/resource_monitor', '/daily_osp_remain', '/team_done', '/job_history', '/job_remain_all', '/shift_transfer', '/job_done', '/site_to_site', '/job_3bb') and getattr(g,"user",None)
-            and response.status_code == 200 and response.mimetype == "text/html"
-            and not response.direct_passthrough):
-        html = response.get_data(as_text=True)
-        if request.args.get("preview") and request.path in ("/job_remain_all", "/shift_transfer"):
+    try:
+        if (request.path not in _OSP_PATHS or not getattr(g,"user",None)
+                or response.status_code != 200 or response.mimetype != "text/html"
+                or response.direct_passthrough or request.method=="HEAD"
+                or os.environ.get("OSP_DISABLE_SHARED_MENU")=="1"):
             return response
-        network = request.args.get("network")
-        if network not in ("ais","3bb","all"):
-            network = "3bb" if request.path in ("/status_team_3bb","/job_3bb") else "all" if request.path=="/all_jobs" else "ais"
+        if request.args.get("preview") and request.path in ("/job_remain_all","/shift_transfer"):
+            return response
+        html = response.get_data(as_text=True)
         pos = html.lower().rfind("</body>")
         if pos < 0:
             pos = len(html)
-        extra = render_template("_osp_menu.html",network=network)
-        if 'id="ospLiveScript"' not in html:
-            extra += render_template("_online.html")
+        network = request.args.get("network")
+        if network not in ("ais","3bb","all"):
+            network = "3bb" if request.path in ("/status_team_3bb","/job_3bb") else "all" if request.path=="/all_jobs" else "ais"
+        ui = _OSP_UI
+        if 'id="ospLiveScript"' in html:
+            ui = ui.split('<style>\n.osp-live-link',1)[0]
+        extra = app.jinja_env.from_string(ui).render(network=network,monthly_report_url=MONTHLY_REPORT_URL)
         response.set_data(html[:pos] + extra + html[pos:])
+    except Exception:
+        app.logger.exception("Shared menu skipped for %s", request.path)
     return response
 
 @app.route("/api/online-viewers", methods=["POST"])
