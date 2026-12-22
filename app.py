@@ -2434,7 +2434,9 @@ FOLLOW_SITES = {'CIN': {'AFSSP': '11',
          'ZONE TWA': '51 site'}}
 EDS_LABEL = "EDS Highly Important"
 WATCH_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
-FOLLOW_LABELS = (CIN_LABEL, NIN_LABEL, *WATCH_LABELS, EDS_LABEL)
+FOLLOW_NAMES = {CIN_LABEL:"CIN", NIN_LABEL:"NIN", WATCH_LABELS[0]:"Site Down (P1)",
+                EDS_LABEL:"EDS High", WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
+FOLLOW_LABELS = tuple(FOLLOW_NAMES)
 
 def follow_site_refs(title):
     text = title.upper().replace("_"," ")
@@ -2497,7 +2499,7 @@ def follow_data(frame, include_sme):
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
                   get("Zone"),get("District Name"),title,get("Reason & Remark"),refs]
         name,wf = get("Site Name"),get("Reason by WF")
-        rows.append((fields,name,wf,labels))
+        rows.append((fields,name,wf,[FOLLOW_NAMES[k] for k in FOLLOW_LABELS if k in labels]))
         for label in labels:
             counts[label][JR_PRI.index(pri)] += 1
             counts[label][3] += 1
@@ -2505,7 +2507,7 @@ def follow_data(frame, include_sme):
             data["site_names"][label].append(name)
             data["wf_reasons"][label].append(wf)
     rows.sort(key=lambda x:JR_PRI.index(x[0][1]))
-    return rows,counts,data
+    return rows,{FOLLOW_NAMES[k]:counts[k] for k in FOLLOW_LABELS},data
 
 @app.route("/job_follow_up")
 def job_follow_up():
@@ -2536,11 +2538,9 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
     bar="━"*28
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
     if follow:
-        rules=rules[:3]+[(EDS_LABEL,"🟡",EDS_LABEL,"ไม่มีงาน "+EDS_LABEL)]
         output[0]="📋 OSP BKK | Job Follow-up"
-        if include_sme:
-            rules[2]=(WATCH_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
-        rules = [(k,"🔴",k,"ไม่มีงาน "+k) for k in (CIN_LABEL,NIN_LABEL)] + rules
+        rules=[(k,icon,FOLLOW_NAMES[k],"ไม่มีงาน "+FOLLOW_NAMES[k])
+               for k,icon in zip(FOLLOW_LABELS,("🔴","🔴","🔴","🟡","🟠","🟣"))]
     for label,icon,heading,empty in rules:
         jobs=[]
         names=data.get("site_names",{}).get(label,[])
