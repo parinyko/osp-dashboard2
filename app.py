@@ -2438,11 +2438,18 @@ FOLLOW_NAMES = {CIN_LABEL:"CIN", NIN_LABEL:"NIN", WATCH_LABELS[0]:"Site Down (P1
                 EDS_LABEL:"EDS High", WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
 FOLLOW_LABELS = tuple(FOLLOW_NAMES)
 
+def follow_signal(title):
+    text = " ".join(title.upper().replace("_"," ").replace("-"," ").split())
+    if re.search(r"(?<![A-Z0-9])(?:SITE|3G) DOWN(?![A-Z0-9])", text):
+        return "red"
+    if re.search(r"(?<![A-Z0-9])AC FAIL (?:AND|&) BATT(?:ERY)? DISCHARGE(?![A-Z0-9])", text):
+        return "orange"
+    return ""
+
 def follow_site_refs(title):
-    text = title.upper().replace("_"," ")
-    if not re.search(r"(?<![A-Z0-9])(?:SITE|3G)[ -]+DOWN(?![A-Z0-9])", text):
+    if not follow_signal(title):
         return {}
-    text = " ".join(text.split())
+    text = " ".join(title.upper().replace("_"," ").split())
     tokens = set(re.findall(r"[A-Z0-9]+", text))
     result = {}
     for kind, sites in FOLLOW_SITES.items():
@@ -2475,6 +2482,7 @@ def report_match(label, priority, title, include_sme=False):
 
 def follow_data(frame):
     data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
+    data["signals"] = {}
     rows = []
     counts = {l:[0,0,0,0] for l in FOLLOW_LABELS}
     for r in frame.fillna("").to_dict("records"):
@@ -2488,8 +2496,13 @@ def follow_data(frame):
         dw,site,pack,_ = watch_matches(title.upper())
         labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme=True)]
         refs = follow_site_refs(title)
+        signals = {kind:follow_signal(title) for kind in refs}
         if follow_cin(title):
+            signals[CIN_LABEL] = "red"
             refs.setdefault(CIN_LABEL,"Effect EDS LM ≥ 10 Link")
+        for kind,signal in signals.items():
+            if data["signals"].get(kind) != "red":
+                data["signals"][kind] = signal
         if refs:
             labels = [k for k in (CIN_LABEL,NIN_LABEL) if k in refs] + labels
         elif follow_eds(get("Sub System"),title):
@@ -2497,7 +2510,7 @@ def follow_data(frame):
         if not labels:
             continue
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
-                  get("Zone"),get("District Name"),title,get("Reason & Remark"),refs]
+                  get("Zone"),get("District Name"),title,get("Reason & Remark"),refs,signals]
         name,wf = get("Site Name"),get("Reason by WF")
         rows.append((fields,name,wf,[FOLLOW_NAMES[k] for k in FOLLOW_LABELS if k in labels]))
         for label in labels:
@@ -2521,7 +2534,7 @@ def job_follow_up():
     stamp = now_local().astimezone(TZ).strftime("%d/%m/%Y %H:%M:%S")
     report = st_line_report(data,stamp,follow=True)
     report = report.replace("Job Follow-up","Job Follow-up · "+{"all":"ทุกเครือข่าย","ais":"AIS","3bb":"3BB"}[net],1)
-    response = make_response(render_template("job_follow_up.html",rows=rows,counts=counts,report=report,network=net,
+    response = make_response(render_template("job_follow_up.html",rows=rows,counts=counts,report=report,network=net,signals=data["signals"],
         updated=updated,uploader=uploader,loaded=bool(ORIGINAL_DATA),priorities=JR_PRI))
     response.headers["Cache-Control"]="private, no-store"
     return response
@@ -2541,6 +2554,8 @@ def st_line_report(data,stamp,follow=False):
         rules=[(k,icon,FOLLOW_NAMES[k],"ไม่มีงาน "+FOLLOW_NAMES[k])
                for k,icon in zip(FOLLOW_LABELS,("🔴","🔴","🔴","🟡","🟠","🟣"))]
     for label,icon,heading,empty in rules:
+        if follow and data.get("signals",{}).get(label)=="orange":
+            icon="🟠"
         jobs=[]
         names=data.get("site_names",{}).get(label,[])
         reasons=data.get("wf_reasons",{}).get(label,[])
@@ -2553,6 +2568,8 @@ def st_line_report(data,stamp,follow=False):
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
             team=re.sub(r"^team(?:\s+|$)", "", clean_text(team), flags=re.I) or "—"
             if follow and len(row)>10 and label in row[10]:
+                if len(row)>11 and row[11].get(label)=="orange":
+                    note="🟠 AC FAIL and BATT DISCHARGE · เฝ้าระวัง\n"+note
                 note += "\nImpact อ้างอิง · "+row[10][label]
             jobs.append("\n".join(["📍 "+(title[:5].upper() or "—")+" | "+(site or "—"),
                                   "🔖 "+job.strip()+" | Priority: "+(clean_text(priority) or "—"),"👷 "+team,"📝 "+note]))
