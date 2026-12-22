@@ -141,6 +141,7 @@ html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table
 <a class="ospCard" href="/status_team_3bb" title="Status Team 3BB — ทีมและงาน 3BB"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="ospLabel">Status Team 3BB</div></div></a>
 <a class="ospCard" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="ospLabel">Job Monitor</div></div></a>
 <a class="ospCard" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="ospLabel">All Jobs</div></div></a>
+<a class="ospCard" href="/job_follow_up?network={{ network }}" title="Job Follow-up"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h14l-3 5 3 5H5"/></svg></div><div class="ospLabel">Job Follow-up</div></div></a>
 <a class="ospCard" href="/map" title="Job Map — แผนที่งานและสถานะรายโซน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="ospLabel">Job Map</div></div></a>
 <a class="ospCard" href="/resource_monitor" title="Resource Monitor — ตรวจสอบงานและทีมรายช่วงเวลา"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="ospLabel">Resource Monitor</div></div></a>
 <a class="ospCard" href="/daily_osp_remain" title="Daily Job OSP Remain — สรุปแนวโน้มงานค้างรายวัน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="ospLabel">Daily Job OSP Remain</div></div></a>
@@ -191,8 +192,8 @@ button.osp-live:before{content:"";background:#059669;width:7px;height:7px;border
 <script id="ospLiveScript">
 (()=>{
 function start(){
- const routes={"/dashboard": "ais", "/status_team_3bb": "3bb", "/job_monitor": "monitor", "/all_jobs": "all", "/map": "map", "/resource_monitor": "resource", "/daily_osp_remain": "daily", "/team_done": "team", "/job_history": "history", "/job_remain_all": "remain", "/shift_transfer": "shift", "/job_done": "done", "/site_to_site": "site", "/job_3bb": "monitor"};
- const labels={"ais": "Status Team AIS", "3bb": "Status Team 3BB", "monitor": "Job Monitor", "all": "All Jobs", "map": "Job Map", "resource": "Resource Monitor", "daily": "Daily Job OSP Remain", "team": "Team Done", "history": "Job History", "remain": "Job Remain All", "shift": "Shift Transfer", "done": "Job Done Dashboard", "site": "Site to Site", "monthly": "Monthly Report", "waive": "OSP Waive AI"};
+ const routes={"/job_follow_up":"follow","/dashboard": "ais", "/status_team_3bb": "3bb", "/job_monitor": "monitor", "/all_jobs": "all", "/map": "map", "/resource_monitor": "resource", "/daily_osp_remain": "daily", "/team_done": "team", "/job_history": "history", "/job_remain_all": "remain", "/shift_transfer": "shift", "/job_done": "done", "/site_to_site": "site", "/job_3bb": "monitor"};
+ const labels={"follow":"Job Follow-up","ais": "Status Team AIS", "3bb": "Status Team 3BB", "monitor": "Job Monitor", "all": "All Jobs", "map": "Job Map", "resource": "Resource Monitor", "daily": "Daily Job OSP Remain", "team": "Team Done", "history": "Job History", "remain": "Job Remain All", "shift": "Shift Transfer", "done": "Job Done Dashboard", "site": "Site to Site", "monthly": "Monthly Report", "waive": "OSP Waive AI"};
  const monthly={{ monthly_report_url|default('')|tojson }};
  const tabs=new Map();
  function external(a,key){
@@ -275,7 +276,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 '''
 
-_OSP_PATHS = frozenset(("/", "/dashboard", "/status_team_3bb", "/job_monitor", "/job_3bb",
+_OSP_PATHS = frozenset(("/job_follow_up","/", "/dashboard", "/status_team_3bb", "/job_monitor", "/job_3bb",
     "/all_jobs", "/map", "/resource_monitor", "/daily_osp_remain", "/team_done", "/job_history",
     "/job_remain_all", "/shift_transfer", "/job_done", "/site_to_site"))
 
@@ -295,7 +296,7 @@ def inject_viewer_script(response):
             pos = len(html)
         network = request.args.get("network")
         if network not in ("ais","3bb","all"):
-            network = "3bb" if request.path in ("/status_team_3bb","/job_3bb") else "all" if request.path=="/all_jobs" else "ais"
+            network = "3bb" if request.path in ("/status_team_3bb","/job_3bb") else "all" if request.path in ("/all_jobs","/job_follow_up") else "ais"
         ui = _OSP_UI
         if 'id="ospLiveScript"' in html:
             ui = ui.split('<style>\n.osp-live-link',1)[0]
@@ -2202,6 +2203,12 @@ def st_dates(values):
         result.loc[missing]=pd.to_datetime(raw[missing],format=fmt,errors="coerce")
     return result
 
+def watch_matches(title):
+    return ("DWDM" in title,
+                 ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
+                 any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
+                 title[:5] in ST_EVENTS)
+
 def st_build(a,b,stamp,leads):
     needed=[k for frame,keys in ((a,("Sub System","Create Time","Zone")),(b,("Report Date","Network Group","Problem Service"))) for k in keys if k not in frame]
     if needed:
@@ -2243,10 +2250,7 @@ def st_build(a,b,stamp,leads):
         if sub.casefold()=="radio-osp" and re.search(LAMP_TITLE_PATTERN,title):
             sub="Lamp Site"
         add(subs,sub)
-        matches=("DWDM" in title,
-                 ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
-                 any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
-                 title[:5] in ST_EVENTS)
+        matches=watch_matches(title)
         fields=[r["Job ID"],pri,sub,r["Status"],r.get("Assign to",""),r["Create Time"],r["Zone"],
                 r.get("District Name",""),r["Job Title"],r.get("Reason & Remark","").strip()]
         labels=[label for label,match in zip(flags,matches) if match]
@@ -2298,7 +2302,63 @@ def st_build(a,b,stamp,leads):
                                   "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
 
-def st_line_report(data,stamp):
+FOLLOW_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
+
+def report_match(label, priority, title, include_sme=False):
+    if label == FOLLOW_LABELS[2]:
+        return "[EPL PACK+++]" in title.upper() or (include_sme and any(tag in title.upper() for tag in ("[SME PACK]", "[FOCUS AREA]")))
+    if label in FOLLOW_LABELS[:2]:
+        return priority == "Critical" and (label != "DWDM" or not re.search(r"high[\s_-]*loss", title, re.I))
+    return True
+
+def follow_data(frame, include_sme):
+    data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
+    rows = []
+    counts = {l:[0,0,0,0] for l in FOLLOW_LABELS}
+    for r in frame.fillna("").to_dict("records"):
+        def get(*keys):
+            return next((clean_text(r.get(k)) for k in keys if clean_text(r.get(k))), "")
+        job = get("Job ID","JobID","JB ID")
+        pri = get("Priority").capitalize()
+        if not job or pri not in JR_PRI:
+            continue
+        title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
+        dw,site,pack,_ = watch_matches(title.upper())
+        labels = [l for l,flag in zip(FOLLOW_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
+        if not labels:
+            continue
+        fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
+                  get("Zone"),get("District Name"),title,get("Reason & Remark")]
+        name,wf = get("Site Name"),get("Reason by WF")
+        rows.append((fields,name,wf,labels))
+        for label in labels:
+            counts[label][JR_PRI.index(pri)] += 1
+            counts[label][3] += 1
+            data["details"][label].append(fields)
+            data["site_names"][label].append(name)
+            data["wf_reasons"][label].append(wf)
+    rows.sort(key=lambda x:JR_PRI.index(x[0][1]))
+    return rows,counts,data
+
+@app.route("/job_follow_up")
+def job_follow_up():
+    if not ORIGINAL_DATA:
+        load_latest_excel_into_memory()
+    net = all_jobs_network()
+    wide = request.args.get("sme") == "1"
+    with DATA_LOCK:
+        frame = all_jobs_frame(net)
+        updated, uploader = LAST_UPDATE, LAST_UPLOADER
+    rows,counts,data = follow_data(frame,wide)
+    stamp = now_local().astimezone(TZ).strftime("%d/%m/%Y %H:%M:%S")
+    report = st_line_report(data,stamp,follow=True,include_sme=wide)
+    report = report.replace("Job Follow-up","Job Follow-up · "+{"all":"ทุกเครือข่าย","ais":"AIS","3bb":"3BB"}[net],1)
+    response = make_response(render_template("job_follow_up.html",rows=rows,counts=counts,report=report,network=net,
+        updated=updated,uploader=uploader,wide=wide,loaded=bool(ORIGINAL_DATA),priorities=JR_PRI))
+    response.headers["Cache-Control"]="private, no-store"
+    return response
+
+def st_line_report(data,stamp,follow=False,include_sme=False):
     rules=[
         ("Site Down / 3G Down (P1)","🔴","SITE P1 DOWN","ไม่มี Site P1 Down"),
         ("DWDM","🟠","DWDM LOS","ไม่มี DWDM LOS"),
@@ -2308,6 +2368,11 @@ def st_line_report(data,stamp):
               "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
     bar="━"*28
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
+    if follow:
+        rules=rules[:3]
+        output[0]="📋 OSP BKK | Job Follow-up"
+        if include_sme:
+            rules[2]=(FOLLOW_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
     for label,icon,heading,empty in rules:
         jobs=[]
         names=data.get("site_names",{}).get(label,[])
@@ -2315,10 +2380,7 @@ def st_line_report(data,stamp):
         for i,row in enumerate(data.get("details",{}).get(label,[])):
             job,priority,_,status,team=row[:5]
             title=clean_text(row[8])
-            if label=="EPL / SME / Focus":
-                if "[EPL PACK+++]" not in title.upper():continue
-            elif label in ("Site Down / 3G Down (P1)","DWDM") and priority!="Critical":continue
-            if label=="DWDM" and re.search(r"high[\s_-]*loss",title,re.I):continue
+            if not report_match(label,priority,title,include_sme):continue
             site=names[i] if i<len(names) else ""
             wf=reasons[i] if i<len(reasons) else ""
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"

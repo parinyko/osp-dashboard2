@@ -278,7 +278,7 @@ def backup(dest):
     finally:
         src.close()
 
-VIEW_PAGES = ('ais', '3bb', 'monitor', 'all', 'map', 'resource', 'daily', 'team', 'history', 'remain', 'shift', 'done', 'site', 'monthly', 'waive')
+VIEW_PAGES = ('follow','ais', '3bb', 'monitor', 'all', 'map', 'resource', 'daily', 'team', 'history', 'remain', 'shift', 'done', 'site', 'monthly', 'waive')
 
 
 def viewer_snapshot(token, page="", show="", home=False, tabs=()):
