@@ -1,0 +1,84 @@
+<style>
+.osp-del{font:inherit;font-size:12px;color:#a51b36;background:#fff5f6;border:1px solid #efc4cd;border-radius:7px;cursor:pointer;padding:5px 9px;white-space:nowrap}
+.osp-del:hover{color:white;background:#ae1b38}
+#ospDeleteTools{position:fixed;bottom:14px;right:16px;z-index:90;border:1px solid #e3e8df;background:white;color:#263e30;padding:10px;border-radius:12px;box-shadow:0 3px 16px #132e181a;font-size:13px}
+#ospDeleteTools summary{cursor:pointer}
+#ospDeleteTools select{display:block;max-width:65vw;padding:7px;margin:8px 0}
+</style>
+<script>
+(()=>{
+async function init(){
+ const response=await fetch('/admin/api/state',{cache:'no-store'});
+ if(!response.ok)return;
+ let {users,companies,me}=await response.json();
+ const tools=document.createElement('details');
+ tools.id='ospDeleteTools';
+ tools.innerHTML='<summary>ลบผู้ใช้ / บริษัท</summary>';
+ document.body.append(tools);
+ let pending=false;
+ async function remove(item,company){
+   if(pending||!item)return;
+   const name=company?item.name:item.username;
+   if(company&&item.users){alert('ยังมีผู้ใช้ '+item.users+' คน กรุณาย้ายผู้ใช้ทั้งหมดก่อนลบบริษัท');return}
+   const msg=company?'ลบบริษัท':'ลบบัญชีผู้ใช้';
+   if(!confirm(msg+' “'+name+'” ถาวรใช่ไหม?\n'+(company?'':'ผู้ใช้จะออกจากระบบทุกเครื่องทันที\n')+'ไม่สามารถย้อนกลับได้'))return;
+   pending=true;
+   try{
+     const res=await fetch('/admin/api/delete_'+(company?'company':'user'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,confirm:name})});
+     const data=await res.json();
+     if(!res.ok||!data.success)throw Error(data.message||'ลบไม่สำเร็จ');
+     location.reload();
+   }catch(e){alert(e.message);pending=false}
+ }
+ function button(label,fn){
+   const b=document.createElement('button');b.type='button';b.textContent=label;b.className='osp-del';
+   b.onclick=e=>{e.stopPropagation();fn()};return b;
+ }
+ function populate(){
+   tools.querySelectorAll('select,button').forEach(e=>e.remove());
+   for(const company of [false,true]){
+     const sel=document.createElement('select'),items=company?companies:users.filter(u=>u.id!==me.id);
+     sel.add(new Option(company?'เลือกบริษัท':'เลือกผู้ใช้',''));
+     for(const i of items)sel.add(new Option(company?i.name+' · '+i.users+' คน':i.username+' · '+i.display_name,i.id));
+     tools.append(sel,button(company?'ลบบริษัท':'ลบผู้ใช้',()=>remove(items.find(i=>String(i.id)===sel.value),company)));
+   }
+ }
+ populate();
+ function attach(){
+   for(const b of document.querySelectorAll('button:not(.osp-del)')){
+     const label=b.textContent.replace(/\s+/g,'');
+     const company=['ปิด','เปิด','ปิดบริษัท','เปิดบริษัท'].includes(label);
+     if(!company&&!['ปิดบัญชี','เปิดบัญชี','รีเซ็ตรหัส','ปลดเครื่อง'].includes(label))continue;
+     let row=b.parentElement;
+     for(let n=0;row&&n<5&&row!==document.body;n++,row=row.parentElement){
+       const node=company?row:(row.closest('tr')?.cells[0]||row);
+       const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+       let first='';
+       while(walker.nextNode()&&!first)first=walker.currentNode.textContent.trim();
+       const item=(company?companies:users).find(i=>company?
+         first===i.name||first.startsWith(i.name+' · '):first===i.username);
+       if(!company&&!row.closest('tr')&&!row.closest('[role=row]'))break;
+       if(!item)continue;
+       if(!company&&item.id===me.id)break;
+       const host=b.closest('td')||b.parentElement;
+       if(!host.querySelector('.osp-del')){
+         const del=button(company?'ลบบริษัท':'ลบผู้ใช้',()=>remove(item,company));
+         del.title='ลบ '+(item.name||item.username);
+         b.after(del);
+       }
+       break;
+     }
+   }
+ }
+ attach();
+ tools.ontoggle=async()=>{
+   if(!tools.open)return;
+   const r=await fetch('/admin/api/state',{cache:'no-store'});
+   if(r.ok){({users,companies,me}=await r.json());populate()}
+ };
+ const observer=new MutationObserver(attach);
+ observer.observe(document.body,{childList:true,subtree:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
