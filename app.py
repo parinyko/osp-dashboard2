@@ -993,7 +993,8 @@ def home_unavailable_reason(network, zone, remark, now):
     if re.search(r"ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย|(?:^|\s)ลา(?:$|\s|ป่วย|กิจ|พัก)",text):
         return "missing"
     local = zone.casefold() in ("dmp","origin")
-    night = not local and bool(re.search(r"(?<![a-z0-9_])night(?![a-z0-9_])|on[ -]?call",text,re.I))
+    full_day = zone.strip().upper() in ("EDS BKK", "SCT")
+    night = not full_day and not local and bool(re.search(r"(?<![a-z0-9_])night(?![a-z0-9_])|on[ -]?call",text,re.I))
     match = re.search(r"(?:avliable|available|avialable|avlable|aviable|aviliable|avilable)\s+on\s*(?:(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)",text,re.I)
     if match:
         dd,mm,yy,h,m = match.groups()
@@ -1011,7 +1012,7 @@ def home_unavailable_reason(network, zone, remark, now):
             if shift_min(minutes)<shift_min(int(h)*60+int(m)):
                 return "late"
     active = (360<=minutes<1080) if local else (night != (480<=minutes<1260))
-    return None if active else "outside"
+    return None if full_day or active else "outside"
 
 
 def home_team_counts(frame, network, now=None):
