@@ -1007,10 +1007,10 @@ def home_unavailable_reason(network, zone, remark, now):
                 pass
         else:
             def shift_min(v):
-                return v+1440 if night and v<540 else v
+                return v+1440 if night and v<480 else v
             if shift_min(minutes)<shift_min(int(h)*60+int(m)):
                 return "late"
-    active = (420<=minutes<1140) if local else (night != (540<=minutes<1260))
+    active = (360<=minutes<1080) if local else (night != (480<=minutes<1260))
     return None if active else "outside"
 
 
