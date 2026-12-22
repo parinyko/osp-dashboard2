@@ -2302,10 +2302,153 @@ def st_build(a,b,stamp,leads):
                                   "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
 
-CIN_LABEL = "CIN / NIN / ISI"
+CIN_LABEL = "CIN"
+NIN_LABEL = "NIN"
+FOLLOW_SITES = {'CIN': {'AFSSP': '11',
+         'AMATP': '14',
+         'APACP': '14',
+         'BBR3P': '12',
+         'BCBPP': '23',
+         'BCSWP': '19',
+         'BCTNP': '17',
+         'BN26M': '13',
+         'BTV1M': '21',
+         'BUKHM': '27',
+         'CBWTM': '35',
+         'CGE2P': '19',
+         'CLDSM': '11, 12',
+         'CP02M': '11',
+         'CPKTP': '12',
+         'CR9PP': '46',
+         'CRCTP': '13',
+         'CRS2P': '24',
+         'CTE2P': '20',
+         'CW12M': '13',
+         'DISCP': '16',
+         'DNM1M': '11',
+         'EPRMP': '30, 31',
+         'ESPCP': '10',
+         'FSI2P': '20, 22',
+         'FYIAP': '14',
+         'ICSAP': '21',
+         'ITLTP': '13',
+         'IUPBM': '11',
+         'JMLDM': '17',
+         'JMTWP': '20',
+         'KNCSM': '22, 23',
+         'KNT1M': '23',
+         'KS12M': '14',
+         'KTBCP': '11',
+         'LB52M': '11',
+         'LTBPP': '12',
+         'LTBYM': '13',
+         'MBMKM': '15',
+         'MSSBM': '11',
+         'MTPRP': '18',
+         'NKB3M': '10',
+         'NLK1M': '15, 18, 28',
+         'NWN5M': '27',
+         'PARQP': '13',
+         'PEA3P': '10',
+         'PKLDM': '14',
+         'PTTHP': '17, 19',
+         'QSA KFC': '78',
+         'RBSIP': '17',
+         'RBSMP': '21',
+         'SK31M': '23',
+         'SK46M': '13',
+         'SK54M': '16',
+         'SKEKM': '10',
+         'SLCXP': '18',
+         'SOPAM': '11',
+         'SPSSM': '142, 145, 220',
+         'SR41M': '14',
+         'SRW1B': '10',
+         'SSS6M': '12',
+         'ST58M': '21',
+         'STBGA': '11',
+         'SUK2M': '22',
+         'SW12M': '12',
+         'SWDKM': '15',
+         'TCYTP': '10',
+         'THSMP': '15',
+         'TJRTP': '13',
+         'TKB2M': '13',
+         'TLTWM': '12',
+         'TPLTM': '14',
+         'TSQEM': '12',
+         'VDE1M': '19, 20, 22',
+         'VNTBP': '11',
+         'VR60M': '18',
+         'WLP2M': '11',
+         'WMDSM': '17',
+         'WSTKM': '13',
+         'XTSPM': '204',
+         'XYEM': '274',
+         'YC21M': '12'},
+ 'NIN': {'AFSSP': '3G/4G',
+         'ASN2M': '2,017',
+         'BBT7M': '1,165',
+         'BHGMM': '1,734',
+         'BK06M': '1,824',
+         'BRNIM': '1,236',
+         'CWDC': '-',
+         'FACSCT1': '-',
+         'FACSCT2': '-',
+         'ITRTM': '1,025',
+         'KCS4M': '1,698',
+         'KGNGM': '1,507, 1,621, 1,638',
+         'KGSIM': '1,355, 1,569',
+         'KI16M': '1,217',
+         'KNCNM': '1,860, 1,907',
+         'KRGIM': '2,117',
+         'KTSCM': '1,468',
+         'MNCKM': '1,361',
+         'MPN2M': '14, 1,149',
+         'MPS5M': '1,011',
+         'NLYCM': '1,212',
+         'O701M': '1,172',
+         'PHRNM': '1,318, 1,334, 1,371, 1,504',
+         'PS48M': '1,166',
+         'PT38M': '1,134',
+         'RCKPM': '1,220',
+         'RN23M': '1,118, 1,138',
+         'RS10M': '1,572',
+         'RS12M': '18',
+         'RUSKM': '1,063',
+         'SK34M': '1,406',
+         'SKTRM': '1,150',
+         'SUK2M': '2,325',
+         'TMMNM': '1,509',
+         'TT26M': '1,175',
+         'TU20M': '1,544',
+         'UCK1B': '1,149',
+         'VDE1M': '1,168, 1,182',
+         'WKBNM': '1,260',
+         'WKBPM': '1,190',
+         'WKC2M': '1,154, 1,514',
+         'WLRBM': '1,019',
+         'WMDSM': '2,440',
+         'WUTPM': '1,044',
+         'XYTRM': '10',
+         'ZONE TWA': '51 site'}}
 EDS_LABEL = "EDS Highly Important"
 WATCH_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
-FOLLOW_LABELS = (CIN_LABEL, *WATCH_LABELS, EDS_LABEL)
+FOLLOW_LABELS = (CIN_LABEL, NIN_LABEL, *WATCH_LABELS, EDS_LABEL)
+
+def follow_site_refs(title):
+    text = title.upper().replace("_"," ")
+    if not re.search(r"(?<![A-Z0-9])(?:SITE|3G)[ -]+DOWN(?![A-Z0-9])", text):
+        return {}
+    text = " ".join(text.split())
+    tokens = set(re.findall(r"[A-Z0-9]+", text))
+    result = {}
+    for kind, sites in FOLLOW_SITES.items():
+        hits = [code for code in sites if code in tokens or
+                (" " in code and re.search(r"(?<![A-Z0-9])"+re.escape(code)+r"(?![A-Z0-9])",text))]
+        if hits:
+            result[kind] = " · ".join(code+" ("+sites[code]+")" for code in hits)
+    return result
 
 def follow_cin(title):
     return bool(re.search(r"(?<![A-Z0-9])Effect\s+EDS\s+LM\s*[:=-]?\s*0*[1-9][0-9]+\s*Links?(?![A-Z0-9])",
@@ -2342,14 +2485,17 @@ def follow_data(frame, include_sme):
         title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
         dw,site,pack,_ = watch_matches(title.upper())
         labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
+        refs = follow_site_refs(title)
         if follow_cin(title):
-            labels.insert(0,CIN_LABEL)
+            refs.setdefault(CIN_LABEL,"Effect EDS LM ≥ 10 Link")
+        if refs:
+            labels = [k for k in (CIN_LABEL,NIN_LABEL) if k in refs] + labels
         elif follow_eds(get("Sub System"),title):
             labels.append(EDS_LABEL)
         if not labels:
             continue
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
-                  get("Zone"),get("District Name"),title,get("Reason & Remark")]
+                  get("Zone"),get("District Name"),title,get("Reason & Remark"),refs]
         name,wf = get("Site Name"),get("Reason by WF")
         rows.append((fields,name,wf,labels))
         for label in labels:
@@ -2394,7 +2540,7 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
         output[0]="📋 OSP BKK | Job Follow-up"
         if include_sme:
             rules[2]=(WATCH_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
-        rules.insert(0,(CIN_LABEL,"🔴",CIN_LABEL,"ไม่มีงาน "+CIN_LABEL))
+        rules = [(k,"🔴",k,"ไม่มีงาน "+k) for k in (CIN_LABEL,NIN_LABEL)] + rules
     for label,icon,heading,empty in rules:
         jobs=[]
         names=data.get("site_names",{}).get(label,[])
@@ -2407,6 +2553,8 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
             wf=reasons[i] if i<len(reasons) else ""
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
             team=re.sub(r"^team(?:\s+|$)", "", clean_text(team), flags=re.I) or "—"
+            if follow and len(row)>10 and label in row[10]:
+                note += "\nImpact อ้างอิง · "+row[10][label]
             jobs.append("\n".join(["📍 "+(title[:5].upper() or "—")+" | "+(site or "—"),
                                   "🔖 "+job.strip()+" | Priority: "+(clean_text(priority) or "—"),"👷 "+team,"📝 "+note]))
         output.extend(["",bar,(icon+" "+heading+" ("+str(len(jobs))+")") if jobs else "🟢 "+heading,bar,
