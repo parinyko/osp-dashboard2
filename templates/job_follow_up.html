@@ -1,7 +1,27 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job Follow-up · OSP BKK</title>
 <style>
-*{box-sizing:border-box}body{margin:0;padding:14px;background:#f0f7f2;color:#193d35;font:14px/1.5 Tahoma,Arial,sans-serif}main{max-width:1640px;margin:auto}header,.box{background:white;border:1px solid #dae8df;border-radius:14px;margin-bottom:14px;box-shadow:0 2px 7px #163c2910}header,.bar,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.bar{padding:14px 16px}header{background:linear-gradient(110deg,#fff,#edf9e5)}h1,h2{margin:0;font-size:18px}h1{font-size:25px;color:#095f49}small,.hint{font-size:12px;color:#536c61}.hint{padding:11px 16px;margin:0}.grow{flex:1 auto}button,input,.tab{font:inherit;color:inherit;background:white;border:1px solid #cfdfd5;border-radius:8px;padding:7px 12px}button,.tab{cursor:pointer;text-decoration:none;font-weight:bold}button:hover,.tab:hover{border-color:#188158}.on,.tab[aria-current]{color:white;background:#087356;border-color:#087356}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left}th,td{padding:10px 13px;border-bottom:1px solid #dfebe5}th{position:sticky;top:0;background:#104f40;color:white;font-size:13px;white-space:nowrap}tbody tr:nth-child(even){background:#f7faf9}tbody tr:hover{background:#edf9ee}.scroll{overflow:auto;border-radius:0 0 13px 13px;max-height:60vh}.summary{min-width:570px}.summary :is(td,th):not(:first-child){text-align:center;width:15%}.summary button{border:0;background:transparent;padding:4px 10px;color:#106746}.summary button:hover,.summary button.selected{background:#d2f3df;text-decoration:underline}.summary td:last-child{background:#e9f6f0}.summary td{padding:6px}.Critical{color:#b02c45}.Major{color:#ad570b}.Minor{color:#836600}.jobs{min-width:1050px;font-size:13px}.jobs td{vertical-align:top;overflow-wrap:anywhere}.jobs td:first-child{min-width:165px}.jobs td:nth-child(2){width:32%}.jobs td:last-child{width:23%;white-space:pre-line}.jobs small{display:block;margin-top:4px}.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:5px;color:#185e50;background:#e1f1e9;margin:4px 3px 0 0}#empty{text-align:center;padding:30px}dialog{width:min(650px,95%);border:0;border-radius:14px}textarea{width:100%;height:55vh;font:14px/1.55 Tahoma;margin:10px 0}input[type=checkbox]{accent-color:#087356}#q{max-width:100%}
+*{box-sizing:border-box}body{margin:0;padding:14px;background:#f0f7f2;color:#193d35;font:14px/1.5 Tahoma,Arial,sans-serif}main{max-width:1640px;margin:auto}header,.box{background:white;border:1px solid #dae8df;border-radius:14px;margin-bottom:14px;box-shadow:0 2px 7px #163c2910}header,.bar,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.bar{padding:14px 16px}header{background:linear-gradient(110deg,#fff,#edf9e5)}h1,h2{margin:0;font-size:18px}h1{font-size:25px;color:#095f49}small,.hint{font-size:12px;color:#536c61}.hint{padding:11px 16px;margin:0}.grow{flex:1 auto}button,input,.tab{font:inherit;color:inherit;background:white;border:1px solid #cfdfd5;border-radius:8px;padding:7px 12px}button,.tab{cursor:pointer;text-decoration:none;font-weight:bold}button:hover,.tab:hover{border-color:#188158}.on,.tab[aria-current]{color:white;background:#087356;border-color:#087356}table{width:100%;border-collapse:separate;border-spacing:0;text-align:left}th,td{padding:10px 13px;border-bottom:1px solid #dfebe5}th{position:sticky;top:0;background:#104f40;color:white;font-size:13px;white-space:nowrap}tbody tr:nth-child(even){background:#f7faf9}tbody tr:hover{background:#edf9ee}.scroll{overflow:auto;border-radius:0 0 13px 13px;max-height:60vh}.summary{min-width:570px}.summary :is(td,th):not(:first-child){text-align:center;width:15%}.summary button{border:0;background:transparent;padding:4px 10px;color:#106746}.summary button:hover,.summary button.selected{background:#d2f3df;text-decoration:underline}.summary td:last-child{background:#e9f6f0}.summary td{padding:6px}.Critical{color:#b02c45}.Major{color:#ad570b}.Minor{color:#836600}.jobs{min-width:1170px;font-size:13px}.jobs td{vertical-align:top;overflow-wrap:anywhere}.jobs td:first-child{min-width:165px}.jobs td:nth-child(3){width:32%}.jobs td:nth-child(6){width:23%;white-space:pre-line}.jobs small{display:block;margin-top:4px}.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:5px;color:#185e50;background:#e1f1e9;margin:4px 3px 0 0}#empty{text-align:center;padding:30px}dialog{width:min(650px,95%);border:0;border-radius:14px}textarea{width:100%;height:55vh;font:14px/1.55 Tahoma;margin:10px 0}input[type=checkbox]{accent-color:#087356}#q{max-width:100%}
+.blink-red{
+  animation:blinkAge 1s infinite!important
+}
+
+@keyframes blinkAge{
+  0%,100%{
+    opacity:1
+  }
+
+  50%{
+    opacity:.25
+  }
+}
+
+
+
+.jobs .age-cell,.jobs .age-head{text-align:center;white-space:nowrap;font-weight:bold;font-variant-numeric:tabular-nums}
+.jobs .age-cell,.jobs td:last-child{vertical-align:middle}
+.copy-one{font-size:12px;white-space:nowrap;color:#09664c;background:#ebf8f0;border-color:#afdac4}
+@media(prefers-reduced-motion:reduce){.blink-red{animation:none!important}}
 </style></head><body><main>
 <header><div class="grow"><h1>Job Follow-up</h1><small>ข้อมูลจาก <a href="/all_jobs?network={{network}}">All Jobs</a> · อัปเดต {{updated or '—'}} · อัปโหลดโดย {{uploader or '—'}}</small></div>
 <div class="tools">{% for key,name in [('all','ทั้งหมด'),('ais','AIS'),('3bb','3BB')] %}<a class="tab" href="?network={{key}}&amp;sme={{wide|int}}" {% if key==network %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}</div>
@@ -12,13 +32,122 @@
 </tbody></table></div>
 <p class="hint">Site Down / 3G Down (P1) และ DWDM เฉพาะ Critical · DWDM ตัด High Loss · {{'EPL / SME / Focus' if wide else 'เฉพาะ EPL PACK+++'}} ทุก Priority · Copy รายงานครบทั้ง 4 หมวดตามเครือข่ายที่เลือก<br><b>EDS ทุก Priority</b> · Sub System มีคำว่า EDS และ Title มีความเร็ว ≥ 200 Mbps หรือ HQ หรือ Effect EDS LM ≥ 10 Link</p></div>
 <div class="box"><div class="bar"><h2 class="grow" id="result">รายละเอียด {{rows|length}} งาน</h2><input type="search" id="q" placeholder="ค้นหา Job, Site, ทีม หรือ Title" aria-label="ค้นหางาน"><button id="clear">แสดงทั้งหมด</button></div>
-<div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th>Title / Site</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th></tr></thead><tbody>
-{% for f,site,wf,tags in rows %}<tr data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag">{{tag}}</span>{% endfor %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td></tr>{% endfor %}
+<div class="scroll"><table class="jobs"><thead><tr><th>Job ID / Create Time</th><th class="age-head" aria-sort="descending">Age (Hrs) ↓</th><th>Title / Site</th><th>Zone / Sub System</th><th>Status / ทีม</th><th>Reason &amp; Remark / WF</th><th>รายงาน</th></tr></thead><tbody>
+{% for f,site,wf,tags in rows %}<tr data-original="{{loop.index0}}" data-tags="{{tags|join('|')}}" data-level="{{f[1]}}"><td><b>{{f[0]}}</b><small>{{f[5]}}</small><b class="{{f[1]}}">{{f[1]}}</b></td><td class="age-cell" data-time="{{f[5]}}">-</td><td><b>{{site}}</b><div>{{f[8]}}</div>{% for tag in tags %}<span class="tag">{{tag}}</span>{% endfor %}</td><td>{{f[6]}}<small>{{f[2]}} · {{f[7]}}</small></td><td><b>{{f[3]}}</b><small>{{f[4] or 'ยังไม่ระบุทีม'}}</small></td><td>{{f[9] or '—'}}{% if wf %}<small>WF · {{wf}}</small>{% endif %}</td><td><button type="button" class="copy-one" aria-label="Copy รายงาน {{f[0]}}">Copy รายงาน</button></td></tr>{% endfor %}
 </tbody></table><div id="empty" {% if rows %}hidden{% endif %}>{{'ไม่พบงานตามเงื่อนไข' if loaded else 'ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ที่หน้า All Jobs'}}</div></div></div></main>
 <dialog id="message"><b>ข้อความรายงาน</b><textarea readonly id="report">{{report if loaded else 'ยังไม่มีข้อมูล All Jobs'}}</textarea><button onclick="this.closest('dialog').close()">ปิด</button></dialog>
 <script>
 (()=>{
  const el=id=>document.getElementById(id),rows=[...document.querySelectorAll('.jobs tbody tr')],buttons=document.querySelectorAll('[data-cat]');
+function parseDateTime(raw){
+
+  if(!raw){
+    return null;
+  }
+
+
+  let s =
+    String(raw).trim();
+
+
+  let d =
+    new Date(s);
+
+
+  if(!isNaN(d.getTime())){
+    return d;
+  }
+
+
+  let m =
+    s.match(
+      /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/
+    );
+
+
+  if(m){
+
+    let day =
+      +m[1];
+
+    let mon =
+      +m[2] - 1;
+
+    let year =
+      +m[3];
+
+    let hh =
+      +(m[4] || 0);
+
+    let mm =
+      +(m[5] || 0);
+
+    let ss =
+      +(m[6] || 0);
+
+
+    return new Date(
+      year,
+      mon,
+      day,
+      hh,
+      mm,
+      ss
+    );
+
+  }
+
+
+  return null;
+
+}
+ const body=document.querySelector('.jobs tbody');
+ for(const r of rows){
+   const cell=r.querySelector('.age-cell');
+   r.started=parseDateTime(cell.dataset.time)?.getTime()??Infinity;
+ }
+ rows.sort((a,b)=>a.started-b.started);
+ for(const r of rows)body.appendChild(r);
+ function updateAge(){
+   const now=Date.now();
+   for(const r of rows){
+     const c=r.querySelector('.age-cell'), p=r.dataset.level;
+     if(!Number.isFinite(r.started))continue;
+     const ms=Math.max(0,now-r.started),h=ms/3600000,m=Math.floor(ms/60000),d=Math.floor(m/1440);
+     c.textContent=(d?d+'D ':'')+Math.floor(m%1440/60)+'H '+String(m%60).padStart(2,'0')+'m';
+     const [warn,late]=p==='Critical'?[3,6]:p==='Major'?[10,18]:[Infinity,Infinity];
+     c.style.background=h>=late?'#f00':h>=warn?'#ffc7ce':'';
+     c.style.color=h>=late?'#fff':'#000';
+     c.classList.toggle('blink-red',h>24&&p!=='Minor');
+   }
+ }
+ updateAge();setInterval(updateAge,60000);
+ const singleReports=[{% for f,site,wf,tags in rows %}{{ [f,site,wf,tags]|tojson }},{% endfor %}];
+ const notes={'on-site':'FE Onsite กำลังตรวจสอบ','departed':'FE กำลังเดินทางเข้าตรวจสอบ','accepted':'FE รับงานแล้ว','assigned':'รอ FE รับงาน'};
+ const full=el('report').value;
+ function preview(text){
+   el('report').value=text;el('message').showModal();el('report').select();
+ }
+ async function copyText(btn,text){
+   try{
+     await navigator.clipboard.writeText(text);
+     btn.textContent='คัดลอกแล้ว';clearTimeout(btn.resetTimer);
+     btn.resetTimer=setTimeout(()=>btn.textContent='Copy รายงาน',1800);
+   }catch{preview(text)}
+ }
+ for(const r of rows){
+   const [f,site,wf,tags]=singleReports[Number(r.dataset.original)];
+   const btn=r.querySelector('.copy-one');
+   btn.onclick=()=>{
+     updateAge();
+     const note=f[9]||wf||notes[f[3].toLowerCase()]||f[3]||'—';
+     const team=f[4].replace(/^team(?:\s+|$)/i,'')||'—';
+     const text=['📋 '+tags.join(' / '),'📍 '+(f[8].slice(0,5).toUpperCase()||'—')+' | '+(site||'—'),
+       '🔖 '+f[0]+' | Priority: '+f[1],'🕒 '+(f[5]||'—')+' | Age: '+r.querySelector('.age-cell').textContent,
+       '👷 '+team+' | '+(f[3]||'—'),'📝 '+note].join('\n');
+     copyText(btn,text);
+   };
+ }
  let chosen=null;
  function filter(){
    const q=el('q').value.trim().toLowerCase(),{cat,pri}=chosen?.dataset||{};let n=0;
@@ -28,7 +157,7 @@
  }
  buttons.forEach(b=>b.onclick=()=>{chosen=chosen===b?null:b;filter()});
  el('q').oninput=filter;el('clear').onclick=()=>{chosen=null;el('q').value='';filter()};
- el('preview').onclick=()=>el('message').showModal();
- el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('report').value);el('copy').textContent='คัดลอกแล้ว';setTimeout(()=>el('copy').textContent='Copy รายงาน',1800)}catch{el('message').showModal();el('report').select()}};
+ el('preview').onclick=()=>preview(full);
+ el('copy').onclick=()=>copyText(el('copy'),full);
 })();
 </script></body></html>
