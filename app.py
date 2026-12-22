@@ -2434,8 +2434,9 @@ FOLLOW_SITES = {'CIN': {'AFSSP': '11',
          'ZONE TWA': '51 site'}}
 EDS_LABEL = "EDS Highly Important"
 WATCH_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
+APPT_LABEL = "EDS นัดหมาย"
 FOLLOW_NAMES = {CIN_LABEL:"CIN", NIN_LABEL:"NIN", WATCH_LABELS[0]:"Site Down (P1)",
-                EDS_LABEL:"EDS High", WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
+                EDS_LABEL:"EDS High", APPT_LABEL:APPT_LABEL, WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
 FOLLOW_LABELS = tuple(FOLLOW_NAMES)
 
 def follow_signal(title):
@@ -2480,6 +2481,18 @@ def report_match(label, priority, title, include_sme=False):
         return priority == "Critical" and (label != "DWDM" or not re.search(r"high[\s_-]*loss", title, re.I))
     return True
 
+def eds_appointment(subsystem, title):
+    if "EDS" not in subsystem.upper():
+        return None
+    matches = re.findall(r"\[\s*Appointment\s+Date\s*\]\s*[:：]?\s*(\d{1,2}/\d{1,2}/\d{4})\s+(\d{1,2}:[0-5]\d)(?!\d)",title,re.I)
+    for day, clock in reversed(matches):
+        try:
+            when = datetime.strptime(day+" "+clock,"%d/%m/%Y %H:%M").replace(tzinfo=TZ)
+        except ValueError:
+            continue
+        return {"ms":int(when.timestamp()*1000),"text":when.strftime("%d/%m/%Y %H:%M")}
+    return None
+
 def follow_data(frame):
     data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
     data["signals"] = {}
@@ -2507,19 +2520,26 @@ def follow_data(frame):
             labels = [k for k in (CIN_LABEL,NIN_LABEL) if k in refs] + labels
         elif follow_eds(get("Sub System"),title):
             labels.append(EDS_LABEL)
+        appointment = eds_appointment(get("Sub System"),title)
+        if appointment:
+            labels.append(APPT_LABEL)
         if not labels:
             continue
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
-                  get("Zone"),get("District Name"),title,get("Reason & Remark"),refs,signals]
+                  get("Zone"),get("District Name"),title,get("Reason & Remark"),refs,signals,appointment]
         name,wf = get("Site Name"),get("Reason by WF")
         rows.append((fields,name,wf,[FOLLOW_NAMES[k] for k in FOLLOW_LABELS if k in labels]))
-        for label in labels:
+    rows.sort(key=lambda x: (x[0][12]["ms"] if x[0][12] else float("inf"), JR_PRI.index(x[0][1])))
+    for fields,name,wf,tags in rows:
+        pri = fields[1]
+        for label in FOLLOW_LABELS:
+            if FOLLOW_NAMES[label] not in tags:
+                continue
             counts[label][JR_PRI.index(pri)] += 1
             counts[label][3] += 1
             data["details"][label].append(fields)
             data["site_names"][label].append(name)
             data["wf_reasons"][label].append(wf)
-    rows.sort(key=lambda x:JR_PRI.index(x[0][1]))
     return rows,{FOLLOW_NAMES[k]:counts[k] for k in FOLLOW_LABELS},data
 
 @app.route("/job_follow_up")
@@ -2552,7 +2572,7 @@ def st_line_report(data,stamp,follow=False):
     if follow:
         output[0]="📋 OSP BKK | Job Follow-up"
         rules=[(k,icon,FOLLOW_NAMES[k],"ไม่มีงาน "+FOLLOW_NAMES[k])
-               for k,icon in zip(FOLLOW_LABELS,("🔴","🔴","🔴","🟡","🟠","🟣"))]
+               for k,icon in zip(FOLLOW_LABELS,("🔴","🔴","🔴","🟡","📅","🟠","🟣"))]
     for label,icon,heading,empty in rules:
         if follow and data.get("signals",{}).get(label)=="orange":
             icon="🟠"
@@ -2567,6 +2587,8 @@ def st_line_report(data,stamp,follow=False):
             wf=reasons[i] if i<len(reasons) else ""
             note=(clean_text(row[9]) if len(row)>9 else "") or wf or statuses.get(status.strip().casefold(),status.strip()) or "—"
             team=re.sub(r"^team(?:\s+|$)", "", clean_text(team), flags=re.I) or "—"
+            if follow and len(row)>12 and row[12]:
+                note="📅 นัดหมาย "+row[12]["text"]+" น.\n"+note
             if follow and len(row)>10 and label in row[10]:
                 if len(row)>11 and row[11].get(label)=="orange":
                     note="🟠 AC FAIL and BATT DISCHARGE · เฝ้าระวัง\n"+note
