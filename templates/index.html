@@ -494,7 +494,7 @@ html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;c
 <div class="table-wrap"><table id="ais"><thead><tr><th>Zone</th><th>User / Team</th><th class="phone">Contact / เบอร์ติดต่อ</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th><th>Area</th></tr></thead><tbody id="tbody"></tbody></table></div>
 <footer class="tableFoot"><strong id="result"></strong><span id="note" role="status">กดช่องเบอร์ติดต่อ Remark หรือ Area เพื่อแก้ไข</span></footer></section></main>
 <aside class="mintSide"><section class="totals"><h2>ภาพรวมทุกทีม</h2><div class="kpis" id="metrics" aria-label="ภาพรวมทุกทีม"></div></section><section><h2>ทีมว่างตามโซน</h2><div id="zoneStats"></div><small>ว่าง / ทั้งหมด · ทุกทีม</small></section>
-<section><h2>เวลาทำงาน</h2><b>Express</b><p id="day">Day <span>09:00 – 21:00</span></p><p id="night">Night <span>21:00 – 09:00</span></p><hr><b>DMP / Origin</b><p id="local">Day <span>07:00 – 19:00</span></p><small id="clock"></small></section></aside>
+<section><h2>เวลาทำงาน</h2><b>Express</b><p id="day">Day <span>08:00 – 21:00</span></p><p id="night">Night <span>21:00 – 08:00</span></p><hr><b>DMP / Origin</b><p id="local">Day <span>06:00 – 18:00</span></p><small id="clock"></small></section></aside>
 <dialog id="edit"><form id="form"><h3 id="caption"></h3><textarea rows="4" id="entry" aria-labelledby="caption"></textarea><label id="lock">รหัสแก้ไข<input id="pin" type="password" inputmode="numeric" autocomplete="off"></label><p role="alert" id="error"></p><button id="cancel" type="button">ยกเลิก</button> <button id="save">บันทึก</button></form></dialog>
 <script>
 (()=>{
@@ -510,8 +510,8 @@ function bangkok(){return new Date(Date.now()+25200000).toISOString().slice(0,16
 function status(t,now){
  const text=t.remark.trim(),hm=now.slice(-5),expr=group(t)===3;
  const night=expr&&/(?:\bnight\b|on[ -]?call)/i.test(text);
- const day=hm>='09:00'&&hm<'21:00';
- const local=hm>='07:00'&&hm<'19:00';
+ const day=hm>='08:00'&&hm<'21:00';
+ const local=hm>='06:00'&&hm<'18:00';
  const unavailable='ไม่พร้อมรับงาน';
  if(/ไม่มี\s*ทีม|ทีม\s*ลา(?!ด)|รถ\s*เสีย/.test(text)||(expr?night===day:!local))return unavailable;
  const match=text.match(/(?:avliable|available|avialable|avlable|aviable|aviliable|avilable)\s+on\s*(?:(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/i);
@@ -522,7 +522,7 @@ function status(t,now){
    const year=+yy>2400?+yy-543:yy.length===2?2000+Number(yy):+yy;
    if(now<[year,mm.padStart(2,'0'),dd.padStart(2,'0')].join('-')+'T'+target)return unavailable;
   }else{
-   const shiftTime=v=>(night&&v<'09:00'?'1':'0')+v;
+   const shiftTime=v=>(night&&v<'08:00'?'1':'0')+v;
    if(shiftTime(hm)<shiftTime(target))return unavailable;
   }
  }
@@ -534,9 +534,9 @@ for(const v of new Set(teams.flatMap(states)))if(![...$('state').options].some(o
 const meter=n=>'<span class="meter"><i style="width:'+n+'%"></i></span>';
 const percentage=(n,total)=>total?Math.round(n*100/total):0;
 function render(){
- stamp=bangkok();const time=stamp.slice(-5),day=time>='09:00'&&time<'21:00';
+ stamp=bangkok();const time=stamp.slice(-5),day=time>='08:00'&&time<'21:00';
  $('clock').textContent='เวลาไทย · '+time+' น.';
- $('day').classList.toggle('active',day);$('night').classList.toggle('active',!day);$('local').classList.toggle('active',time>='07:00'&&time<'19:00');
+ $('day').classList.toggle('active',day);$('night').classList.toggle('active',!day);$('local').classList.toggle('active',time>='06:00'&&time<'18:00');
  teams.forEach((t,index)=>{t.state=status(t,stamp);t.index=index});
  $('metrics').innerHTML=['ทีมทั้งหมด','ว่าง','Working','ไม่พร้อมรับงาน'].map((v,j)=>{
  const n=j?teams.filter(t=>t.state===v).length:teams.length;
