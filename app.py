@@ -141,7 +141,6 @@ html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table
 <a class="ospCard" href="/status_team_3bb" title="Status Team 3BB — ทีมและงาน 3BB"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg></div><div class="ospLabel">Status Team 3BB</div></div></a>
 <a class="ospCard" href="{{ '/job_3bb' if network == '3bb' else '/job_monitor' }}" title="Job Monitor — ติดตามงานตามระบบและพื้นที่"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></div><div class="ospLabel">Job Monitor</div></div></a>
 <a class="ospCard" href="/all_jobs?network={{ network }}" title="All Jobs — ค้นหางานค้างทุก Sub System"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div><div class="ospLabel">All Jobs</div></div></a>
-<a class="ospCard" href="/job_follow_up?network={{ network }}" title="Job Follow-up"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h14l-3 5 3 5H5"/></svg></div><div class="ospLabel">Job Follow-up</div></div></a>
 <a class="ospCard" href="/map" title="Job Map — แผนที่งานและสถานะรายโซน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13M15 7v13"/></svg></div><div class="ospLabel">Job Map</div></div></a>
 <a class="ospCard" href="/resource_monitor" title="Resource Monitor — ตรวจสอบงานและทีมรายช่วงเวลา"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="ospLabel">Resource Monitor</div></div></a>
 <a class="ospCard" href="/daily_osp_remain" title="Daily Job OSP Remain — สรุปแนวโน้มงานค้างรายวัน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-7"/><path d="M15 7h5v5"/></svg></div><div class="ospLabel">Daily Job OSP Remain</div></div></a>
@@ -149,6 +148,7 @@ html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table
 {% if monthly_report_url %}<a class="ospCard" href="{{ monthly_report_url }}" title="Monthly Report — รายงานผลการทำงานรายเดือน"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="ospLabel">Monthly Report</div></div></a>{% endif %}
 <a class="ospCard" href="/job_history" title="Job History — ค้นหาประวัติการซ่อม"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></div><div class="ospLabel">Job History</div></div></a>
 </div><div class="ospWfm"><div class="ospWfmTitle">WFM</div><div class="ospGroup">
+<a class="ospCard" href="/job_follow_up?network={{ network }}" title="Job Follow-up"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h14l-3 5 3 5H5"/></svg></div><div class="ospLabel">Job Follow-up</div></div></a>
 <a class="ospCard" href="/job_remain_all" title="Job Remain All — สรุปงานค้าง งานเข้า และงานที่ปิดตามกลุ่มและ Priority"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8h3v8zM11 20V3h3v17zM18 20V8h3v12z"/></svg></div><div class="ospLabel">Job Remain All</div></div></a>
 <a class="ospCard" href="/shift_transfer" title="Shift Transfer — ส่งมอบงานกะ AM / PM และติดตาม Critical SLA"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20l-5-5M22 17H2l5 5"/></svg></div><div class="ospLabel">Shift Transfer</div></div></a>
 <a class="ospCard" href="/job_done" target="_blank" rel="noopener noreferrer" aria-label="Job Done Dashboard (เปิดในแท็บใหม่)" title="Job Done Dashboard — วิเคราะห์งานที่ปิดแล้วและแนวทางปรับปรุง"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 3 3 6-7M16 6h5v5"/></svg></div><div class="ospLabel">Job Done Dashboard</div></div></a>
@@ -2302,7 +2302,20 @@ def st_build(a,b,stamp,leads):
                                   "Start Date ไม่ถูกต้อง",r["Site Access"],r["Title"]] for _,r in b[eligible & start.isna()].iterrows()],
                 invalid_start=int((eligible & start.isna()).sum()))
 
-FOLLOW_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
+FOLLOW_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus", "EDS")
+
+def follow_eds(subsystem, title):
+    if "EDS" not in subsystem.upper():
+        return False
+    if re.search(r"(?<![A-Z0-9])HQ(?![A-Z0-9])", title, re.I):
+        return True
+    for links in re.findall(r"Effect\s+EDS\s+LM\s*[:=-]?\s*([0-9]+)\s*Links?\b", title.replace("_"," "), re.I):
+        if len(links.lstrip("0")) >= 2:
+            return True
+    for value,unit in re.findall(r"(?<![0-9.])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?)\s*([MG])bps(?![a-z])", title, re.I):
+        if float(value.replace(",","")) >= (0.2 if unit.upper()=="G" else 200):
+            return True
+    return False
 
 def report_match(label, priority, title, include_sme=False):
     if label == FOLLOW_LABELS[2]:
@@ -2325,6 +2338,8 @@ def follow_data(frame, include_sme):
         title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
         dw,site,pack,_ = watch_matches(title.upper())
         labels = [l for l,flag in zip(FOLLOW_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme)]
+        if follow_eds(get("Sub System"),title):
+            labels.append("EDS")
         if not labels:
             continue
         fields = [job,pri,get("Sub System"),get("Status"),get("Assign to"),get(*CREATE_TIME_COLUMN_CANDIDATES),
@@ -2369,7 +2384,7 @@ def st_line_report(data,stamp,follow=False,include_sme=False):
     bar="━"*28
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
     if follow:
-        rules=rules[:3]
+        rules=rules[:3]+[("EDS","🟡","EDS","ไม่มีงาน EDS ตามเงื่อนไข")]
         output[0]="📋 OSP BKK | Job Follow-up"
         if include_sme:
             rules[2]=(FOLLOW_LABELS[2],"🟣","EPL / SME / Focus","ไม่มีงาน EPL / SME / Focus")
