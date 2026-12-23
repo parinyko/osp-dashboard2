@@ -2517,9 +2517,14 @@ def follow_data(frame):
         title = get("Job Title",*TITLE_COLUMN_CANDIDATES,"JOB TITLE","Issue Title")
         dw,site,pack,_ = watch_matches(title.upper())
         labels = [l for l,flag in zip(WATCH_LABELS,(site,dw,pack)) if flag and report_match(l,pri,title,include_sme=True)]
+        event_down = re.search(r"SITE[\s_-]*DOWN", title, re.I) and re.search(r"EVENT[_-]TEM", title, re.I)
+        if event_down:
+            labels = [label for label in labels if label != WATCH_LABELS[0]]
         refs = follow_site_refs(title)
+        if event_down:
+            refs.pop(CIN_LABEL, None)
         signals = {kind:follow_signal(title) for kind in refs}
-        if follow_cin(title):
+        if not event_down and follow_cin(title):
             signals[CIN_LABEL] = "red"
             refs.setdefault(CIN_LABEL,"Effect EDS LM ≥ 10 Link")
         for kind,signal in signals.items():
