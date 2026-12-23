@@ -2596,7 +2596,7 @@ def st_line_report(data,stamp,follow=False):
     ]
     statuses={"on-site":"FE Onsite กำลังตรวจสอบ","departed":"FE กำลังเดินทางเข้าตรวจสอบ",
               "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
-    bar="━"*28
+    bar="━"*16
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
     if follow:
         output[0]="📋 OSP BKK | Job Follow-up"
