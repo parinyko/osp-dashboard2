@@ -2523,6 +2523,7 @@ def follow_data(frame):
         refs = follow_site_refs(title)
         if event_down:
             refs.pop(CIN_LABEL, None)
+            refs.pop(NIN_LABEL, None)
         signals = {kind:follow_signal(title) for kind in refs}
         if not event_down and follow_cin(title):
             signals[CIN_LABEL] = "red"
