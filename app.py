@@ -157,7 +157,7 @@ html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table
 </div></div></div></aside>
 <script>
 (()=>{
- const root=document.documentElement,rail=document.getElementById('ospRail'),btn=document.getElementById('ospFold'),small=matchMedia('(max-width:1050px)');
+ const root=document.documentElement,rail=document.getElementById('ospRail'),btn=document.getElementById('ospFold'),small=matchMedia('(max-width:1200px)');
  document.body.append(rail);
  root.classList.add('ospMenu');
  root.classList.toggle('ospTeam',!!document.getElementById('teamNav'));
@@ -279,6 +279,156 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 _OSP_PATHS = frozenset(("/job_follow_up","/", "/dashboard", "/status_team_3bb", "/job_monitor", "/job_3bb",
     "/all_jobs", "/map", "/resource_monitor", "/daily_osp_remain", "/team_done", "/job_history",
     "/job_remain_all", "/shift_transfer", "/job_done", "/site_to_site"))
+
+_OSP_FIT = r'''<style id="osp-responsive">
+@media screen{
+html.ospMenu body{box-sizing:border-box;max-width:100%;min-width:0}
+html.ospMenu #ospRail{overscroll-behavior:contain}
+html.ospMenu :is(main,.shell,.mintMain,.follow-grid,.panel,.box,.jr,.wrap,.split,.grid-2,.table-container,.table-wrap,.scroll,.table-scroll,.osp-age-wrap,.osp-sticky-content){min-width:0;box-sizing:border-box}
+html.ospMenu :is(.table-container,.table-wrap,.table-scroll,.osp-age-wrap,.osp-xscroll){overflow-x:auto;max-width:100%!important;overscroll-behavior-x:contain}
+.osp-xscroll{min-width:0;width:100%;box-sizing:border-box}
+html.ospMenu dialog,body dialog[open]{box-sizing:border-box;max-width:calc(100vw - 20px);max-height:90dvh;overflow:auto}
+}
+@media screen and (max-width:1200px){
+html.ospMenu.ospSmall body,html.ospMenu body{--ospWidth:0px!important;padding:54px 9px 10px!important;margin:0!important;width:100%!important;max-width:none!important;height:auto!important;min-height:100dvh;overflow:visible!important}
+html.ospMenu{height:auto!important;overflow:visible!important}
+html.ospMenu #ospRail{inset:5px auto 5px 6px;z-index:10020;box-shadow:0 4px 18px #14362924}
+html.ospMenu:not(.ospSmall) #ospRail{box-shadow:0 0 0 150vmax #071e245c}
+html.ospMenu.ospSmall #ospRail{width:44px;height:44px}
+html.ospMenu.ospSmall body:before{content:attr(data-osp-title);position:fixed;inset:0 0 auto;height:54px;padding-left:60px;display:flex;align-items:center;background:#e6f5eb;color:#14563f;font:700 15px system-ui;z-index:10000;pointer-events:none}
+html.ospMenu:is([data-jm=dark],[data-team-theme=night],[data-theme=dark],.dark,.night) body:before,html.ospMenu body:is(.dark,.night):before{background:#17342e;color:#e0fff5}
+html.ospMenu :is(main,.shell,.mintMain,.wrap,.jr,.jh,.panel,.follow-grid,.box,.grid-2,.split,.table-container){max-width:100%!important;margin-inline:auto;box-sizing:border-box}
+html.ospMenu :is(.st-tools,.filters,.header-row,.jm-right,.tools,.bar,.inputs,.lineHead,.jh-tools,.actions,.osp-hdr-right,.team-detail,header,.tableFoot,.network-switch,.jr-updates){flex-wrap:wrap!important;height:auto!important;min-width:0;gap:6px}
+html.ospMenu :is(.filters,.tools,.bar,.st-tools,.header-row,.jm-right,header,.actions,.inputs,.lineHead)>*{min-width:0;max-width:100%;box-sizing:border-box}
+html.ospMenu :is(.team-cards,.cards,.stats){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr))!important;gap:7px}
+html.ospMenu :is(.team-stat,.card,.stats article,.split>*,.grid-2>*){min-width:0;overflow-wrap:anywhere}
+html.ospTeam.ospMenu body,html.ospTeam .mintMain{display:block!important;height:auto!important;overflow:visible!important}
+html.ospTeam .panel .table-wrap{margin:0!important;min-height:260px;height:auto!important;max-height:72dvh;overflow:auto!important}
+html.ospTeam .panel table{min-width:940px!important}
+html.ospTeam .panel #ais{min-width:1080px!important}
+html.ospTeam .filters{display:flex!important;overflow:visible!important}
+html.ospTeam .filters nav{display:flex;overflow:auto;flex:1 0 100%;gap:4px}
+html.ospTeam .filters nav>*{flex-shrink:0}
+html.ospTeam .filters input:not([type=checkbox]){flex:1 1 230px}
+html.ospTeam .mintSide{position:static;margin:10px 0;max-height:none}
+html.ospMenu .jh{position:relative!important;max-height:none!important}
+html.ospMenu .combined{display:block;height:auto;overflow:visible}
+html.ospMenu .combined .jh-tools,html.ospMenu .combined .network-switch{height:auto!important;padding:6px!important;overflow:visible}
+html.ospMenu :is(.jh-zones,.jh-seg,#jmMenu,.net,.dwdm-nav){max-width:100%;overflow-x:auto;min-width:0}
+html.ospMenu .table-container{width:100%!important;height:auto!important;max-height:74dvh!important;overflow:auto!important;margin:0!important}
+html.ospMenu .table-container>table{min-width:1120px}
+html.ospMenu .follow-grid{display:flex!important;flex-direction:column;gap:8px}
+html.ospMenu .follow-grid>.box{width:100%;position:static;max-height:none}
+.follow-grid .totals .summary{min-width:0!important;display:block}
+.follow-grid .totals .summary thead{display:none}
+.follow-grid .totals .summary tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:4px;padding:5px}
+.follow-grid .totals .summary tr{display:flex;align-items:stretch}
+.follow-grid .totals .summary td{display:flex;align-items:center;width:auto!important;height:auto!important;padding:3px}
+.follow-grid .totals .summary td:first-child{flex:1}
+.follow-grid .report-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.follow-grid .report-tools>*{width:auto!important}
+html.ospMenu .jobs{display:block;min-width:0!important;width:100%}
+.jobs thead{display:none}
+.jobs tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(410px,100%),1fr));gap:10px;padding:6px;align-items:start}
+html.ospMenu .jobs tbody tr:not([hidden]){height:auto!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid #bcd8cf;border-radius:12px;overflow:hidden}
+.jobs tbody tr[hidden]{display:none!important}
+html.ospMenu .jobs tbody tr td{display:block;box-sizing:border-box;min-width:0;width:auto!important;height:auto!important;padding:8px!important;font-size:14px;overflow-wrap:anywhere}
+.jobs td:nth-child(3),.jobs td:nth-child(6),.jobs td:last-child{grid-column:1/-1}
+.jobs td:last-child{display:flex!important;justify-content:space-between;align-items:center;gap:6px}
+.jobs td:nth-child(6):before{content:"Reason & Remark / WF";display:block;font-size:11px;font-weight:700;opacity:.77}
+.jobs .age-cell:before{content:"Age (Hrs)";display:block;font-size:11px}
+html.ospMenu .jobs tr:not(.expanded) td:nth-child(3) .job-content{max-height:none;overflow:visible}
+html.ospMenu .jobs tr:not(.expanded) :is(.appt,.flags,.site-line){white-space:normal;overflow:visible;height:auto}
+html.ospMenu .jobs tr:not(.expanded) .title-text{max-height:none;-webkit-line-clamp:3}
+html.ospMenu .jobs .job-content{height:auto}
+html.ospMenu :is(.split,.grid-2,.osp-sticky-layout){grid-template-columns:minmax(0,1fr)!important}
+html.ospMenu .ana-filter-panel{position:static;max-height:none;width:100%}
+html.ospMenu :is(.maplibregl-map,.leaflet-container,#map){max-width:100%;min-width:0}
+html.ospMenu :is(.ss-panel,.osp-acct-menu){max-width:calc(100vw - 24px);max-height:70dvh;overflow:auto}
+html.ospMenu .scroll:has(>.jobs){overflow:visible}
+html.ospMenu .follow-grid .bar{position:static}
+html.ospMenu .jr .scroll{overflow:auto;max-width:100%}
+html.ospMenu .jr table{min-width:510px}
+html.ospMenu .jr table.wide{min-width:760px}
+html.ospMenu .jr section{min-width:0}
+html.ospMenu .table-container th{top:0}
+html.ospMenu .jh-kpis{overflow:auto;max-width:100%}
+}
+@media screen and (max-width:760px){
+body :is(input,select,textarea){box-sizing:border-box;max-width:100%;font-size:16px!important}
+body :is(button,a.tab,select,input[type=search]):not(.leaflet-control *, .maplibregl-ctrl *, .mapboxgl-ctrl *,#ospRail *){min-height:38px}
+body :is(form,.grid,.wrap,main,header){min-width:0;max-width:100%;box-sizing:border-box}
+body :is(.grid,.edit-fields,.sites,.pie-area){grid-template-columns:minmax(0,1fr)!important}
+body :is(.grid,.edit-fields,.sites)>*{min-width:0;grid-column:auto!important}
+html.ospMenu :is(.cards,.team-cards,.jr .stats,.jh-kpis){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.ospMenu :is(.team-stat,.jr .stats article,.jh-kpi){grid-column:auto!important;padding:8px!important}
+html.ospMenu :is(.jh-search,.st-upload,.jm-upload,.jm-upload-row,.bar input[type=search]){max-width:100%;flex-wrap:wrap;flex:1 1 100%;min-width:0}
+html.ospMenu .combined .jh-tools .jh-seg{flex-wrap:wrap;height:auto;max-width:100%}
+html.ospMenu .jh-kpis .jh-zones{grid-column:1/-1}
+html.ospMenu .jh .combined .jh-tools>*{max-width:100%;box-sizing:border-box}
+html.ospMenu .jh .combined .jh-tools .jm-upload{height:auto}
+html.ospMenu .jh .combined .jh-tools .jm-upload input{min-width:0}
+html.ospMenu .filters nav#zones{flex-wrap:nowrap}
+body :is(.filters,.toolbar,.tools,.actions,form)>label{max-width:100%;min-width:0}
+body :is(.toolbar,.actions,.inputs){flex-wrap:wrap}
+body :is(.panel,.card,.wrap,.scroll,.table-wrap){min-width:0}
+body :is(.scroll,.table-wrap){max-width:100%;overflow-x:auto}
+html.ospMenu :is(.team-panel .team-cards,.jr .stats){overflow:visible}
+html.ospMenu .jobs tr td:nth-child(3) .appt{white-space:normal!important}
+html.ospMenu .jobs tr td:last-child button{max-width:100%}
+html.ospMenu .table-container td,html.ospTeam .table-wrap td{font-size:13px}
+html.ospMenu .header-row{align-items:stretch}
+html.ospMenu h1{font-size:20px;white-space:normal}
+html.ospMenu .follow-grid .totals .summary tbody{grid-template-columns:repeat(2,minmax(0,1fr))}
+html.ospMenu .follow-grid .totals h2{padding:6px}
+html.ospMenu .follow-grid .totals td button{font-size:12px;white-space:normal}
+html.ospMenu .follow-grid .totals .report-tools{padding:5px}
+html.ospMenu .follow-grid .totals .report-tools details[open]{flex-basis:100%}
+html.ospMenu .follow-grid .totals .report-tools details[open] p{white-space:normal}
+html.ospMenu .follow-grid .totals .report-tools button{flex:1}
+}
+</style>
+<script>
+(()=>{
+const body=document.body, root=document.documentElement;
+if(!root.classList.contains('ospMenu') && !['/login','/admin/users'].includes(location.pathname))return;
+body.dataset.ospTitle=document.querySelector('#ospRail [aria-current] .ospLabel')?.textContent.trim()||document.querySelector('h1')?.textContent.trim().slice(0,32)||document.title.slice(0,32);
+if(location.pathname==='/')body.dataset.ospTitle='Dashboard OSP BKK';
+const mq=matchMedia('(max-width:1200px)');
+function fit(){
+ if(!mq.matches)return;
+ for(const table of document.querySelectorAll('table')){
+ if(table.closest('.follow-grid,.table-wrap,.table-container,.scroll,.table-scroll,.osp-age-wrap,.osp-xscroll,table table')||!table.offsetWidth)continue;
+ const p=table.parentElement;
+ if(table.scrollWidth<=p.clientWidth+1||/auto|scroll/.test(getComputedStyle(p).overflowX))continue;
+ const box=document.createElement('div');box.className='osp-xscroll';box.tabIndex=0;
+ table.before(box);box.append(table);
+ }
+}
+let raf;function queue(){cancelAnimationFrame(raf);raf=requestAnimationFrame(fit)}
+window.addEventListener('resize',queue);window.addEventListener('load',queue);
+new MutationObserver(changes=>{if(changes.some(c=>[...c.addedNodes].some(n=>n.nodeType===1&&(n.matches('table,tr')||n.querySelector('table')))))queue()}).observe(body,{childList:true,subtree:true});
+queue();
+})();
+</script>
+'''
+
+@app.after_request
+def osp_fit_screen(response):
+    if (request.path not in _OSP_PATHS.union({"/admin/users","/login"}) or
+            request.method!="GET" or response.status_code!=200 or response.direct_passthrough
+            or response.mimetype!="text/html" or request.args.get("preview")):
+        return response
+    try:
+        html=response.get_data(as_text=True)
+        if not re.search(r"""<meta\s+[^>]*name\s*=\s*["']?viewport""",html,re.I):
+            html=re.sub(r"(?i)</head>",'<meta name="viewport" content="width=device-width, initial-scale=1"></head>',html,count=1)
+        pos=html.lower().rfind("</body>")
+        if pos>=0:
+            response.set_data(html[:pos]+_OSP_FIT+html[pos:])
+    except Exception:
+        app.logger.exception("Responsive layout skipped for %s",request.path)
+    return response
 
 @app.after_request
 def inject_viewer_script(response):
