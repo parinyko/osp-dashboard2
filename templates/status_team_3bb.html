@@ -495,6 +495,7 @@ function unavailable(remark,day=isDay){
         /(?:^|[^ก-๎]|ทีม|พนักงาน|ช่าง|ขอ|วัน|ติด)ลา(?=$|[^ก-๎]|ป่วย|กิจ|พัก|งาน|คลอด|บวช|ครึ่ง|ทั้ง|ช่วง|เช้า|บ่าย|วันนี้|พรุ่งนี้|ต่อ|ประจำ|ไป|วันที่)/.test(text);
 }
 function editedBy(key,field){
+ if(field==='remark')return '';
  const user=edits[key]?.[field+'_by'];
  return user?'<small class="edited-by">แก้ไขโดย '+esc(user)+'</small>':'';
 }
