@@ -2485,7 +2485,7 @@ def report_match(label, priority, title, include_sme=False):
         return priority == "Critical" and (label != "DWDM" or not re.search(r"high[\s_-]*loss", title, re.I))
     return True
 
-def eds_appointment(subsystem, title):
+def eds_appointment(subsystem, title, created=""):
     if "EDS" not in subsystem.upper():
         return None
     matches = re.findall(r"\[\s*Appointment\s+Date\s*\]\s*[:：]?\s*(\d{1,2}/\d{1,2}/\d{4})\s+(\d{1,2}:[0-5]\d)(?!\d)",title,re.I)
@@ -2493,6 +2493,20 @@ def eds_appointment(subsystem, title):
     customer = re.findall(
         r"ลูกค้า\s*สะดวก\s*[:：]?\s*(?:วันที่|วัน)?\s*(\d{1,2}/\d{1,2}/\d{4})"
         r"\s*(?:ช่วง\s*)?(?:เวลา\s*)?[:：]?\s*(\d{1,2}[:.][0-5]\d)(?!\d)", title)
+    # Short Thai appointments use the creation month, never the refresh date.
+    short = re.findall(
+        r"(?<!ไม่)นัดหมาย\s*(?:เข้า)?\s*วันที่\s*(\d{1,2})\s*เวลา\s*([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)", title)
+    if short and created:
+        for fmt in ("%d-%b-%y", "%d-%b-%Y", "%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                base = datetime.strptime(created.strip().split()[0], fmt)
+            except ValueError:
+                continue
+            for day, hour, minute in short:
+                month = base.month + (int(day) < base.day)
+                year = base.year + (month > 12)
+                matches.append((f"{day}/{1 if month > 12 else month}/{year}", f"{hour}:{minute}"))
+            break
     matches.extend((day, clock.replace(".", ":")) for day, clock in customer)
     for day, clock in reversed(matches):
         try:
@@ -2535,7 +2549,7 @@ def follow_data(frame):
             labels = [k for k in (CIN_LABEL,NIN_LABEL) if k in refs] + labels
         elif follow_eds(get("Sub System"),title):
             labels.append(EDS_LABEL)
-        appointment = eds_appointment(get("Sub System"),title)
+        appointment = eds_appointment(get("Sub System"),title,get(*CREATE_TIME_COLUMN_CANDIDATES))
         if appointment:
             labels.append(APPT_LABEL)
         if not labels:
