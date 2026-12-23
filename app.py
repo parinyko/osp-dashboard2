@@ -2596,7 +2596,7 @@ def st_line_report(data,stamp,follow=False):
     ]
     statuses={"on-site":"FE Onsite กำลังตรวจสอบ","departed":"FE กำลังเดินทางเข้าตรวจสอบ",
               "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
-    bar="━"*16
+    bar="="*19 if not follow else "━"*16
     output=["📋 OSP BKK | Shift Report","📅 "+stamp[:10]+" ⏰ "+stamp[11:16]+" น."]
     if follow:
         output[0]="📋 OSP BKK | Job Follow-up"
@@ -2625,8 +2625,8 @@ def st_line_report(data,stamp,follow=False):
             jobs.append("\n".join(["📍 "+(title[:5].upper() or "—")+" | "+(site or "—"),
                                   "🔖 "+job.strip()+" | Priority: "+(clean_text(priority) or "—"),"👷 "+team,"📝 "+note]))
         output.extend(["",bar,(icon+" "+heading+" ("+str(len(jobs))+")") if jobs else "🟢 "+heading,bar,
-                       ("\n"+"-"*28+"\n").join(jobs) if jobs else "✅ "+empty])
-    return "\n".join(output+[bar])
+                       ("\n"+"-"*(35 if not follow else 28)+"\n").join(jobs) if jobs else "✅ "+empty])
+    return "\n".join(output+([bar] if follow else ["",bar]))
 
 
 @app.route("/api/job_done/site_names")
