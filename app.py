@@ -2228,7 +2228,7 @@ def st_build(a,b,stamp,leads):
         row[3]+=1
     status={"รอดำเนินการ":zeros(),"กำลังดำเนินการ":zeros()}
     age={key:zeros() for key in buckets}
-    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","EPL / SME / Focus","Special Event · QUEEN SIRIKIT")}
+    flags={key:zeros() for key in ("DWDM","Site Down / 3G Down (P1)","EPL / SME / Focus")}
     details={key:[] for key in flags}
     wf_reasons={key:[] for key in flags}
     site_names={key:[] for key in flags}
@@ -2593,7 +2593,7 @@ def st_line_report(data,stamp,follow=False):
         ("Site Down / 3G Down (P1)","🔴","SITE P1 DOWN","ไม่มี Site P1 Down"),
         ("DWDM","🟠","DWDM LOS","ไม่มี DWDM LOS"),
         ("EPL / SME / Focus","🟣","ENGLISH PREMIER LEAGUE","ไม่มี Job EPL"),
-        ("Special Event · QUEEN SIRIKIT","🔵","SPECIAL EVENT · QUEEN SIRIKIT","ไม่มี Job Special Event · QUEEN SIRIKIT")]
+    ]
     statuses={"on-site":"FE Onsite กำลังตรวจสอบ","departed":"FE กำลังเดินทางเข้าตรวจสอบ",
               "accepted":"FE รับงานแล้ว","assigned":"รอ FE รับงาน"}
     bar="━"*28
@@ -2853,10 +2853,22 @@ def site_to_site():
     return response
 
 
+def shift_without_event(data):
+    # Filter previously saved snapshots without changing job totals or the source file.
+    old = "Special Event · QUEEN SIRIKIT"
+    for key in ("flags","details","site_names","wf_reasons"):
+        if isinstance(data.get(key),dict):
+            data[key].pop(old,None)
+    for row in data.get("monitor_rows",[]):
+        if len(row)>=13 and isinstance(row[-1],str) and old in row[-1]:
+            row[-1] = ", ".join(label for label in row[-1].split(", ") if label != old)
+    return data
+
+
 @app.route("/shift_transfer", methods=["GET"])
 def shift_transfer():
     report=load_json_file(JR_FILE,{})
-    data=report.get("shift") or {}
+    data=shift_without_event(report.get("shift") or {})
     selected=request.args.get("shift","").upper()
     if selected not in ("AM","PM"):selected=data.get("default","AM")
     response=make_response(render_template("shift_transfer.html",data=data,selected=selected,
@@ -2965,7 +2977,7 @@ def st_workbook(report,key):
     from openpyxl.styles import Font, PatternFill, Alignment
     from openpyxl.utils import get_column_letter
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-    data=report["shift"]
+    data=shift_without_event(report["shift"])
     part=data["shifts"][key]
     book=Workbook()
     book.remove(book.active)
