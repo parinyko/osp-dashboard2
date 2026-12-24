@@ -1697,11 +1697,11 @@ def save_team3_fields():
 def status_team_3bb():
     if request.method=="POST":
         return upload_job_excel()
-    if not ORIGINAL_DATA:
+    if not RAW_DATA:
         load_latest_excel_into_memory()
     roster = team3_roster()
     with DATA_LOCK:
-        frame, updated, uploader = all_jobs_frame("3bb"), LAST_UPDATE, LAST_UPLOADER
+        frame, updated, uploader = monitor_frame(True), LAST_UPDATE, LAST_UPLOADER
     return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated,uploaded_by=uploader)
 
 
@@ -1713,13 +1713,25 @@ def job_monitor():
 def job_3bb():
     return monitor_page(True)
 
+def job_monitor_rows(is_3bb):
+    if not is_3bb:
+        return monitor_frame(False)
+    frame = pd.DataFrame(ORIGINAL_DATA)
+    if frame.empty or "Zone" not in frame:
+        return frame.iloc[:0].copy()
+    zones = frame["Zone"].fillna("").astype(str).str.upper()
+    valid = zones.str.contains(THREE_BB_CODE, na=False)
+    valid &= ~normalize_status_series(frame).str.contains("done(not leave)", regex=False)
+    valid &= ~normalize_priority_series(frame).isin(["", "none"])
+    return sort_by_team(frame.loc[valid].copy())
+
 def monitor_page(is_3bb):
     if request.method == "POST":
         return upload_job_excel()
-    if not RAW_DATA:
+    if not (ORIGINAL_DATA if is_3bb else RAW_DATA):
         load_latest_excel_into_memory()
     with DATA_LOCK:
-        frame = monitor_frame(is_3bb)
+        frame = job_monitor_rows(is_3bb)
         updated, uploader = LAST_UPDATE, LAST_UPLOADER
     totals = calculate_totals(frame)
     jobs = frame.to_dict(orient="records")
@@ -3309,7 +3321,7 @@ def export_excel():
         if pri:
             df = df[normalize_priority_series(df).eq(pri)]
     else:
-        df = monitor_frame(is_3bb)
+        df = job_monitor_rows(is_3bb)
     if "Assign to" in df:
         for field in ("Remark","Contact"):
             if field in df.columns:
