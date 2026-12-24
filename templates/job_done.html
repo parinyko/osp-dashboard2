@@ -481,7 +481,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 <select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
 <div class="cs-tools" role="group" aria-label="กลุ่ม Subsystem"><label>Priority <select id="cs-priority"><option value="split" selected>แยก Critical / Major</option><option value="Critical">Critical</option><option value="Major">Major</option><option value="both">รวม Critical + Major</option></select></label><strong>Subsystem</strong>
 <label><input type="checkbox" id="cs-any" checked>ทั้งหมด</label>
-<label><input type="checkbox" id="cs-MBB">MBB</label><label><input type="checkbox" id="cs-EDS">EDS</label><label><input type="checkbox" id="cs-FBB">FBB</label><small>เลือกได้หลายกลุ่ม</small></div>
+<label><input type="checkbox" id="cs-MBB">MBB</label><label><input type="checkbox" id="cs-EDS">EDS</label><label><input type="checkbox" id="cs-FBB">FBB</label><label><input type="checkbox" id="cs-Splitter">Splitter</label><label title="Subsystem ที่ยังไม่ได้จัดกลุ่มหรือค่าว่าง"><input type="checkbox" id="cs-Other">อื่น ๆ</label><small>เลือกได้หลายกลุ่ม</small></div>
 <p id="cs-status" role="status">กำลังโหลด Monthly Report…</p>
 <style>
 #company-sla .cs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,570px),1fr));gap:12px}
@@ -3233,6 +3233,8 @@ let data,after,jobIds,bins
 const priorityView=byId('cs-priority'),cache=new Map()
 const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s._-]/g,'')
 const systemGroups = new Map([
+    ['AIRNET-OSP','MBB'],['AIRNET-ISP','MBB'],['DATACOM','MBB'],['SWITCHING-ISP','MBB'],['FACILITY-ISP','MBB'],
+    ['EDS IPLC-ISP','EDS'],['FTTX-ISP','FBB'],['SPLITTER-ISP','Splitter'],
     ['TRANSMISSION-OSP','MBB'],
     ['EDS-OSP','EDS'], ['ETS-OSP','EDS'], ['EDS SW NODE-OSP','EDS'], ['EDS IPLC-OSP','EDS'],
     ['FTTH-OSP','FBB'], ['FTTB-OSP','FBB'], ['FTTX-OSP','FBB'],
@@ -3241,7 +3243,7 @@ const systemGroups = new Map([
     ['EDS-ISP','EDS'], ['ETS-ISP','EDS'], ['EDS SW NODE-ISP','EDS'],
     ['FTTH-ISP','FBB'], ['FTTB-ISP','FBB']
   ]);
-const filters=['MBB','EDS','FBB'],anyGroup=byId('cs-any')
+const filters=['MBB','EDS','FBB','Splitter','Other'],anyGroup=byId('cs-any')
 let sourceRecords=null
 function updateGroups(){
  anyGroup.checked=!filters.some(g=>byId('cs-'+g).checked)
@@ -3293,7 +3295,7 @@ function activate(key){
  for(const [id,r] of Object.entries(records)){
   const yr=+r[0],i=+r[1]-1,a=r[14]||[]
   if(!bins[yr]||!Number.isInteger(i)||i<0||i>11||!['CRITICAL','MAJOR'].includes(normalize(a[0])))continue
-  if(active.size&&!active.has(systemGroups.get(String(r[3]??'').trim().toUpperCase().replace(/\s+/g,' '))))continue
+  if(active.size&&!active.has(systemGroups.get(String(r[3]??'').trim().toUpperCase().replace(/\s+/g,' ').replace(/\s*-\s*/g,'-'))||'Other'))continue
   if(key!=='both'&&normalize(a[0])!==key.toUpperCase())continue
   const name=normalize(r[12]).replace(/FASTEL/g,'FASTTEL')
   if(!aliases.has(name)){
