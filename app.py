@@ -2294,7 +2294,11 @@ def jr_report(remain, income, user, names, backfill=None):
                 future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
                 site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
     jr_recover_previous()
-    extra = jr_supplement(monitor, income, start, end)
+    # Allow open jobs scheduled ahead through the monitor Create Time check.
+    # Any other query row with the same ID still blocks supplementation.
+    closed = income["Status"].fillna("").astype(str).str.strip().str.casefold().isin(JR_CLEAR)
+    future_open = dates.gt(end) & ~sites.str.startswith(prefixes) & ~closed
+    extra = jr_supplement(monitor, income.loc[~future_open], start, end)
     for item in extra:
         for group in ("All",item["group"]):
             counts[group][JR_PRI.index(item["priority"])][2] += 1
