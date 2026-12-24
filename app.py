@@ -1541,13 +1541,29 @@ def upload_job_excel():
         flash(f"อ่านไฟล์ไม่สำเร็จ: {exc}","error")
     return redirect(request.path)
 
+def ais_job_details(records):
+    grouped = {}
+    for record in records:
+        team = clean_text(record.get("Assign to")).casefold()
+        if not team:
+            continue
+        code = next((clean_text(record.get(k)) for k in ("Job ID","JobID","JB ID","JB_ID") if clean_text(record.get(k))), "")
+        status = clean_text(record.get("Status")) or "ไม่ระบุ"
+        grouped.setdefault(team, []).append((code or "ไม่ระบุ Job ID", status))
+    return grouped
+
+
 @app.route("/dashboard", methods=["GET","POST"])
 def dashboard():
     if request.method=="POST":
         return upload_job_excel()
     if not DATA: load_latest_excel_into_memory()
     with DATA_LOCK:
-        view = dict(data=apply_group_rowspans(dashboard_area_rows()), total_jobs=TOTAL_JOBS,
+        rows = apply_group_rowspans(dashboard_area_rows())
+        details = ais_job_details(RAW_DATA)
+        for row in rows:
+            row["jobs"] = details.get(row["user"].strip().casefold(), [])
+        view = dict(data=rows, total_jobs=TOTAL_JOBS,
                     total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,
                     last_update=LAST_UPDATE,uploaded_by=LAST_UPLOADER)
     return render_template("index.html",**view)
