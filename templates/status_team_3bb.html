@@ -420,6 +420,9 @@ html[data-team-theme=night] .rail a:hover{background:#235448}
 html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:white}
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
+@keyframes teamFreePulse{0%,100%{background-color:#ffdb29}50%{background-color:#fff6bc}}
+:is(#ais,#staffTable) .tag.team-free{background-color:#ffdb29;color:#473600!important;animation:teamFreePulse 1.4s steps(1,end) infinite}
+@media(prefers-reduced-motion:reduce){:is(#ais,#staffTable) .tag.team-free{animation:none}}
 @keyframes teamFollowPulse {
   0%,49% { background-color:#c10b22; color:#fff }
   50%,100% { background-color:#ffe0e3; color:#a60016 }
@@ -489,7 +492,7 @@ const edits={};
 {% for key,entry in edits.items() %}edits[{{ key|tojson }}]={remark:{{ entry.get('remark','')|tojson }},staff_by:{{ entry.get('staff_by','')|tojson }},remark_by:{{ entry.get('remark_by','')|tojson }}};
 {% endfor %}
 const rows={{ roster|tojson }},work={{ work|tojson }}, $=id=>document.getElementById(id), zones=['BKK','NTB','PTT','SPK','TRI','RAR','OS_BCL'].filter(z=>rows.some(r=>r[0]===z&&r[1])),teams=[...new Set(rows.map(r=>r[1]).filter(Boolean))];
-const colors={Accepted:'#ffe4e5 #942b3c','On-Site':'#ffdf42 #493600','ว่าง':'#dcf6e8 #156349',Working:'#ffe4e5 #942b3c',Assigned:'#ffe4e5 #942b3c',Departed:'#fff0bc #895c05',Held:'#e0efff #216196'};
+const colors={Accepted:'#ffe4e5 #942b3c','On-Site':'#087544 white','ว่าง':'#dcf6e8 #156349',Working:'#ffe4e5 #942b3c',Assigned:'#ffe4e5 #942b3c',Departed:'#fff0bc #895c05',Held:'#e0efff #216196'};
 const hasData=work.total>0||{{ (updated is defined and updated not in [none,'','-'])|tojson }};
 const canonical=new Map(['On-Site','Assigned','Accepted','Departed','Held'].map(x=>[x.toLowerCase().replace(/[ -]/g,''),x]));
 function teamPhase(state,values){
@@ -507,6 +510,7 @@ function teamPhase(state,values){
  return [...(Object.hasOwn(phases,current)?phases[current]:['มีงาน','มีงาน','#eef2f6','#45576a']),current||'—'];
 }
 function phaseBadge([label,hint,bg,fg,current]){
+ if(label==='ว่าง')return '<span class="tag pill team-free" title="พร้อมรับงาน">ว่าง</span>';
  if(current==='Accepted'||current==='Assigned')return '<span class="tag pill team-follow" title="'+hint+'"><b>'+label+'</b></span>';
  return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
 }
@@ -517,7 +521,8 @@ function matchesPhase(sel,state,values){
 }
 
 function currentBadge([label,hint,bg,fg,current]){
- if(current==='—'&&label==='ว่าง')return '<span class="tag" style="background:#dcf6e8!important;color:#156349!important">ไม่มี Job</span>';
+ if(current==='On-Site'){bg='#087544';fg='white'}
+ if(current==='—'&&label==='ว่าง')return '<span class="tag team-free">ไม่มี Job</span>';
  if(current==='—')return current;
  if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow"><b>'+esc(current)+'</b></span>';
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
