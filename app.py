@@ -1697,11 +1697,11 @@ def save_team3_fields():
 def status_team_3bb():
     if request.method=="POST":
         return upload_job_excel()
-    if not RAW_DATA:
+    if not ORIGINAL_DATA:
         load_latest_excel_into_memory()
     roster = team3_roster()
     with DATA_LOCK:
-        frame, updated, uploader = monitor_frame(True), LAST_UPDATE, LAST_UPLOADER
+        frame, updated, uploader = all_jobs_frame("3bb"), LAST_UPDATE, LAST_UPLOADER
     return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated,uploaded_by=uploader)
 
 
