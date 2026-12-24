@@ -421,7 +421,7 @@ html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
 @keyframes teamFreePulse{0%,100%{background-color:#ffdb29}50%{background-color:#fff6bc}}
-:is(#ais,#staffTable) .tag.team-free{background-color:#ffdb29;color:#473600!important;animation:teamFreePulse 1.4s steps(1,end) infinite}
+:is(#ais,#staffTable) .tag.team-free{background-color:#ffdb29;color:#473600!important;animation:teamFreePulse 2.5s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){:is(#ais,#staffTable) .tag.team-free{animation:none}}
 @keyframes teamFollowPulse {
   0%,49% { background-color:#c10b22; color:#fff }
@@ -468,7 +468,7 @@ html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;c
 {% endwith %}
 
 
-<section class="panel"><div class="filters"><nav id=zones></nav><input id=q type=search placeholder="ค้นหารหัสทีม หรือชื่อผู้ปฏิบัติงาน" aria-label="ค้นหา"><select id=view aria-label="การแสดงผล"><option value=team>แยกตามทีม</option><option value=member>แยกตามรายชื่อ</option></select><select id=state aria-label="สถานะ"><option value="">ทุกสถานะ</option><optgroup label="Status"><option>กำลังปฏิบัติงาน</option><option>กำลังเดินทาง</option><option>ต้องติดตาม</option><option>พักงานชั่วคราว</option><option>ว่าง</option><option>Unavailable</option></optgroup><optgroup label="Current Status"><option>On-Site</option><option>Departed</option><option>Accepted</option><option>Assigned</option><option>Held</option></optgroup></select><button type="button" id="readyOnly" aria-pressed="false" aria-controls="staffTable" title="ซ่อนเฉพาะทีมที่ไม่พร้อมรับงาน">ซ่อนทีมไม่พร้อมรับงาน</button><button id=staffToggle type="button" aria-controls="staffTable" aria-expanded="false" title="ASSIGN_STAFF_NAME">แสดงรายชื่อ</button><button id=reset>ล้างตัวกรอง</button></div><div class="table-wrap"><table id="staffTable"><thead><tr>
+<section class="panel"><div class="filters"><nav id=zones></nav><input id=q type=search placeholder="ค้นหารหัสทีม หรือชื่อผู้ปฏิบัติงาน" aria-label="ค้นหา"><select id=view aria-label="การแสดงผล"><option value=team>แยกตามทีม</option><option value=member>แยกตามรายชื่อ</option></select><select id=state aria-label="สถานะ"><option value="">ทุกสถานะ</option><optgroup label="Status"><option>กำลังปฏิบัติงาน</option><option>กำลังเดินทาง</option><option>ต้องติดตาม</option><option>พักงานชั่วคราว</option><option>ว่าง</option><option>ไม่พร้อมรับงาน</option></optgroup><optgroup label="Current Status"><option>On-Site</option><option>Departed</option><option>Accepted</option><option>Assigned</option><option>Held</option></optgroup></select><button type="button" id="readyOnly" aria-pressed="false" aria-controls="staffTable" title="ซ่อนเฉพาะทีมที่ไม่พร้อมรับงาน">ซ่อนทีมไม่พร้อมรับงาน</button><button id=staffToggle type="button" aria-controls="staffTable" aria-expanded="false" title="ASSIGN_STAFF_NAME">แสดงรายชื่อ</button><button id=reset>ล้างตัวกรอง</button></div><div class="table-wrap"><table id="staffTable"><thead><tr>
 <th>Zone</th><th>User / Team</th><th class="staff">ASSIGN_STAFF_NAME</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th>
 </tr></thead><tbody id="body"></tbody></table></div><footer class="tableFoot"><strong id="result"></strong><span id="note" title="ว่าง = ไม่พบงานที่จับคู่กับทีม · จำนวนงานเป็นยอดต่อทีมแม้ดูรายบุคคล"></span></footer></section></main><dialog id="jobIssues" aria-label="งานที่จับคู่ทีมไม่ได้"><form method="dialog"><button style="float:right">ปิด ×</button></form><h3>งานที่จับคู่ทีมไม่ได้ · {{ work.unmatched|length }} งาน</h3>{% for j,z,st,why in work.unmatched %}<div>{{ j }} · {{ z }} · {{ st }} · {{ why }}</div>{% endfor %}</dialog>
 <aside class="mintSide"><section class="totals"><h2>ภาพรวมทุกทีม</h2><div class="kpis" id="metrics" aria-label="ภาพรวมทุกทีม"></div></section><section><h2>ทีมว่างตามโซน</h2><div id="zoneStats"></div><small>ว่าง / ทั้งหมด · ทุกทีม</small></section>
@@ -497,11 +497,11 @@ const hasData=work.total>0||{{ (updated is defined and updated not in [none,'','
 const canonical=new Map(['On-Site','Assigned','Accepted','Departed','Held'].map(x=>[x.toLowerCase().replace(/[ -]/g,''),x]));
 function teamPhase(state,values){
  const current=primaryCurrentStatus(values)[0]||'';
- if(state==='ไม่พร้อมรับงาน')return ['Unavailable','ไม่พร้อมปฏิบัติงาน','#222222','white','ไม่พร้อมรับงาน'];
+ if(state==='ไม่พร้อมรับงาน')return ['ไม่พร้อมรับงาน','ไม่พร้อมปฏิบัติงาน','#475569','white',current||'—'];
  if(state==='ว่าง')return ['ว่าง','พร้อมรับงาน','#dcf6e8','#156349','—'];
  if(!state)return ['—','ยังไม่มีข้อมูล','#eef2f6','#45576a','—'];
  const phases={
- 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#ffdf42','#493600'],
+ 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#caf3db','#075932'],
  'Departed':['กำลังเดินทาง','กำลังเดินทาง','#ffb454','#663000'],
  'Accepted':['ต้องติดตาม','กำลังเตรียมตัวออกเดินทาง','#910d22','white'],
  'Assigned':['ต้องติดตาม','ได้รับมอบหมายงานแล้ว','#910d22','white'],
@@ -511,7 +511,7 @@ function teamPhase(state,values){
 }
 function phaseBadge([label,hint,bg,fg,current]){
  if(label==='ว่าง')return '<span class="tag pill team-free" title="พร้อมรับงาน">ว่าง</span>';
- if(current==='Accepted'||current==='Assigned')return '<span class="tag pill team-follow" title="'+hint+'"><b>'+label+'</b></span>';
+ if(label==='ต้องติดตาม')return '<span class="tag pill team-follow" title="'+hint+'"><b>'+label+'</b></span>';
  return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
 }
 function matchesPhase(sel,state,values){
@@ -520,10 +520,10 @@ function matchesPhase(sel,state,values){
  return sel===phase[0]||sel===phase[4];
 }
 
-function currentBadge([label,hint,bg,fg,current]){
- if(current==='On-Site'){bg='#087544';fg='white'}
- if(current==='—'&&label==='ว่าง')return '<span class="tag team-free">ไม่มี Job</span>';
- if(current==='—')return current;
+function currentBadge(values,count){
+ if(Number(count)===0)return '-';
+ const [,hint,bg,fg,current]=teamPhase('Working',values);
+ if(current==='—')return '-';
  if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow"><b>'+esc(current)+'</b></span>';
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
 }
@@ -659,7 +659,7 @@ function render(){
  const field=(k,label)=>'<td class="'+k+'"><button class="input" data-i="'+i+'" data-field="'+k+'" aria-label="'+label+'">'+esc(edits[editKey]?.[k]||label)+'</button>'+editedBy(editKey,k)+'</td>';
  return '<tr class="'+(state==='ไม่พร้อมรับงาน'?'offline':'')+'" style="--zone:'+bg+'">'+(first?'<td class="zone" rowspan="'+spans.get(z)+'"><b>'+z+'</b></td>':'')+
  '<td class="user">'+esc(t)+'</td><td class="staff">'+(names.filter(Boolean).map(esc).join('<br>')||'—')+'<br><button type="button" class="staffEdit" data-i="'+i+'" data-field="staff">แก้ไขรายชื่อ</button>'+editedBy(editKey,'staff')+'</td>'+
- '<td class="status">'+phaseBadge(teamPhase(state,states))+'</td><td class="count">'+count+'</td><td class="status current">'+currentBadge(teamPhase(state,states))+'</td>'+field('remark','ระบุ Remark')+'</tr>';
+ '<td class="status">'+phaseBadge(teamPhase(state,states))+'</td><td class="count">'+count+'</td><td class="status current">'+(hasData?currentBadge(states,jobs.length):"—")+'</td>'+field('remark','ระบุ Remark')+'</tr>';
  }).join('')||'<tr><td colspan="7">ไม่พบข้อมูลที่ตรงกับตัวกรอง</td></tr>';
  const visibleTeams=[...new Map(list.map(g=>[g.editKey,g.state])).values()];
  $('result').textContent=(zone||'ทุกโซน')+' · '+visibleTeams.length+' ทีม'+(view==='team'?'':' · '+list.length+' แถว')+(hasData?'   /   ว่าง '+visibleTeams.filter(v=>v==='ว่าง').length+'   /   ทีมที่มีงาน '+visibleTeams.filter(v=>v==='Working').length:'');
@@ -691,7 +691,7 @@ $('readyOnly').onclick=()=>{
  render();
 };
 $('state').onchange=()=>{
- if($('state').value==='Unavailable')setReady(false);
+ if($('state').value==='ไม่พร้อมรับงาน')setReady(false);
  render();
 };
 $('reset').onclick=()=>{setReady(false);zone='';$('q').value=$('state').value='';$('view').value='team';staffVisibility(false);render()};
