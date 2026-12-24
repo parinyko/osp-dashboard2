@@ -474,6 +474,11 @@ html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;c
 @media (prefers-reduced-motion:reduce),print {
   :is(#ais,#staffTable) .team-follow > b {animation:none}
 }
+</style><style>
+#ais td.count summary{padding:5px 0;cursor:pointer}
+#ais td.count details div{padding:4px 0;font-weight:500;overflow-wrap:anywhere}
+html[data-team-theme=night] #ais tr:not(.away) td.count summary{color:#bcdfd7}
+#ais tr.away td.count summary{color:inherit}
 </style></head><body class="noPhone">
 <aside id="teamNav" class="rail"><div class="menuTitle"><b>เมนูหลัก</b><button type="button" id="closeMenu" class="menuKey" aria-controls="teamNav" aria-label="ซ่อนเมนูและขยายตาราง" title="ซ่อนเมนูและขยายตาราง">☰</button></div><nav aria-label="เมนูหลัก"><a href="/"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2 11L12 2l10 9 M5 9v12h5v-7h4v7h5V9"/></svg>หน้าแรก</a><a href="/dashboard" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team AIS</a><a href="/status_team_3bb"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team 3BB</a><a href="/job_monitor"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 5h1 M8 5h13 M3 12h1 M8 12h13 M3 19h1 M8 19h13"/></svg>Job Monitor</a><a href="/all_jobs?network=all"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z"/></svg>All Jobs</a></nav></aside>
 <main class="mintMain"><div class="st-tools"><div><button type="button" id="openMenu" class="menuKey" aria-controls="teamNav" aria-label="เปิดเมนูหลัก" title="เปิดเมนูหลัก">☰</button><h1>Status Team AIS</h1><div class="date">อัปเดต {{ last_update or '—' }} · อัปโหลด Excel โดย <b>{{ uploaded_by|default("ไม่ระบุ",true)|e }}</b></div></div>
@@ -518,7 +523,7 @@ const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&am
 const EDIT_PASSWORD = '1234';
 const teams=[
 {% for row in data if row.zone not in ['BKK2','SPK','NTB','AIS'] %}
-{zone:{{row.zone|tojson}},user:{{row.user|tojson}},contact:{{(row.contact or '')|tojson}},remark:{{(row.remark or '')|tojson}},area:{{(row.area or '')|tojson}},count:{{row.job_count|int}},current:{{(row.status_text or '')|tojson}}},
+{zone:{{row.zone|tojson}},user:{{row.user|tojson}},contact:{{(row.contact or '')|tojson}},remark:{{(row.remark or '')|tojson}},area:{{(row.area or '')|tojson}},jobs:{{row.jobs|default([])|tojson}},count:{{row.job_count|int}},current:{{(row.status_text or '')|tojson}}},
 {% endfor %}];
 const zones=[...new Set(teams.map(t=>t.zone))],groups=['ทุกโซน','DMP','Origin','Express'];
 function group(t){return /^dmp$/i.test(t.zone)?1:/^origin$/i.test(t.zone)?2:3}
@@ -578,6 +583,11 @@ function currentBadge([label,hint,bg,fg,current]){
  if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow"><b>'+esc(current)+'</b></span>';
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
 }
+function jobCount(t,open){
+ if(!t.jobs.length)return String(t.count);
+ return '<details data-team="'+t.index+'"'+(open?' open':'')+'><summary>'+t.jobs.length+'</summary>'+
+ t.jobs.map(([id,status])=>'<div>'+esc(id)+' · '+esc(status)+'</div>').join('')+'</details>';
+}
 function primaryCurrentStatus(values){
  const labels=['On-Site','Departed','Accepted','Assigned','Held'];
  const key=v=>String(v||'').toLowerCase().replace(/[\s_-]+/g,'').replace(/^(depart|deperted)$/,'departed');
@@ -608,11 +618,12 @@ function render(){
  const q=$('q').value.toLowerCase().trim(),v=$('state').value;
  const list=teams.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(matchesPhase(v,t.state,states(t)))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
  const field=(t,k)=>'<td class="'+(k==='contact'?'phone':k)+'"><button class="cell" data-id="'+t.index+'" data-field="'+k+'" title="'+esc(t[k]||k)+'">'+esc(t[k]||({contact:'เพิ่มเบอร์',remark:'ระบุ Remark',area:'ระบุพื้นที่'})[k])+'</button></td>';
+ const opened=new Set([...$('tbody').querySelectorAll('details[data-team][open]')].map(d=>d.dataset.team));
  $('tbody').innerHTML=list.map((t,j)=>{
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t)))+'</td><td class="center"><b>'+t.count+'</b></td><td class="center">'+currentBadge(teamPhase(t.state,states(t)))+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t)))+'</td><td class="center count">'+jobCount(t,opened.has(String(t.index)))+'</td><td class="center">'+currentBadge(teamPhase(t.state,states(t)))+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  ทีมที่มีงาน '+list.filter(t=>t.state==='Working').length;
 }
