@@ -976,10 +976,28 @@ def get_request_value(name):
 AREA_FILE = BASE_DIR / "areas.json"
 AREA_LOCK = threading.Lock()
 
-def dashboard_area_rows():
+def status_monitor_frame():
+    """Both team rosters use the same uploaded jobs, before network and subsystem filters."""
+    frame = pd.DataFrame(ORIGINAL_DATA)
+    if frame.empty:
+        return frame
+    status = normalize_status_series(frame).str.replace(r"[\s\u200b\ufeff]", "", regex=True)
+    frame = frame.loc[~status.str.contains("done(notleave)", regex=False)].copy()
+    if "Job ID" not in frame:
+        frame["Job ID"] = ""
+    for col in ("JobID","JB ID","JB_ID"):
+        if col in frame:
+            blank = frame["Job ID"].map(clean_text).eq("")
+            frame.loc[blank,"Job ID"] = frame.loc[blank,col]
+    ids = frame["Job ID"].map(clean_text).str.casefold()
+    return frame.loc[ids.ne("") & ~ids.duplicated()].copy()
+
+def dashboard_area_rows(frame=None):
+    if frame is None:
+        frame = status_monitor_frame()
     edits = load_json_file(AREA_FILE, {})
     return [dict(row, area=edits.get(row["user"], row.get("area", "")))
-            for row in (DATA or empty_dashboard_data())]
+            for row in build_dashboard_data(frame)]
 
 @app.route("/save_area", methods=["POST"])
 def save_area():
@@ -1552,14 +1570,16 @@ def ais_job_details(records):
 def dashboard():
     if request.method=="POST":
         return upload_job_excel()
-    if not DATA: load_latest_excel_into_memory()
+    if not ORIGINAL_DATA: load_latest_excel_into_memory()
     with DATA_LOCK:
-        rows = apply_group_rowspans(dashboard_area_rows())
-        details = ais_job_details(RAW_DATA)
+        frame = status_monitor_frame()
+        rows = apply_group_rowspans(dashboard_area_rows(frame))
+        totals = calculate_totals(frame)
+        details = ais_job_details(frame.to_dict("records"))
         for row in rows:
             row["jobs"] = details.get(row["user"].strip().casefold(), [])
-        view = dict(data=rows, total_jobs=TOTAL_JOBS,
-                    total_critical=TOTAL_CRITICAL,total_major=TOTAL_MAJOR,total_minor=TOTAL_MINOR,
+        view = dict(data=rows, total_jobs=totals["jobs"],
+                    total_critical=totals["critical"],total_major=totals["major"],total_minor=totals["minor"],
                     last_update=LAST_UPDATE,uploaded_by=LAST_UPLOADER)
     return render_template("index.html",**view)
 
@@ -1697,11 +1717,11 @@ def save_team3_fields():
 def status_team_3bb():
     if request.method=="POST":
         return upload_job_excel()
-    if not RAW_DATA:
+    if not ORIGINAL_DATA:
         load_latest_excel_into_memory()
     roster = team3_roster()
     with DATA_LOCK:
-        frame, updated, uploader = monitor_frame(True), LAST_UPDATE, LAST_UPLOADER
+        frame, updated, uploader = status_monitor_frame(), LAST_UPDATE, LAST_UPLOADER
     return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated,uploaded_by=uploader)
 
 
