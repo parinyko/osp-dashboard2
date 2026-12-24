@@ -421,12 +421,12 @@ html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
 @keyframes teamFollowPulse {
-  0%,100% {box-shadow:inset 0 0 0 32px rgba(255,164,54,0)}
-  50% {box-shadow:inset 0 0 0 32px #ffac49}
+  0%,100% {box-shadow:inset 0 0 0 32px rgba(215,18,42,0)}
+  50% {box-shadow:inset 0 0 0 32px #d7122a}
 }
 #ais .tag.team-follow, #staffTable .tag.team-follow {
-  color:#632900!important;
-  background:#ffead1!important;
+  color:white!important;
+  background:#910d22!important;
   animation:teamFollowPulse 1.5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion:reduce),print {
@@ -495,15 +495,16 @@ function teamPhase(state,values){
  if(state==='ว่าง')return ['ว่าง','พร้อมรับงาน','#dcf6e8','#156349','—'];
  if(!state)return ['—','ยังไม่มีข้อมูล','#eef2f6','#45576a','—'];
  const phases={
- 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#ffe1e4','#b01829'],
- 'Departed':['กำลังเดินทาง','กำลังเดินทาง','#ffe1e4','#b01829'],
- 'Accepted':['ต้องติดตาม','กำลังเตรียมตัวออกเดินทาง','#ffead1','#a34000'],
- 'Assigned':['ต้องติดตาม','ได้รับมอบหมายงานแล้ว','#ffead1','#a34000'],
+ 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#075c39','white'],
+ 'Departed':['กำลังเดินทาง','กำลังเดินทาง','#ffb454','#663000'],
+ 'Accepted':['ต้องติดตาม','กำลังเตรียมตัวออกเดินทาง','#910d22','white'],
+ 'Assigned':['ต้องติดตาม','ได้รับมอบหมายงานแล้ว','#910d22','white'],
  'Held':['พักงานชั่วคราว','พักงานชั่วคราว','#e0efff','#216196']
  };
  return [...(Object.hasOwn(phases,current)?phases[current]:['มีงาน','มีงาน','#eef2f6','#45576a']),current||'—'];
 }
-function phaseBadge([label,hint,bg,fg]){
+function phaseBadge([label,hint,bg,fg,current]){
+ if(current==='Accepted'||current==='Assigned')return '<span class="tag pill team-follow" title="'+hint+'">'+label+'</span>';
  return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
 }
 function matchesPhase(sel,state,values){
@@ -513,6 +514,7 @@ function matchesPhase(sel,state,values){
 }
 
 function currentBadge([label,hint,bg,fg,current]){
+ if(current==='—'&&label==='ว่าง')return '<span class="tag" style="background:#dcf6e8!important;color:#156349!important">ไม่มี Job</span>';
  if(current==='—')return current;
  if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow">'+esc(current)+'</span>';
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
