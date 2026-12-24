@@ -739,6 +739,7 @@ td.col-title .site-down-alert {
       <button type="button" class="subsystem-filter" aria-pressed="false" data-subsystem-group="eds" title="EDS 4 Sub Systems">EDS <span class="n" id="edsCount">0</span></button>
       <button type="button" class="subsystem-filter" aria-pressed="false" data-subsystem-group="fbb" title="FTTB · FTTH · FTTX">FBB <span class="n" id="fbbCount">0</span></button>
       <button type="button" class="subsystem-filter" aria-pressed="false" data-subsystem-group="splitter" title="Splitter-OSP">Splitter <span class="n" id="splitterCount">0</span></button>
+      {% if mode == "3bb" %}<button type="button" class="subsystem-filter" aria-pressed="false" data-subsystem-group="other">อื่น ๆ <span class="n" id="otherCount">0</span></button>{% endif %}
     </div>
     {% endif %}
     <span id="activeFilterText" class="jh-active">แสดงทั้งหมด</span>
@@ -1645,7 +1646,7 @@ function getSubsystemGroup(value){
     }
   }
 
-  return '';
+  return document.getElementById('otherCount') ? 'other' : '';
 }
 
 
@@ -1762,7 +1763,7 @@ function updateSummary(visible){
 
 
 function updateSubsystemCounts(){
-  const counts = {mbb:0, eds:0, fbb:0, splitter:0};
+  const counts = {mbb:0, eds:0, fbb:0, splitter:0, other:0};
 
   document.querySelectorAll('.job-row').forEach(row => {
     const group = getSubsystemGroup(row.dataset.subsystem);
@@ -1902,7 +1903,7 @@ function updateActiveFilters(){
   if(activeText){
     const parts = [];
     if(filterState.selectedGroups.size){
-      const names = {mbb:'MBB', eds:'EDS', fbb:'FBB', splitter:'Splitter'};
+      const names = {mbb:'MBB', eds:'EDS', fbb:'FBB', splitter:'Splitter',other:'อื่น ๆ'};
       parts.push('Sub System: ' + Object.keys(names).filter(k=>filterState.selectedGroups.has(k)).map(k=>names[k]).join(' + '));
     }
     if(ALL_MODE) parts.push('Sub System: ' + subsystemLabel());
