@@ -460,16 +460,19 @@ html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
 @keyframes teamFollowPulse {
-  0%,100% {box-shadow:inset 0 0 0 32px rgba(215,18,42,0)}
-  50% {box-shadow:inset 0 0 0 32px #d7122a}
+  0%,49% { background-color:#c10b22; color:#fff }
+  50%,100% { background-color:#ffe0e3; color:#a60016 }
 }
-#ais .tag.team-follow, #staffTable .tag.team-follow {
-  color:white!important;
-  background:#910d22!important;
-  animation:teamFollowPulse 1.5s ease-in-out infinite;
+#ais .tag.team-follow,#staffTable .tag.team-follow {
+  background:#c10b22!important;color:white!important;padding:0!important;
+  display:inline-block;border-radius:12px;overflow:hidden;vertical-align:middle;
+}
+:is(#ais,#staffTable) .team-follow > b {
+  display:block;padding:4px 9px;white-space:nowrap;font-weight:700;
+  animation:teamFollowPulse 1.4s steps(1,end) infinite;
 }
 @media (prefers-reduced-motion:reduce),print {
-  #ais .tag.team-follow, #staffTable .tag.team-follow {animation:none}
+  :is(#ais,#staffTable) .team-follow > b {animation:none}
 }
 </style></head><body class="noPhone">
 <aside id="teamNav" class="rail"><div class="menuTitle"><b>เมนูหลัก</b><button type="button" id="closeMenu" class="menuKey" aria-controls="teamNav" aria-label="ซ่อนเมนูและขยายตาราง" title="ซ่อนเมนูและขยายตาราง">☰</button></div><nav aria-label="เมนูหลัก"><a href="/"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M2 11L12 2l10 9 M5 9v12h5v-7h4v7h5V9"/></svg>หน้าแรก</a><a href="/dashboard" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team AIS</a><a href="/status_team_3bb"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 7a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0 M2 20c0-8 13-8 13 0 M16 4q6 3 0 7 M17 14q4 1 4 6"/></svg>Status Team 3BB</a><a href="/job_monitor"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 5h1 M8 5h13 M3 12h1 M8 12h13 M3 19h1 M8 19h13"/></svg>Job Monitor</a><a href="/all_jobs?network=all"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z"/></svg>All Jobs</a></nav></aside>
@@ -560,7 +563,7 @@ function teamPhase(state,values){
  return [...(Object.hasOwn(phases,current)?phases[current]:['มีงาน','มีงาน','#eef2f6','#45576a']),current||'—'];
 }
 function phaseBadge([label,hint,bg,fg,current]){
- if(current==='Accepted'||current==='Assigned')return '<span class="tag pill team-follow" title="'+hint+'">'+label+'</span>';
+ if(current==='Accepted'||current==='Assigned')return '<span class="tag pill team-follow" title="'+hint+'"><b>'+label+'</b></span>';
  return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
 }
 function matchesPhase(sel,state,values){
@@ -572,7 +575,7 @@ function matchesPhase(sel,state,values){
 function currentBadge([label,hint,bg,fg,current]){
  if(current==='—'&&label==='ว่าง')return '<span class="tag" style="background:#dcf6e8!important;color:#156349!important">ไม่มี Job</span>';
  if(current==='—')return current;
- if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow">'+esc(current)+'</span>';
+ if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow"><b>'+esc(current)+'</b></span>';
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
 }
 function primaryCurrentStatus(values){
