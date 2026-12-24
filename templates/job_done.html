@@ -475,12 +475,14 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 </style>
 <main id="company-sla" class="wrap" hidden>
 <div class="cs-tools"><div><h2>SLA รายบริษัท</h2><p>Critical + Major · แยกเดือนตาม REPORT_DATE</p></div>
-<button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button>
+<button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fastel</button><button type="button">● NY Cable</button>
 <label><input type="checkbox" id="cs-values" checked>แสดงค่า SLA (%)</label>
 <select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
 <p id="cs-status" role="status">กำลังโหลด Monthly Report…</p>
 <style>
 #company-sla .cs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,570px),1fr));gap:12px}
+#company-sla .cs-grid.cs-paired{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1100px){#company-sla .cs-grid.cs-paired{grid-template-columns:minmax(0,1fr)}#company-sla .cs-paired article:nth-child(even){margin-bottom:14px}}
 #company-sla .cs-grid article{min-width:0;margin:0}
 #company-sla .cs-grid svg{min-width:590px}
 #company-sla #cs-charts table :is(td,th){padding:7px;font-size:13px}
@@ -488,7 +490,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 </style>
 <div class="cs-tools">
 <select id="cs-format" aria-label="รูปแบบกราฟ"><option value="split">1 · แยกกราฟรายบริษัท</option><option value="table">2 · กราฟรวม + ตารางรายเดือน</option><option value="focus">3 · เน้นปี 2026</option></select>
-<select id="cs-waive" aria-label="ประเภท SLA"><option value="before">Before Waive</option><option value="after">After Waive</option><option value="both">Before และ After Waive</option></select>
+<select id="cs-waive" aria-label="ประเภท SLA"><option value="before">Before Waive</option><option value="after">After Waive</option><option value="both" selected>Before และ After Waive</option></select>
 <button id="cs-all" type="button">ทุกบริษัท</button><span>━━ 2026　┄┄ 2025</span></div>
 <div id="cs-charts"></div>
 <h3>เปรียบเทียบผลรายบริษัท</h3>
@@ -3216,15 +3218,15 @@ const monthlyReady = (async()=>{
 })();
 monthlyReady.catch(()=>{});
 ;(()=>{
-const companies=['Express','DMP','Origin','3BB'],colors=['#008266','#3269d4','#d77915','#854acd'],months='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ')
+const companies=['Express','DMP','Origin','3BB','Fastel','NY Cable'],colors=['#008266','#3269d4','#d77915','#854acd','#c32e60','#097c9e'],months='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ')
 const pct=x=>x.toFixed(1)+'%',ink='#153f37',muted='#617971'
 function txt(x,y,s,size=15,c=ink,w=500,a='start'){return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-weight="'+w+'" text-anchor="'+a+'">'+s+'</text>'}
 function rect(x,y,w,h,c,r=12){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>'}
 function svg(w,h,s){return '<svg xmlns="http://www.w3.org/2000/svg" font-family="Tahoma, Noto Sans Thai, sans-serif" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'">'+s+'</svg>'}
 const page=byId('company-sla'),showValues=byId('cs-values'),year=byId('cs-year'),buttons=[...page.querySelectorAll('button:not(#cs-all)')]
-const selected=new Set([0,1,2,3])
+const selected=new Set(companies.map((_,i)=>i))
 const data={},after={},jobIds={}
-const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s_-]/g,'')
+const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s._-]/g,'')
 function prepare(records){
  const bins={}
  for(const yr of [2025,2026]){
@@ -3237,7 +3239,7 @@ function prepare(records){
   if(!bins[yr]||!Number.isInteger(i)||i<0||i>11||!['CRITICAL','MAJOR'].includes(normalize(a[0])))continue
   const name=normalize(r[12])
   if(!aliases.has(name)){
-   const hits=companies.map((c,k)=>name.includes(c.toUpperCase())?k:-1).filter(k=>k>=0)
+   const hits=companies.map((c,k)=>name.includes(normalize(c))?k:-1).filter(k=>k>=0)
    aliases.set(name,hits.length===1?hits[0]:-1)
   }
   const k=aliases.get(name)
@@ -3280,7 +3282,7 @@ function smallChart(post,k,years){
 function monthlyTable(post,ids,years){
  return '<table><thead><tr><th>บริษัท</th><th>ปี</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead><tbody>'+ids.map(k=>years.map(yr=>'<tr style="color:'+colors[k]+';font-weight:'+(yr===2026?700:400)+'"><td>'+companies[k]+'</td><td>'+yr+'</td>'+(post?after:data)[yr][k].map(v=>'<td>'+(v===null?'—':pct(v))+'</td>').join('')+'</tr>').join('')).join('')+'</tbody></table>'
 }
-function chart(post=false,year='all',ids=[0,1,2,3]){
+function chart(post=false,year='all',ids=companies.map((_,i)=>i)){
 let s=rect(0,0,1344,456,'white',17)+txt(26,37,post?'SLA After Waive (%)':'SLA Before Waive (%)',19,ink,700)
 const x=i=>146+i*98,y=v=>75+(100-v)*324/(step*6)
 for(let v=100-step*6;v<=100;v+=step)if(v>=0)s+=txt(62,y(v)+5,v+'%',15,muted,400,'end')+rect(76,y(v),1238,1,'#deeae5',0)
@@ -3304,7 +3306,7 @@ if(showValues.checked&&layout.value==='focus')for(let i=0;i<12;i++){
  vals.forEach(a=>{a.cy=Math.max(prev+19,y(a.v));prev=a.cy})
  let next=425
  for(const a of vals.reverse()){
- const cy=Math.min(next-19,a.cy),cx=x(i)+dir*30,c=['#006c50','#245abe','#a65300','#7434b6'][a.k]
+ const cy=Math.min(next-19,a.cy),cx=x(i)+dir*30,c=['#006c50','#245abe','#a65300','#7434b6','#b91a50','#036a89'][a.k]
  next=cy
  if(Math.abs(y(a.v)-cy)>1)s+='<path d="M'+x(i)+' '+y(a.v)+' L'+(cx-dir*20)+' '+cy+'" stroke="'+c+'" fill="none"/>'
  s+='<g><title>'+companies[a.k]+' '+yr+' '+months[i]+' '+pct(a.v)+'</title>'+rect(cx-21,cy-8.5,42,17,'white',4)+txt(cx,cy+4.5,pct(a.v),12.5,c,old?500:800,'middle')+'</g>'
@@ -3321,7 +3323,9 @@ function draw(){
  step=Math.max(2,Math.ceil((100-Math.min(100,...series))/6))
  byId('cs-status').textContent=series.length?jobs.length.toLocaleString('en-US')+' งาน · เดือนที่ไม่มีข้อมูลเว้นว่าง · ชี้จุดเพื่อดูค่า':'ไม่พบค่า SLA สำหรับบริษัทและปีที่เลือก กรุณาตรวจสอบ WFM_COMPANY และข้อมูล SLA'
  const metrics=waive.value==='both'?[false,true]:[waive.value==='after']
- byId('cs-charts').innerHTML=metrics.map(p=>{
+ byId('cs-charts').innerHTML=layout.value==='split'&&metrics.length===2
+ ? '<div class="cs-grid cs-paired">'+ids.map(k=>metrics.map(p=>'<article>'+smallChart(p,k,years)+'</article>').join('')).join('')+'</div>'
+ : metrics.map(p=>{
   if(layout.value==='split')return '<div class="cs-grid">'+ids.map(k=>'<article>'+smallChart(p,k,years)+'</article>').join('')+'</div><br>'
   return '<article>'+chart(p,year.value,ids)+(layout.value==='table'&&showValues.checked?monthlyTable(p,ids,years):'')+'</article>'
  }).join('')
