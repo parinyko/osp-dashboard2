@@ -477,7 +477,11 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 <div class="cs-tools"><div><h2>SLA รายบริษัท</h2><p>Critical + Major · แยกเดือนตาม REPORT_DATE</p></div>
 <button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fasttel</button><button type="button">● NY Cable</button>
 <label><input type="checkbox" id="cs-values" checked>แสดงค่า SLA (%)</label>
+<label><input type="checkbox" id="cs-avg" checked>เส้น AVG รายปี</label>
 <select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
+<div class="cs-tools" role="group" aria-label="กลุ่ม Subsystem"><strong>Subsystem</strong>
+<label><input type="checkbox" id="cs-any" checked>ทั้งหมด</label>
+<label><input type="checkbox" id="cs-MBB">MBB</label><label><input type="checkbox" id="cs-EDS">EDS</label><label><input type="checkbox" id="cs-FBB">FBB</label><small>เลือกได้หลายกลุ่ม</small></div>
 <p id="cs-status" role="status">กำลังโหลด Monthly Report…</p>
 <style>
 #company-sla .cs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,570px),1fr));gap:12px}
@@ -3227,8 +3231,51 @@ const page=byId('company-sla'),showValues=byId('cs-values'),year=byId('cs-year')
 const selected=new Set(companies.map((_,i)=>i))
 const data={},after={},jobIds={}
 const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s._-]/g,'')
+const systemGroups = new Map([
+    ['TRANSMISSION-OSP','MBB'],
+    ['EDS-OSP','EDS'], ['ETS-OSP','EDS'], ['EDS SW NODE-OSP','EDS'], ['EDS IPLC-OSP','EDS'],
+    ['FTTH-OSP','FBB'], ['FTTB-OSP','FBB'], ['FTTX-OSP','FBB'],
+    ['SPLITTER-OSP','Splitter'],
+    ['TRANSMISSION-ISP','MBB'], ['TRANSMISSION','MBB'], ['RADIO-OSP','MBB'], ['RADIO-ISP','MBB'], ['RADIO','MBB'], ['WIFI ACCESS-OSP','MBB'], ['WIFI ACCESS-ISP','MBB'], ['FACILITY-BASE STATION','MBB'], ['POWER SYSTEM','MBB'], ['SWITCHING','MBB'],
+    ['EDS-ISP','EDS'], ['ETS-ISP','EDS'], ['EDS SW NODE-ISP','EDS'],
+    ['FTTH-ISP','FBB'], ['FTTB-ISP','FBB']
+  ]);
+const filters=['MBB','EDS','FBB'],anyGroup=byId('cs-any')
+let sourceRecords=null
+function updateGroups(){
+ anyGroup.checked=!filters.some(g=>byId('cs-'+g).checked)
+ if(sourceRecords){prepare(sourceRecords);refresh()}
+}
+anyGroup.onchange=()=>{filters.forEach(g=>byId('cs-'+g).checked=false);updateGroups()}
+filters.forEach(g=>byId('cs-'+g).onchange=updateGroups)
+ const mean=line=>{const vs=line.filter(Number.isFinite);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
+const bins={},avgControl=byId('cs-avg')
+function annual(post,yr,ids){
+ const n=post?2:0
+ return mean(months.map((_,i)=>{
+  let num=0,den=0
+  for(const k of ids){const v=bins[yr][k][i];num+=v[n];den+=v[n+1]}
+  return den?100*num/den:null
+ }))
+}
+function avgLines(post,years,ids,y,mini){
+ if(!avgControl.checked)return ''
+ let out=''
+ for(const yr of years){
+  const val=annual(post,yr,ids)
+  if(val===null)continue
+  const old=yr===2025,color=old?'#905521':'#253e5a',dash=old?' stroke-dasharray="5 4"':''
+  const x=mini?(old?321:155):(old?660:426),top=mini?22:32
+  const label='AVG '+yr+' · '+val.toFixed(2)+'%'
+  out+='<g data-avg="'+yr+'"><title>'+label+'</title><path d="M'+(mini?43:76)+' '+y(val)+'h'+(mini?569:1238)+'" stroke="'+color+'" opacity=".78" stroke-width="1.6"'+dash+'/><path d="M'+x+' '+top+'h22" stroke="'+color+'" stroke-width="2"'+dash+'/>'+txt(x+27,top+4,showValues.checked?label:'AVG '+yr,mini?12:15,color,700)+'</g>'
+ }
+ return out
+}
 function prepare(records){
- const bins={}
+ sourceRecords=records
+ const active=new Set(filters.filter(g=>byId('cs-'+g).checked))
+
+
  for(const yr of [2025,2026]){
   bins[yr]=companies.map(()=>months.map(()=>[0,0,0,0]))
   jobIds[yr]=companies.map(()=>[])
@@ -3237,6 +3284,7 @@ function prepare(records){
  for(const [id,r] of Object.entries(records)){
   const yr=+r[0],i=+r[1]-1,a=r[14]||[]
   if(!bins[yr]||!Number.isInteger(i)||i<0||i>11||!['CRITICAL','MAJOR'].includes(normalize(a[0])))continue
+  if(active.size&&!active.has(systemGroups.get(String(r[3]??'').trim().toUpperCase().replace(/\s+/g,' '))))continue
   const name=normalize(r[12]).replace(/FASTEL/g,'FASTTEL')
   if(!aliases.has(name)){
    const hits=companies.map((c,k)=>name.includes(normalize(c))?k:-1).filter(k=>k>=0)
@@ -3265,6 +3313,7 @@ function smallChart(post,k,years){
   if(v>=0)s+=txt(36,y(v)+4,v+'%',11,muted,400,'end')+rect(43,y(v),569,1,'#e3eee9',0)
  }
  months.forEach((m,i)=>s+=txt(x(i),262,m,12,muted,500,'middle'))
+ s+=avgLines(post,years,[k],y,true)
  let labels=''
  for(const yr of [...years].reverse()){
   const d=lines[yr][k],old=yr===2025
@@ -3286,6 +3335,7 @@ function chart(post=false,year='all',ids=companies.map((_,i)=>i)){
 let s=rect(0,0,1344,456,'white',17)+txt(26,37,post?'SLA After Waive (%)':'SLA Before Waive (%)',19,ink,700)
 const x=i=>146+i*98,y=v=>75+(100-v)*324/(step*6)
 for(let v=100-step*6;v<=100;v+=step)if(v>=0)s+=txt(62,y(v)+5,v+'%',15,muted,400,'end')+rect(76,y(v),1238,1,'#deeae5',0)
+s+=avgLines(post,year==='all'?[2026,2025]:[+year],ids,y,false)
 months.forEach((m,i)=>s+=txt(x(i),435,m,16,muted,500,'middle'))
 for(const yr of [2025,2026]){
 if(year!='all'&&yr!=year)continue
@@ -3329,7 +3379,7 @@ function draw(){
   if(layout.value==='split')return '<div class="cs-grid">'+ids.map(k=>'<article>'+smallChart(p,k,years)+'</article>').join('')+'</div><br>'
   return '<article>'+chart(p,year.value,ids)+(layout.value==='table'&&showValues.checked?monthlyTable(p,ids,years):'')+'</article>'
  }).join('')
- const mean=line=>{const vs=line.filter(Number.isFinite);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
+
  const fmt=v=>v===null?'—':v.toFixed(2)+'%'
  byId('cs-table').innerHTML='<thead><tr><th>บริษัท</th>'+years.map(y=>'<th>Before '+y+'</th><th>After '+y+'</th><th>ผลต่าง (จุด %)</th>').join('')+'</tr></thead><tbody>'+ids.map(k=>'<tr><th style="color:'+colors[k]+'">'+companies[k]+'</th>'+years.map(y=>{
  const b=data[y][k],a=after[y][k],u=mean(b),v=mean(a)
@@ -3341,7 +3391,7 @@ let step=2,loaded=false
 function refresh(){if(loaded&&!page.hidden)draw()}
 buttons.forEach((b,k)=>b.onclick=()=>{if(selected.has(k)){if(selected.size>1)selected.delete(k)}else selected.add(k);refresh()})
 byId('cs-all').onclick=()=>{companies.forEach((_,k)=>selected.add(k));refresh()}
-layout.onchange=waive.onchange=year.onchange=showValues.onchange=refresh
+avgControl.onchange=layout.onchange=waive.onchange=year.onchange=showValues.onchange=refresh
 window.addEventListener('hashchange',refresh)
 monthlyReady.then(records=>{prepare(records);loaded=true;refresh()}).catch(err=>{byId('cs-status').textContent='ไม่สามารถแสดง SLA ได้ · '+err.message})
 
