@@ -555,11 +555,11 @@ function status(t,now){
 let choice=0,show=false,only=false,stamp='',unlocked=false,editing=null;
 function teamPhase(state,values){
  const current=primaryCurrentStatus(values)[0]||'';
- if(state==='ไม่พร้อมรับงาน')return ['Unavailable','ไม่พร้อมปฏิบัติงาน','#45576a','white','ไม่พร้อมรับงาน'];
+ if(state==='ไม่พร้อมรับงาน')return ['Unavailable','ไม่พร้อมปฏิบัติงาน','#222222','white','ไม่พร้อมรับงาน'];
  if(state==='ว่าง')return ['ว่าง','พร้อมรับงาน','#dcf6e8','#156349','—'];
  if(!state)return ['—','ยังไม่มีข้อมูล','#eef2f6','#45576a','—'];
  const phases={
- 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#075c39','white'],
+ 'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#ffdf42','#493600'],
  'Departed':['กำลังเดินทาง','กำลังเดินทาง','#ffb454','#663000'],
  'Accepted':['ต้องติดตาม','กำลังเตรียมตัวออกเดินทาง','#910d22','white'],
  'Assigned':['ต้องติดตาม','ได้รับมอบหมายงานแล้ว','#910d22','white'],
