@@ -475,7 +475,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 </style>
 <main id="company-sla" class="wrap" hidden>
 <div class="cs-tools"><div><h2>SLA รายบริษัท</h2><p>Critical + Major · แยกเดือนตาม REPORT_DATE</p></div>
-<button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fastel</button><button type="button">● NY Cable</button>
+<button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fasttel</button><button type="button">● NY Cable</button>
 <label><input type="checkbox" id="cs-values" checked>แสดงค่า SLA (%)</label>
 <select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
 <p id="cs-status" role="status">กำลังโหลด Monthly Report…</p>
@@ -3218,7 +3218,7 @@ const monthlyReady = (async()=>{
 })();
 monthlyReady.catch(()=>{});
 ;(()=>{
-const companies=['Express','DMP','Origin','3BB','Fastel','NY Cable'],colors=['#008266','#3269d4','#d77915','#854acd','#c32e60','#097c9e'],months='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ')
+const companies=['Express','DMP','Origin','3BB','Fasttel','NY Cable'],colors=['#008266','#3269d4','#d77915','#854acd','#c32e60','#097c9e'],months='ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ')
 const pct=x=>x.toFixed(1)+'%',ink='#153f37',muted='#617971'
 function txt(x,y,s,size=15,c=ink,w=500,a='start'){return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-weight="'+w+'" text-anchor="'+a+'">'+s+'</text>'}
 function rect(x,y,w,h,c,r=12){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>'}
@@ -3237,7 +3237,7 @@ function prepare(records){
  for(const [id,r] of Object.entries(records)){
   const yr=+r[0],i=+r[1]-1,a=r[14]||[]
   if(!bins[yr]||!Number.isInteger(i)||i<0||i>11||!['CRITICAL','MAJOR'].includes(normalize(a[0])))continue
-  const name=normalize(r[12])
+  const name=normalize(r[12]).replace(/FASTEL/g,'FASTTEL')
   if(!aliases.has(name)){
    const hits=companies.map((c,k)=>name.includes(normalize(c))?k:-1).filter(k=>k>=0)
    aliases.set(name,hits.length===1?hits[0]:-1)
