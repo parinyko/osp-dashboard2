@@ -775,16 +775,16 @@ td.col-title .site-down-alert {
       <span class="t"><i class="jh-cir"></i>Minor</span><span class="v"><span id="minorCount">{{ total_minor }}</span><small id="minorPct"></small></span>
       <span class="jh-meter"><i id="minorBar"></i></span>
     </button>
-    <div class="jh-zones" role="group" aria-label="โซน">
+    <div class="jh-zones" role="group" aria-label="โซน" title="จำนวนงานตามตัวกรอง · ทุกโซน">
       {% if mode == '3bb' or network == '3bb' %}
       {% for code in rc_zones %}
       <button type="button" class="jh-zone zone-filter" data-zone="{{ code }}" style="--c:{{ ['#2563EB','#DB2777','#7C3AED','#EA580C'][loop.index0] }}"><span class="t"><i></i>{{ code[5:] }}</span><span class="v">{{ rc_counts[code] }}</span></button>
       {% endfor %}
       {% else %}
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v">{{ total_sct }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v">{{ total_ont }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v">{{ total_tlc }}</span></button>
-      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v">{{ total_cwt }}</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ST2" style="--c:#2563EB"><span class="t"><i></i>SCT</span><span class="v" aria-live="polite">—</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-ONT" style="--c:#DB2777"><span class="t"><i></i>ONT</span><span class="v" aria-live="polite">—</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-TLC" style="--c:#7C3AED"><span class="t"><i></i>TLC</span><span class="v" aria-live="polite">—</span></button>
+      <button type="button" class="jh-zone zone-filter" data-zone="Bangkok-CWT" style="--c:#EA580C"><span class="t"><i></i>CWT</span><span class="v" aria-live="polite">—</span></button>
       {% endif %}
     </div>
   </section>
@@ -1650,6 +1650,10 @@ function getSubsystemGroup(value){
 
 
 function applyFilters(){
+  const tiles=Array.from(document.querySelectorAll('.zone-filter'),button=>({
+    value:button.querySelector('.v'),token:button.dataset.zone.toLowerCase(),count:0
+  }));
+  const visible=[];
 
   document
     .querySelectorAll('.job-row')
@@ -1688,52 +1692,27 @@ function applyFilters(){
             );
 
 
-        // All Jobs: zone tiles count what the other filters leave
-        row.dataset.nz = (okPriority && okSubsystem && okSearch) ? '1' : '';
-
-        row.style.display =
-          (
-            okZone &&
-            okPriority &&
-            okSubsystem &&
-            okSearch
-          )
-            ? ''
-            : 'none';
-
-      }
-    );
-
-
-  updateSummary();
-
+        const matches = okPriority && okSubsystem && okSearch;
+        if(matches){
+          const zone=(row.dataset.zone||'').toLowerCase();
+          for(const tile of tiles)if(zone.includes(tile.token))tile.count++;
+        }
+        const show=matches && okZone;
+        row.style.display=show?'':'none';
+        if(show)visible.push(row);
+      });
+  for(const tile of tiles)tile.value.textContent=String(tile.count);
+  updateSummary(visible);
 }
 
-
-/* ==========================================
-   SUMMARY
-========================================== */
-
-function updateSummary(){
-
+function updateSummary(visible){
   let c = 0;
   let m = 0;
   let n = 0;
   let t = 0;
 
 
-  document
-    .querySelectorAll('.job-row')
-    .forEach(
-      r => {
-
-        if(
-          r.style.display === 'none'
-        ){
-          return;
-        }
-
-
+  visible.forEach(r=>{
         t++;
 
 
@@ -1777,13 +1756,6 @@ function updateSummary(){
   set('critical', c);
   set('major', m);
   set('minor', n);
-  if(ALL_MODE || {{ (mode == "3bb")|tojson }}){
-    document.querySelectorAll('.zone-filter').forEach(z => {
-      const token = (z.dataset.zone || '').toLowerCase();
-      z.querySelector('.v').textContent = [...document.querySelectorAll('.job-row[data-nz="1"]')]
-        .filter(r => (r.dataset.zone || '').toLowerCase().includes(token)).length;
-    });
-  }
   document.getElementById('totalJobsCount').textContent = t;
 
 }
@@ -2084,10 +2056,7 @@ if(ALL_MODE){
 }
 
 updateSubsystemCounts();
-updateSummary();
-if(filterState.zone || ALL_MODE){
-  applyFilters();
-}
+applyFilters();
 
 </script>
 
