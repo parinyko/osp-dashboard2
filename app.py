@@ -1526,11 +1526,6 @@ def upload_job_excel():
         finally:
             pending.unlink(missing_ok=True)
         flash(f"Upload สำเร็จ: {filename}","success")
-        try:
-            jr_save_monitor(frame, now_local().astimezone(TZ).replace(tzinfo=None),filename,username)
-        except Exception:
-            app.logger.exception("Job Monitor morning history failed")
-            flash("อัปโหลดแล้ว แต่บันทึกยอดเช้าไม่ได้","error")
         # Resource Monitor follows every upload: refresh the current 30-minute slot now
         # instead of waiting for the next :00 / :30 snapshot.
         try: save_resource_snapshot()
@@ -2061,7 +2056,7 @@ def excel_response(frame, sheet, prefix):
 
 # Job Remain All is independent of the shared Job Monitor upload.
 import uuid
-JR_FILE = BASE_DIR / "job_remain_all.json"
+JR_FILE = BASE_DIR / "job_remain_all_isolated.json"
 JR_LOCK = threading.RLock()
 JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
             ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"),("DWDM","DWDM"))
@@ -2135,7 +2130,7 @@ def jr_morning(when):
     return (7,0,0) <= (when.hour,when.minute,when.second) <= (9,0,0)
 
 def jr_history_path(day):
-    return JR_FILE.with_name("jr_morning_" + day.isoformat() + ".json")
+    return JR_FILE.with_name("jr_all_morning_" + day.isoformat() + ".json")
 
 def jr_store(when, counts, source, user, updated=None, job_ids=None):
     if not jr_morning(when):
@@ -2170,10 +2165,6 @@ def jr_save_monitor(frame, when, source, user, updated=None):
 
 def jr_apply_old(report, day):
     snapshot=load_json_file(jr_history_path(day),{})
-    if day.isoformat()=="2026-12-18" and snapshot.get("stamp","") < "18/12/2026 08:08:00":
-        snapshot=dict(stamp="18/12/2026 08:08:00", source="ภาพสรุปยอดเช้า · Job Remain (New)",
-            values={"All":[45,112,137,294],"EDS":[6,2,3,11],"FBB":[9,20,1,30],
-                    "MBB":[30,89,132,251],"DWDM":[0,1,1,2]})
     report["old_day"]=day.strftime("%d/%m/%Y")
     report["old_stamp"]=snapshot.get("stamp")
     report["old_source"]=snapshot.get("source")
@@ -2186,17 +2177,6 @@ def jr_apply_old(report, day):
             row[1]=row[0]+row[2]-row[3]-row[4] if snapshot else None
     report.pop("legacy", None)
     return report
-
-def jr_recover_previous():
-    previous=load_json_file(JR_FILE,{})
-    if previous.get("counts") and "old_day" not in previous:
-        for fmt in ("%d/%m/%Y %H:%M:%S","%d-%m-%Y %H:%M"):
-            try:
-                when=datetime.strptime(previous["stamp"],fmt)
-            except (KeyError,ValueError):
-                continue
-            jr_store(when,previous["counts"],previous["names"][0],previous.get("user",""))
-            break
 
 def jr_id(value):
     return re.sub(r"\s*\(AT\)$", "", clean_text(value).upper()).strip()
@@ -2293,7 +2273,6 @@ def jr_report(remain, income, user, names, backfill=None):
                 window_start=start.strftime("%d/%m/%Y %H:%M"),before=int((dates<start).sum()),
                 future=int((dates>end).sum()),invalid=int(dates.isna().sum()),
                 site_excluded=int(excluded.sum()),site_counts=site_counts,window_rows=int(in_window.sum()))
-    jr_recover_previous()
     # Allow open jobs scheduled ahead through the monitor Create Time check.
     # Any other query row with the same ID still blocks supplementation.
     closed = income["Status"].fillna("").astype(str).str.strip().str.casefold().isin(JR_CLEAR)
@@ -2347,8 +2326,6 @@ def job_remain_all():
         flash("อัปโหลดไม่สำเร็จ กรุณาตรวจไฟล์ทั้งสองแล้วลองอีกครั้ง" if upload=="failed" else
               "รายงานที่โหลดไม่ตรงกับรอบอัปโหลด อาจมีการอัปโหลดรอบใหม่ กรุณาเปิดหน้าล่าสุดอีกครั้ง","error")
         report={}
-    if report.get("old_day")=="18/12/2026" and report.get("counts"):
-        jr_apply_old(report,datetime(2026,12,18).date())
     if report.get("old_stamp") and "old_user" not in report:
         day=datetime.strptime(report["old_stamp"],"%d/%m/%Y %H:%M:%S").date()
         saved=load_json_file(jr_history_path(day),{})
