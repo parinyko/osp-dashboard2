@@ -489,7 +489,7 @@ html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;c
 
 <section class="panel"><div class="filters"><nav id="zones" aria-label="กลุ่มทีม"></nav>
 <input type="search" id="q" aria-label="ค้นหา" placeholder="ค้นหาทีม เบอร์ติดต่อ หรือพื้นที่">
-<select id="state" aria-label="สถานะ"><option value="">ทุกสถานะ</option><option>ว่าง</option><option>Working</option><option>ไม่พร้อมรับงาน</option></select>
+<select id="state" aria-label="สถานะ"><option value="">ทุกสถานะ</option><optgroup label="Status"><option>Working</option><option>Traveling</option><option>Preparing</option><option>On Hold</option><option>Available</option><option>Unavailable</option></optgroup><optgroup label="Current Status"><option>On-Site</option><option>Departed</option><option>Accepted</option><option>Assigned</option><option>Held</option></optgroup></select>
 <button id="contactToggle" aria-pressed="false">แสดงเบอร์ติดต่อ</button><button id="free" aria-pressed="false">ซ่อนทีมไม่พร้อมรับงาน</button><button id="reset">ล้างตัวกรอง</button></div>
 <div class="table-wrap"><table id="ais"><thead><tr><th>Zone</th><th>User / Team</th><th class="phone">Contact / เบอร์ติดต่อ</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th><th>Area</th></tr></thead><tbody id="tbody"></tbody></table></div>
 <footer class="tableFoot"><strong id="result"></strong><span id="note" role="status">กดช่องเบอร์ติดต่อ Remark หรือ Area เพื่อแก้ไข</span></footer></section></main>
@@ -532,8 +532,36 @@ function status(t,now){
  return t.count?'Working':'ว่าง';
 }
 let choice=0,show=false,only=false,stamp='',unlocked=false,editing=null;
+function teamPhase(state,values){
+ const current=primaryCurrentStatus(values)[0]||'';
+ if(state==='ไม่พร้อมรับงาน')return ['Unavailable','ไม่พร้อมปฏิบัติงาน','#45576a','white','ไม่พร้อมรับงาน'];
+ if(state==='ว่าง')return ['Available','พร้อมรับงาน','#dcf6e8','#156349','—'];
+ if(!state)return ['—','ยังไม่มีข้อมูล','#eef2f6','#45576a','—'];
+ const phases={
+ 'On-Site':['Working','กำลังปฏิบัติงาน','#dcf6e8','#156349'],
+ 'Departed':['Traveling','กำลังเดินทาง','#fff0bc','#895c05'],
+ 'Accepted':['Preparing','กำลังเตรียมตัวออกเดินทาง','#ffe4e5','#942b3c'],
+ 'Assigned':['Preparing','ได้รับมอบหมายงานแล้ว','#ffe4e5','#942b3c'],
+ 'Held':['On Hold','พักงานชั่วคราว','#e0efff','#216196']
+ };
+ return [...(Object.hasOwn(phases,current)?phases[current]:['Working','มีงาน','#eef2f6','#45576a']),current||'—'];
+}
+function phaseBadge([label,hint,bg,fg]){
+ return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
+}
+function matchesPhase(sel,state,values){
+ if(!sel)return true;
+ const phase=teamPhase(state,values);
+ return sel===phase[0]||sel===phase[4];
+}
+function primaryCurrentStatus(values){
+ const labels=['On-Site','Departed','Accepted','Assigned','Held'];
+ const key=v=>String(v||'').toLowerCase().replace(/[\s_-]+/g,'').replace(/^(depart|deperted)$/,'departed');
+ const found=new Set(values.map(key));
+ const best=labels.find(label=>found.has(key(label)));
+ return best?[best]:values.slice(0,1);
+}
 const states=t=>t.current.split(',').map(x=>x.trim()).filter(Boolean);
-for(const v of new Set(teams.flatMap(states)))if(![...$('state').options].some(o=>o.value===v))$('state').add(new Option(v,v));
 const meter=n=>'<span class="meter"><i style="width:'+n+'%"></i></span>';
 const percentage=(n,total)=>total?Math.round(n*100/total):0;
 function render(){
@@ -543,7 +571,7 @@ function render(){
  teams.forEach((t,index)=>{t.state=status(t,stamp);t.index=index});
  $('metrics').innerHTML=['ทีมทั้งหมด','ว่าง','Working','ไม่พร้อมรับงาน'].map((v,j)=>{
  const n=j?teams.filter(t=>t.state===v).length:teams.length;
- return '<div class="metric" style="--tone:'+['#087954','#07845d','#ae620b','#546075'][j]+'"><span>'+(j===2?'กำลังทำงาน':v)+'</span><b>'+percentage(n,teams.length)+'%</b><strong>'+n+'</strong></div>'
+ return '<div class="metric" style="--tone:'+['#087954','#07845d','#ae620b','#546075'][j]+'"><span>'+(j===2?'ทีมที่มีงาน':v)+'</span><b>'+percentage(n,teams.length)+'%</b><strong>'+n+'</strong></div>'
  }).join('');
  $('zoneStats').innerHTML=zones.map(z=>{
  const rows=teams.filter(t=>t.zone===z),n=rows.filter(t=>t.state==='ว่าง').length;
@@ -554,19 +582,19 @@ function render(){
  $('contactToggle').textContent=show?'ซ่อนเบอร์ติดต่อ':'แสดงเบอร์ติดต่อ';
  $('contactToggle').setAttribute('aria-pressed',show);$('free').setAttribute('aria-pressed',only);
  const q=$('q').value.toLowerCase().trim(),v=$('state').value;
- const list=teams.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(!v||v===t.state||states(t).includes(v))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
+ const list=teams.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(matchesPhase(v,t.state,states(t)))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
  const field=(t,k)=>'<td class="'+(k==='contact'?'phone':k)+'"><button class="cell" data-id="'+t.index+'" data-field="'+k+'" title="'+esc(t[k]||k)+'">'+esc(t[k]||({contact:'เพิ่มเบอร์',remark:'ระบุ Remark',area:'ระบุพื้นที่'})[k])+'</button></td>';
  $('tbody').innerHTML=list.map((t,j)=>{
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center"><span class="tag '+(off?'dark':t.count?'busy':'')+'">'+t.state+'</span></td><td class="center"><b>'+t.count+'</b></td><td class="center">'+(states(t).map(x=>'<span class="tag" style="background:'+(/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#fce0dc':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b></td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t)))+'</td><td class="center"><b>'+t.count+'</b></td><td class="center">'+((off?['ไม่พร้อมรับงาน']:primaryCurrentStatus(states(t))).map(x=>'<span class="tag" style="background:'+(off?'#45576a;color:white':/held/i.test(x)?'#d7eaff':/depart/i.test(x)?'#ffeab7':/assign|accept/i.test(x)?'#ffe4e5;color:#942b3c':'#d9f5ec')+'">'+esc(x)+'</span>').join(' ')||'—')+'</td>'+field(t,'remark')+field(t,'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
- $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  กำลังทำงาน '+list.filter(t=>t.state==='Working').length;
+ $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  ทีมที่มีงาน '+list.filter(t=>t.state==='Working').length;
 }
 $('zones').onclick=e=>{if(e.target.dataset.g!==undefined){choice=Number(e.target.dataset.g);render()}};
-$('free').onclick=()=>{only=!only;if(only&&$('state').value==='ไม่พร้อมรับงาน')$('state').value='';render()};
-$('state').onchange=()=>{if($('state').value==='ไม่พร้อมรับงาน')only=false;render()};$('q').oninput=render;
+$('free').onclick=()=>{only=!only;if(only&&$('state').value==='Unavailable')$('state').value='';render()};
+$('state').onchange=()=>{if($('state').value==='Unavailable')only=false;render()};$('q').oninput=render;
 $('contactToggle').onclick=()=>{show=!show;render()};
 $('reset').onclick=()=>{choice=0;only=false;$('state').value=$('q').value='';render()};
 $('excelFile').onchange=()=> $('excelFile').classList.toggle('picked',!!$('excelFile').files.length);
