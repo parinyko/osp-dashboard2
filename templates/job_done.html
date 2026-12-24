@@ -474,12 +474,12 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 #company-sla p{margin:6px 0;font-size:13px;color:#49665c}
 </style>
 <main id="company-sla" class="wrap" hidden>
-<div class="cs-tools"><div><h2>SLA รายบริษัท</h2><p>Critical + Major · แยกเดือนตาม REPORT_DATE</p></div>
+<div class="cs-tools"><div><h2>SLA รายบริษัท</h2><p>แยกเดือนตาม REPORT_DATE</p></div>
 <button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fasttel</button><button type="button">● NY Cable</button>
 <label><input type="checkbox" id="cs-values" checked>แสดงค่า SLA (%)</label>
 <label><input type="checkbox" id="cs-avg" checked>เส้น AVG รายปี</label>
 <select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
-<div class="cs-tools" role="group" aria-label="กลุ่ม Subsystem"><strong>Subsystem</strong>
+<div class="cs-tools" role="group" aria-label="กลุ่ม Subsystem"><label>Priority <select id="cs-priority"><option value="split" selected>แยก Critical / Major</option><option value="Critical">Critical</option><option value="Major">Major</option><option value="both">รวม Critical + Major</option></select></label><strong>Subsystem</strong>
 <label><input type="checkbox" id="cs-any" checked>ทั้งหมด</label>
 <label><input type="checkbox" id="cs-MBB">MBB</label><label><input type="checkbox" id="cs-EDS">EDS</label><label><input type="checkbox" id="cs-FBB">FBB</label><small>เลือกได้หลายกลุ่ม</small></div>
 <p id="cs-status" role="status">กำลังโหลด Monthly Report…</p>
@@ -493,7 +493,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 #company-sla #cs-format{color:white;background:#076650}
 </style>
 <div class="cs-tools">
-<select id="cs-format" aria-label="รูปแบบกราฟ"><option value="split">1 · แยกกราฟรายบริษัท</option><option value="table">2 · กราฟรวม + ตารางรายเดือน</option><option value="focus">3 · เน้นปี 2026</option></select>
+<select id="cs-format" aria-label="รูปแบบกราฟ"><option value="split">1 · แยกกราฟรายบริษัท</option><option value="table">2 · กราฟรวม + ตารางรายเดือน</option><option value="focus">3 · เน้นปี 2026</option><option value="combined">4 · Before + After ในกราฟเดียว</option></select>
 <select id="cs-waive" aria-label="ประเภท SLA"><option value="before">Before Waive</option><option value="after">After Waive</option><option value="both" selected>Before และ After Waive</option></select>
 <button id="cs-all" type="button">ทุกบริษัท</button><span>━━ 2026　┄┄ 2025</span></div>
 <div id="cs-charts"></div>
@@ -3229,7 +3229,8 @@ function rect(x,y,w,h,c,r=12){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" he
 function svg(w,h,s){return '<svg xmlns="http://www.w3.org/2000/svg" font-family="Tahoma, Noto Sans Thai, sans-serif" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'">'+s+'</svg>'}
 const page=byId('company-sla'),showValues=byId('cs-values'),year=byId('cs-year'),buttons=[...page.querySelectorAll('button:not(#cs-all)')]
 const selected=new Set(companies.map((_,i)=>i))
-const data={},after={},jobIds={}
+let data,after,jobIds,bins
+const priorityView=byId('cs-priority'),cache=new Map()
 const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s._-]/g,'')
 const systemGroups = new Map([
     ['TRANSMISSION-OSP','MBB'],
@@ -3249,7 +3250,7 @@ function updateGroups(){
 anyGroup.onchange=()=>{filters.forEach(g=>byId('cs-'+g).checked=false);updateGroups()}
 filters.forEach(g=>byId('cs-'+g).onchange=updateGroups)
  const mean=line=>{const vs=line.filter(Number.isFinite);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null}
-const bins={},avgControl=byId('cs-avg')
+const avgControl=byId('cs-avg')
 function annual(post,yr,ids){
  const n=post?2:0
  return mean(months.map((_,i)=>{
@@ -3273,6 +3274,14 @@ function avgLines(post,years,ids,y,mini){
 }
 function prepare(records){
  sourceRecords=records
+ cache.clear()
+ activate(priorityView.value==='split'?'Critical':priorityView.value||'both')
+}
+function activate(key){
+ if(cache.has(key)){({data,after,jobIds,bins}=cache.get(key));return}
+ data={};after={};jobIds={};bins={}
+ cache.set(key,{data,after,jobIds,bins})
+ const records=sourceRecords
  const active=new Set(filters.filter(g=>byId('cs-'+g).checked))
 
 
@@ -3285,6 +3294,7 @@ function prepare(records){
   const yr=+r[0],i=+r[1]-1,a=r[14]||[]
   if(!bins[yr]||!Number.isInteger(i)||i<0||i>11||!['CRITICAL','MAJOR'].includes(normalize(a[0])))continue
   if(active.size&&!active.has(systemGroups.get(String(r[3]??'').trim().toUpperCase().replace(/\s+/g,' '))))continue
+  if(key!=='both'&&normalize(a[0])!==key.toUpperCase())continue
   const name=normalize(r[12]).replace(/FASTEL/g,'FASTTEL')
   if(!aliases.has(name)){
    const hits=companies.map((c,k)=>name.includes(normalize(c))?k:-1).filter(k=>k>=0)
@@ -3305,6 +3315,51 @@ function prepare(records){
  }
 }
 const layout=byId('cs-format'),waive=byId('cs-waive')
+function together(k,years){
+ const x=i=>108+96*i,y=v=>93+(100-v)*294/(6*step)
+ let s=txt(20,33,companies[k],21,colors[k],700),labels=''
+ const series=[]
+ for(const post of [false,true])for(const yr of years){
+  const d=(post?after:data)[yr][k],old=yr===2025
+  const color=post?(old?'#328676':'#006349'):(old?'#557ec9':'#1749a5')
+  const name=(post?'After ':'Before ')+yr
+  const dash=old?' stroke-dasharray="8 5"':''
+  const avg=annual(post,yr,[k])
+  const left=215+series.length*258
+  s+='<path d="M'+left+' 26h34" stroke="'+color+'" stroke-width="3"'+dash+'/>'+txt(left+43,31,name,16,color,700)
+  if(avgControl.checked&&avg!==null){
+   s+='<g data-avg="'+yr+'"><title>'+name+' AVG '+avg.toFixed(2)+'%</title><path d="M64 '+y(avg)+'H1240" stroke="'+color+'" opacity=".55" stroke-width="1.5" stroke-dasharray="'+(old?'2 5':'9 4 2 4')+'"/>'+txt(left+43,55,'AVG'+(showValues.checked?' '+avg.toFixed(2)+'%':''),14,color,600)+'</g>'
+  }
+  series.push({d,old,color,name,dash,post})
+ }
+ for(let j=0;j<=6;j++){
+  const v=100-j*step
+  if(v>=0)s+=txt(54,y(v)+5,v+'%',14,muted,400,'end')+rect(64,y(v),1176,1,'#e1ece6',0)
+ }
+ for(const {d,old,color,name,dash,post} of series){
+  s+='<path d="'+d.map((v,i)=>v===null?'':(i&&d[i-1]!==null?'L':'M')+x(i)+','+y(v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="3"'+dash+'/>'
+  d.forEach((v,i)=>{
+   if(v===null)return
+   const marker=post?'<rect x="-4" y="-4" width="8" height="8" rx="1"/>':'<circle r="4"/>'
+   s+='<g transform="translate('+x(i)+' '+y(v)+')" stroke="'+color+'" stroke-width="2" fill="'+(old?'white':color)+'"><title>'+name+' · '+months[i]+' · '+pct(v)+'</title>'+marker+'</g>'
+  })
+ }
+ months.forEach((m,i)=>{
+  s+=txt(x(i),425,m,15,muted,500,'middle')
+  if(!showValues.checked)return
+  for(const yr of years){
+   const dir=yr===2025?-1:1
+   const points=series.filter(l=>l.name.endsWith(String(yr))&&l.d[i]!==null).sort((a,b)=>b.d[i]-a.d[i])
+   points.forEach((l,j)=>{
+    const v=l.d[i],close=points.length===2&&Math.abs(y(points[0].d[i])-y(points[1].d[i]))<20
+    const cy=y(v)+(close?(j?11:-11):0),cx=x(i)+dir*29
+    labels+='<g><title>'+l.name+' · '+pct(v)+'</title>'+rect(cx-22,cy-9,44,18,'white',3)+txt(cx,cy+4,pct(v),12.5,l.color,l.old?500:700,'middle')+'</g>'
+   })
+  }
+ })
+ return '<article>'+svg(1260,445,s+labels)+'</article>'
+}
+
 function smallChart(post,k,years){
  const lines=post?after:data,c=colors[k],x=i=>60+48*i,y=v=>61+(100-v)*168/(6*step)
  let s=txt(16,26,companies[k],18,c,700)+txt(608,26,post?'After Waive':'Before Waive',14,muted,500,'end')
@@ -3329,7 +3384,8 @@ function smallChart(post,k,years){
  return svg(624,276,s+labels)
 }
 function monthlyTable(post,ids,years){
- return '<table><thead><tr><th>บริษัท</th><th>ปี</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead><tbody>'+ids.map(k=>years.map(yr=>'<tr style="color:'+colors[k]+';font-weight:'+(yr===2026?700:400)+'"><td>'+companies[k]+'</td><td>'+yr+'</td>'+(post?after:data)[yr][k].map(v=>'<td>'+(v===null?'—':pct(v))+'</td>').join('')+'</tr>').join('')).join('')+'</tbody></table>'
+ return '<table><thead><tr><th>บริษัท</th><th>ปี</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead>'
+ const body='<tbody><tr><th colspan="'+(1+3*years.length)+'">'+name+'</th></tr>'+ids.map(k=>years.map(yr=>'<tr style="color:'+colors[k]+';font-weight:'+(yr===2026?700:400)+'"><td>'+companies[k]+'</td><td>'+yr+'</td>'+(post?after:data)[yr][k].map(v=>'<td>'+(v===null?'—':pct(v))+'</td>').join('')+'</tr>').join('')).join('')+'</tbody></table>'
 }
 function chart(post=false,year='all',ids=companies.map((_,i)=>i)){
 let s=rect(0,0,1344,456,'white',17)+txt(26,37,post?'SLA After Waive (%)':'SLA Before Waive (%)',19,ink,700)
@@ -3364,16 +3420,26 @@ if(showValues.checked&&layout.value==='focus')for(let i=0;i<12;i++){
  }
 }
 return svg(1344,456,s)}
+priorityView.onchange=refresh
 function draw(){
+ const keys=priorityView.value==='split'?['Critical','Major']:[priorityView.value||'both']
+ const groups=keys.map(key=>{activate(key);return renderGroup(key)})
+ setExport('company-sla',groups.flatMap(g=>g.jobs))
+ byId('cs-status').textContent=groups.map(g=>g.name+' '+g.jobs.length.toLocaleString('en-US')+' งาน').join(' · ')+' · AVG เฉพาะเดือนที่มีข้อมูล'
+ byId('cs-charts').innerHTML=groups.map(g=>g.charts).join('')
+ byId('cs-table').innerHTML=groups[0].head+groups.map(g=>g.body).join('')
+}
+function renderGroup(key){
+ const name=key==='both'?'Critical + Major':key
+ const heading='<h3 style="border-left:5px solid '+(key==='Critical'?'#d83b52':key==='Major'?'#e87932':'#086650')+';padding-left:10px">'+name+'</h3>'
  const ids=[...selected].sort(),years=year.value==='all'?[2026,2025]:[+year.value]
  buttons.forEach((b,i)=>{b.style.color=colors[i];b.setAttribute('aria-pressed',selected.has(i));b.disabled=selected.size===1&&selected.has(i)})
  const jobs=years.flatMap(y=>ids.flatMap(k=>jobIds[y][k]))
- setExport('company-sla',jobs)
+
  const series=years.flatMap(y=>ids.flatMap(k=>[...data[y][k],...after[y][k]])).filter(Number.isFinite)
  step=Math.max(2,Math.ceil((100-Math.min(100,...series))/6))
- byId('cs-status').textContent=series.length?jobs.length.toLocaleString('en-US')+' งาน · เดือนที่ไม่มีข้อมูลเว้นว่าง · ชี้จุดเพื่อดูค่า':'ไม่พบค่า SLA สำหรับบริษัทและปีที่เลือก กรุณาตรวจสอบ WFM_COMPANY และข้อมูล SLA'
  const metrics=waive.value==='both'?[false,true]:[waive.value==='after']
- byId('cs-charts').innerHTML=layout.value==='split'&&metrics.length===2
+ const graph=layout.value==='combined'?ids.map(k=>together(k,years)).join(''):layout.value==='split'&&metrics.length===2
  ? '<div class="cs-grid cs-paired">'+ids.map(k=>metrics.map(p=>'<article>'+smallChart(p,k,years)+'</article>').join('')).join('')+'</div>'
  : metrics.map(p=>{
   if(layout.value==='split')return '<div class="cs-grid">'+ids.map(k=>'<article>'+smallChart(p,k,years)+'</article>').join('')+'</div><br>'
@@ -3381,17 +3447,26 @@ function draw(){
  }).join('')
 
  const fmt=v=>v===null?'—':v.toFixed(2)+'%'
- byId('cs-table').innerHTML='<thead><tr><th>บริษัท</th>'+years.map(y=>'<th>Before '+y+'</th><th>After '+y+'</th><th>ผลต่าง (จุด %)</th>').join('')+'</tr></thead><tbody>'+ids.map(k=>'<tr><th style="color:'+colors[k]+'">'+companies[k]+'</th>'+years.map(y=>{
+ const head='<thead><tr><th>บริษัท</th>'+years.map(y=>'<th>Before '+y+'</th><th>After '+y+'</th><th>ผลต่าง (จุด %)</th>').join('')+'</tr></thead>'
+ const body='<tbody><tr><th colspan="'+(1+3*years.length)+'">'+name+'</th></tr>'+ids.map(k=>'<tr><th style="color:'+colors[k]+'">'+companies[k]+'</th>'+years.map(y=>{
  const b=data[y][k],a=after[y][k],u=mean(b),v=mean(a)
  const diff=u!==null&&v!==null&&b.every((x,i)=>(x===null)===(a[i]===null))?((v>u?'+':'')+(v-u).toFixed(2)):'—'
  return '<td>'+fmt(u)+'</td><td>'+fmt(v)+'</td><td>'+diff+'</td>'
  }).join('')+'</tr>').join('')+'</tbody>'
+ return {name,jobs,head,body,charts:heading+(series.length?graph:'<p>ไม่มีข้อมูล SLA ตามตัวกรอง</p>')}
 }
 let step=2,loaded=false
 function refresh(){if(loaded&&!page.hidden)draw()}
 buttons.forEach((b,k)=>b.onclick=()=>{if(selected.has(k)){if(selected.size>1)selected.delete(k)}else selected.add(k);refresh()})
 byId('cs-all').onclick=()=>{companies.forEach((_,k)=>selected.add(k));refresh()}
 avgControl.onchange=layout.onchange=waive.onchange=year.onchange=showValues.onchange=refresh
+
+let priorWaive=waive.value
+layout.onchange=()=>{
+ if(layout.value==='combined'){priorWaive=waive.value;waive.value='both';waive.disabled=true}
+ else if(waive.disabled){waive.disabled=false;waive.value=priorWaive}
+ refresh()
+}
 window.addEventListener('hashchange',refresh)
 monthlyReady.then(records=>{prepare(records);loaded=true;refresh()}).catch(err=>{byId('cs-status').textContent='ไม่สามารถแสดง SLA ได้ · '+err.message})
 
