@@ -1179,11 +1179,11 @@ td.col-title .site-down-alert {
 </div>
 {% if mode != 'all' %}
 <style>
-td.col-jobid:has(.followCopy){min-width:205px;white-space:nowrap}
-button.followCopy{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-left:5px;border:1px solid #87b9a7;border-radius:6px;background:#ecfdf5;color:#07563f;padding:4px 7px;cursor:pointer;font:600 12px Tahoma,sans-serif}
-.followCopy:after{content:"Copy ติดตาม"}
+td.col-jobid:has(.followCopy){min-width:160px;white-space:nowrap}
+button.followCopy{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-left:5px;border:1px solid #87b9a7;border-radius:6px;background:#ecfdf5;color:#07563f;padding:0;width:28px;height:28px;justify-content:center;cursor:pointer;font:600 12px Tahoma,sans-serif}
+.followCopy:after{content:"📋";font-size:15px}
 .followCopy:hover,.followCopy:focus-visible{background:#07563f;color:white}
-.followCopy[data-copied]:after{content:"✓ คัดลอกแล้ว"}
+.followCopy[data-copied]:after{content:"✅"}
 #followManual{border:none;border-radius:12px;width:min(440px,90vw);padding:20px}
 #followManual textarea{display:block;width:100%;height:220px;margin:12px 0;font:14px/1.6 Tahoma,sans-serif}
 </style>
@@ -1194,9 +1194,12 @@ function followText(row){
  const read=s=>(row.querySelector(s)?.textContent||'').replace(/\s+/g,' ').trim();
  const id=row.querySelector('.scCell')?.dataset.jid||row.querySelector('.col-jobid').firstChild.textContent.trim();
  const team=read('.col-assign'),status=read('.col-status'),duration=read('.scTime');
- return ['📌 ติดตามงาน '+id,[read('.col-priority'),read('.col-subsystem'),read('.col-zone')].filter(Boolean).join(' · '),
- team&&'ทีม '+team, [status,duration].filter(Boolean).join(' '),'Title · '+(read('.col-title')||'-'),
- 'รบกวนอัปเดตความคืบหน้าและเวลาที่คาดว่าจะแล้วเสร็จด้วยครับ'].filter(Boolean).join('\n');
+ const priority=read('.col-priority'),zone=read('.col-zone'),sub=read('.col-subsystem');
+ const dot=new Map([['critical','🔴'],['major','🟠'],['minor','🟡']]).get(priority.toLowerCase())||'⚪';
+ const title=row.querySelector('.col-title')?.textContent.trim()||'-';
+ return ['📌 ติดตามงาน '+id,(priority||sub)&&dot+' '+[priority,sub].filter(Boolean).join(' · '),
+ zone&&'📍 '+zone,team&&'👷 ทีม '+team,(status||duration)&&'⏱️ '+[status,duration].filter(Boolean).join(' '),
+ '\n📝 Title\n'+title,'\n🙏 รบกวนอัปเดตความคืบหน้าและเวลาที่คาดว่าจะแล้วเสร็จด้วยครับ'].filter(Boolean).join('\n');
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('.followCopy');if(!b)return;
@@ -1204,7 +1207,7 @@ document.addEventListener('click',async e=>{
  const msg=followText(b.closest('tr'));
  try{
   await navigator.clipboard.writeText(msg);
-  b.dataset.copied='1';setTimeout(()=>delete b.dataset.copied,2000);
+  clearTimeout(b.copyReset);b.dataset.copied='1';b.copyReset=setTimeout(()=>delete b.dataset.copied,2000);
  }catch{
   const dlg=document.getElementById('followManual'),area=dlg.querySelector('textarea');
   area.value=msg;dlg.showModal();area.focus();area.select();
