@@ -2634,7 +2634,7 @@ EDS_LABEL = "EDS Highly Important"
 WATCH_LABELS = ("Site Down / 3G Down (P1)", "DWDM", "EPL / SME / Focus")
 APPT_LABEL = "EDS นัดหมาย"
 FOLLOW_NAMES = {CIN_LABEL:"CIN", NIN_LABEL:"NIN", WATCH_LABELS[0]:"Site Down (P1)",
-                EDS_LABEL:"EDS High", APPT_LABEL:APPT_LABEL, WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
+                EDS_LABEL:"EDS High Important", APPT_LABEL:APPT_LABEL, WATCH_LABELS[1]:"DWDM", WATCH_LABELS[2]:"EPL"}
 FOLLOW_LABELS = tuple(FOLLOW_NAMES)
 
 def follow_signal(title):
