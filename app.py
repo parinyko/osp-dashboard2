@@ -782,6 +782,51 @@ def apply_group_rowspans(rows):
 LAST_UPLOADER = "ไม่ระบุ"
 UPLOAD_INFO = UPLOAD_FOLDER / "last_upload.json"
 
+CLOCK_PATH = BASE_DIR / "status_clock.json"
+CLOCK_STATE = {}
+
+def clock_next(previous, records, idle, stamp, now):
+    jobs = {}
+    for row in records:
+        key = clean_text(row["Job ID"]).lower()
+        team = clean_text(row.get("Assign to"))
+        status = clean_text(row.get("Status")) or "ไม่ระบุ"
+        history = previous.get("jobs", {}).get(key, [])
+        if not history or [x.casefold() for x in history[-1][1:]] != [team.casefold(), status.casefold()]:
+            history = history + [[now, team, status]]
+        jobs[key] = history
+    return dict(stamp=stamp, jobs=jobs, idle={k:previous.get("idle",{}).get(k,now) for k in idle})
+
+def clock_record(stamp):
+    global CLOCK_STATE
+    CLOCK_STATE = {}
+    old = load_json_file(CLOCK_PATH, {})
+    version = int(stamp.timestamp()*1000000)
+    if old.get("stamp")==version:
+        CLOCK_STATE = old
+        return
+    if old.get("stamp",0)>version:
+        return
+    frame = status_monitor_frame()
+    records = frame.to_dict("records")
+    busy = ais_job_details(records)
+    idle = {"ais:"+t["user"] for t in dashboard_teams() if t["user"].strip().casefold() not in busy}
+    try:
+        roster = team3_roster()
+        assigned = status_3bb_data(roster,frame)["jobs"]
+        idle.update("3bb:"+z+"/"+t for z,t,n in roster if t and not assigned.get(z+"/"+t))
+    except Exception:
+        app.logger.exception("Could not match idle 3BB teams")
+    CLOCK_STATE = clock_next(old, records, idle, version, int(now_local().timestamp()*1000))
+    atomic_save_json(CLOCK_PATH,CLOCK_STATE)
+
+def clock_view(ids):
+    state = CLOCK_STATE
+    jobs = state.get("jobs",{})
+    keys = {clean_text(i).lower() for i in ids}
+    return dict(now=int(now_local().timestamp()*1000), upload=state.get("stamp",0)//1000,
+                jobs={k:jobs[k] for k in keys if k in jobs}, idle=state.get("idle",{}))
+
 def update_global_data(df, *, pending=None, destination=None, uploader="ไม่ระบุ", stamp=None):
     global LAST_UPLOADER
     global DATA, RAW_DATA, ORIGINAL_DATA, LAST_UPDATE, TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR
@@ -806,6 +851,10 @@ def update_global_data(df, *, pending=None, destination=None, uploader="ไม�
         TOTAL_JOBS, TOTAL_CRITICAL, TOTAL_MAJOR, TOTAL_MINOR = totals["jobs"], totals["critical"], totals["major"], totals["minor"]
         TOTAL_SCT, TOTAL_CWT, TOTAL_ONT, TOTAL_TLC = totals["sct"], totals["cwt"], totals["ont"], totals["tlc"]
         LAST_UPDATE = (stamp or now_local()).strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            clock_record(stamp or now_local())
+        except Exception:
+            app.logger.exception("Could not persist status clock")
 
 def get_latest_upload_path():
     files = [p for p in UPLOAD_FOLDER.iterdir() if p.is_file() and p.suffix.lower() in (".xlsx",".xls")]
@@ -1578,7 +1627,7 @@ def dashboard():
         details = ais_job_details(frame.to_dict("records"))
         for row in rows:
             row["jobs"] = details.get(row["user"].strip().casefold(), [])
-        view = dict(data=rows, total_jobs=totals["jobs"],
+        view = dict(data=rows, timers=clock_view(j for row in rows for j,s in row["jobs"]), total_jobs=totals["jobs"],
                     total_critical=totals["critical"],total_major=totals["major"],total_minor=totals["minor"],
                     last_update=LAST_UPDATE,uploaded_by=LAST_UPLOADER)
     return render_template("index.html",**view)
@@ -1722,7 +1771,9 @@ def status_team_3bb():
     roster = team3_roster()
     with DATA_LOCK:
         frame, updated, uploader = status_monitor_frame(), LAST_UPDATE, LAST_UPLOADER
-    return render_template("status_team_3bb.html",edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=status_3bb_data(roster,frame),updated=updated,uploaded_by=uploader)
+        work = status_3bb_data(roster,frame)
+        timers = clock_view(j for pairs in work["jobs"].values() for j,s in pairs)
+    return render_template("status_team_3bb.html",timers=timers,edits=load_json_file(TEAM3_FIELDS,{}),roster=roster,work=work,updated=updated,uploaded_by=uploader)
 
 
 @app.route("/job_monitor", methods=["GET","POST"])
@@ -1752,6 +1803,7 @@ def monitor_page(is_3bb):
         load_latest_excel_into_memory()
     with DATA_LOCK:
         frame = job_monitor_rows(is_3bb)
+        timers = clock_view(frame.get("Job ID",[]))
         updated, uploader = LAST_UPDATE, LAST_UPLOADER
     totals = calculate_totals(frame)
     jobs = frame.to_dict(orient="records")
@@ -1762,7 +1814,7 @@ def monitor_page(is_3bb):
             row["_rc_codes"] = " ".join(sorted(codes))
             counts.update(codes)
     response = make_response(render_template("job_monitor.html",
-        mode="3bb" if is_3bb else "jobs", jobs=jobs, rc_zones=THREE_BB_ZONES,
+        timers=timers, mode="3bb" if is_3bb else "jobs", jobs=jobs, rc_zones=THREE_BB_ZONES,
         rc_counts=counts, last_update=updated, uploaded_by=uploader,
         **{"total_" + name: value for name, value in totals.items()}))
     response.headers["Cache-Control"] = "private, no-store"
