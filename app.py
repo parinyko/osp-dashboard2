@@ -2686,6 +2686,13 @@ def eds_appointment(subsystem, title, created=""):
                 year = base.year + (month > 12)
                 matches.append((f"{day}/{1 if month > 12 else month}/{year}", f"{hour}:{minute}"))
             break
+    # Explicit Thai bookings may include instructions and a weekday before the date.
+    booked = re.findall(
+        r"(?<!ไม่)(?<!ยกเลิก)นัดหมาย\s*(?:ให้\s*)?(?:เข้า\s*)?(?:ดำเนิน(?:การ)?\s*)?"
+        r"(?:วัน\s*)?(?:(?:จันทร์|อังคาร|พุธ|พฤหัสบดี|ศุกร์|เสาร์|อาทิตย์)\s*)?"
+        r"(?:ที่\s*)?[:：]?\s*(\d{1,2}\s*/\s*\d{1,2}\s*/\s*\d{4})"
+        r"\s*(?:ช่วง\s*)?(?:เวลา\s*)?[:：]?\s*([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)", title)
+    matches.extend((re.sub(r"\s+", "", day), hour+":"+minute) for day, hour, minute in booked)
     matches.extend((day, clock.replace(".", ":")) for day, clock in customer)
     for day, clock in reversed(matches):
         try:
