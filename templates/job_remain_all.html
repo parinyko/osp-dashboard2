@@ -48,7 +48,11 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% for k in ['AM','PM'] %}<label>{{ k }}<input type="text" maxlength="80" name="lead_{{ k }}" placeholder="ชื่อผู้รับผิดชอบกะ {{ k }}"></label>{% endfor %}</details>
 <a href="/shift_transfer" style="color:var(--accent)">Shift Transfer →</a>
 <button type="submit">อัปโหลดและคำนวณ</button>
+<button type="submit" name="morning_only" value="1" formnovalidate>บันทึกยอดเช้าเฉพาะช่อง 1</button>
 </form>
+<div class="jr-update" role="status"><strong>ยอดเช้าสำหรับวันพรุ่งนี้</strong>
+{% if morning %}<span>บันทึกแล้ว {{ morning['values']['All'][-1] }} งาน · {{ morning.source }} · {{ morning.user }}</span><time>{{ morning.stamp }} น.</time>
+{% else %}<span>ยังไม่มียอดวันนี้ · อัปโหลดช่อง 1 เวลา 07:00–09:00 น. โดยไม่ต้องใช้ JB Query</span>{% endif %}</div>
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
 {% endif %}
 {% if report %}
