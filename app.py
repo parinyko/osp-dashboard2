@@ -2174,6 +2174,9 @@ def jr_store(when, counts, source, user, updated=None, job_ids=None):
             return
         atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
             **({"job_ids": job_ids} if job_ids is not None else {}), source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
+        if load_json_file(path,{}).get("key") != key:
+            raise OSError("Morning snapshot verification failed")
+        return True
 
 def pending_monitor(frame):
     if "Zone" not in frame:
@@ -2193,7 +2196,7 @@ def jr_save_monitor(frame, when, source, user, updated=None):
     counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
-    jr_store(when,counts,source,user,updated,jr_ids(frame))
+    return jr_store(when,counts,source,user,updated,jr_ids(frame))
 
 def jr_apply_old(report, day):
     snapshot=load_json_file(jr_history_path(day),{})
@@ -2315,17 +2318,29 @@ def jr_report(remain, income, user, names, backfill=None):
             counts[group][JR_PRI.index(item["priority"])][2] += 1
             counts[group][-1][2] += 1
     report["supplemented_jobs"] = extra
-    jr_store(end,counts,names[0],user,job_ids=jr_ids(monitor))
     return jr_apply_old(report,start.date())
 
 @app.route("/job_remain_all", methods=["GET","POST"])
 def job_remain_all():
     if request.method=="POST":
         try:
+            received=now_local().astimezone(TZ).replace(tzinfo=None)
             files=[request.files.get(k) for k in ("remain","income")]
             a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark","Reason by WF","Site Name"))
-            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             user=dict(g.user or {})
+            operator=user.get("username") or user.get("display_name") or "ไม่ระบุ"
+            if jr_morning(received):
+                if a.empty:
+                    raise ValueError("ไฟล์ Job Monitor ไม่มีข้อมูล จึงไม่บันทึกยอดเช้า")
+                saved=jr_save_monitor(a,received,Path(files[0].filename).name,operator)
+                flash("บันทึกยอดเช้าจาก Job Monitor แล้ว" if saved else "มีข้อมูลยอดเช้ารอบใหม่กว่าอยู่แล้ว","success")
+            if request.form.get("morning_only")=="1":
+                if not jr_morning(received):
+                    flash("นอกช่วง 07:00–09:00 น. ไม่ได้บันทึกยอดเช้า","error")
+                else:
+                    flash("รายงานด้านล่างยังเป็นรอบคำนวณเดิม","success")
+                return redirect("/job_remain_all")
+            b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             old_file=request.files.get("old_monitor")
             backfill=None
             if old_file and old_file.filename:
@@ -2366,7 +2381,7 @@ def job_remain_all():
     if report and "old_day" not in report:
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
-    response=make_response(render_template("job_remain_all.html", yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
+    response=make_response(render_template("job_remain_all.html", morning=load_json_file(jr_history_path(now_local().astimezone(TZ).date()),{}), yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
     response.headers["Cache-Control"]="private, no-store"
     return response
 
