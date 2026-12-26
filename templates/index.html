@@ -513,9 +513,9 @@ html[data-team-theme=night] #ais tr:not(.away) td.count summary{color:#bcdfd7}
 
 <section class="panel"><div class="filters"><nav id="zones" aria-label="กลุ่มทีม"></nav>
 <input type="search" id="q" aria-label="ค้นหา" placeholder="ค้นหาทีม เบอร์ติดต่อ หรือพื้นที่">
-<select id="state" aria-label="สถานะ"><option value="">ทุกสถานะ</option><optgroup label="Status"><option>กำลังปฏิบัติงาน</option><option>กำลังเดินทาง</option><option>ต้องติดตาม</option><option>พักงานชั่วคราว</option><option>ว่าง</option><option>ไม่พร้อมรับงาน</option></optgroup><optgroup label="Current Status"><option>On-Site</option><option>Departed</option><option>Accepted</option><option>Assigned</option><option>Held</option></optgroup></select>
+<select id="state" aria-label="สถานะ"><option value="">ทุกสถานะ</option><optgroup label="Status"><option>กำลังปฏิบัติงาน</option><option>กำลังเดินทาง</option><option>ต้องติดตาม</option><option>รับงานแล้ว</option><option>ได้รับมอบหมาย</option><option>พักงานชั่วคราว</option><option>ว่าง</option><option>ไม่พร้อมรับงาน</option></optgroup><optgroup label="Current Status"><option>On-Site</option><option>Departed</option><option>Accepted</option><option>Assigned</option><option>Held</option></optgroup></select>
 <button id="contactToggle" aria-pressed="false">แสดงเบอร์ติดต่อ</button><button id="free" aria-pressed="false">ซ่อนทีมไม่พร้อมรับงาน</button><button id="reset">ล้างตัวกรอง</button></div>
-<div class="table-wrap"><table id="ais"><thead><tr><th>Zone</th><th>User / Team</th><th class="phone">Contact / เบอร์ติดต่อ</th><th>Status</th><th>Job Count</th><th>Current Status</th><th>Remark</th><th>Area</th></tr></thead><tbody id="tbody"></tbody></table></div>
+{% include '_status_clock.html' %}<div class="table-wrap"><table id="ais"><thead><tr><th>Zone</th><th>User / Team</th><th class="phone">Contact / เบอร์ติดต่อ</th><th>Status</th><th>Job Count</th><th>Current Status</th><th class="scCell">เวลาสถานะ</th><th>Remark</th><th>Area</th></tr></thead><tbody id="tbody"></tbody></table></div>
 <footer class="tableFoot"><strong id="result"></strong><span id="note" role="status">กดช่องเบอร์ติดต่อ Remark หรือ Area เพื่อแก้ไข</span></footer></section></main>
 <aside class="mintSide"><section class="totals"><h2>ภาพรวมทุกทีม</h2><div class="kpis" id="metrics" aria-label="ภาพรวมทุกทีม"></div></section><section><h2>ทีมว่างตามโซน</h2><div id="zoneStats"></div><small>ว่าง / ทั้งหมด · ทุกทีม</small></section>
 <section><h2>เวลาทำงาน</h2><b>EDS BKK / SCT</b><p class="active">ทุกวัน <span>24 ชั่วโมง</span></p><hr><b>Express โซนอื่น</b><p id="day">Day <span>08:00 – 21:00</span></p><p id="night">Night <span>21:00 – 08:00</span></p><hr><b>DMP / Origin</b><p id="local">Day <span>06:00 – 18:00</span></p><small id="clock"></small></section></aside>
@@ -556,16 +556,17 @@ function status(t,now){
  return t.count?'Working':'ว่าง';
 }
 let choice=0,show=false,only=false,stamp='',unlocked=false,editing=null;
-function teamPhase(state,values){
+function teamPhase(state,values,jobs=[]){
  const current=primaryCurrentStatus(values)[0]||'';
  if(state==='ไม่พร้อมรับงาน')return ['ไม่พร้อมรับงาน','ไม่พร้อมปฏิบัติงาน','#475569','white',current||'—'];
+ if(SC.level(jobs)===2)return ['ต้องติดตาม','มีงานเกินเวลา','#941027','white',current];
  if(state==='ว่าง')return ['ว่าง','พร้อมรับงาน','#dcf6e8','#156349','—'];
  if(!state)return ['—','ยังไม่มีข้อมูล','#eef2f6','#45576a','—'];
  const phases={
  'On-Site':['กำลังปฏิบัติงาน','กำลังปฏิบัติงาน','#caf3db','#075932'],
  'Departed':['กำลังเดินทาง','กำลังเดินทาง','#ffb454','#663000'],
- 'Accepted':['ต้องติดตาม','กำลังเตรียมตัวออกเดินทาง','#910d22','white'],
- 'Assigned':['ต้องติดตาม','ได้รับมอบหมายงานแล้ว','#910d22','white'],
+ 'Accepted':['รับงานแล้ว','กำลังเตรียมตัวออกเดินทาง','#ffedcb','#733400'],
+ 'Assigned':['ได้รับมอบหมาย','ได้รับมอบหมายงานแล้ว','#ffedcb','#733400'],
  'Held':['พักงานชั่วคราว','พักงานชั่วคราว','#e0efff','#216196']
  };
  return [...(Object.hasOwn(phases,current)?phases[current]:['มีงาน','มีงาน','#eef2f6','#45576a']),current||'—'];
@@ -575,9 +576,9 @@ function phaseBadge([label,hint,bg,fg,current]){
  if(label==='ต้องติดตาม')return '<span class="tag pill team-follow" title="'+hint+'"><b>'+label+'</b></span>';
  return '<span class="tag pill" style="white-space:nowrap;background:'+bg+'!important;color:'+fg+'!important" title="'+hint+'" aria-label="'+label+' · '+hint+'">'+label+'</span>';
 }
-function matchesPhase(sel,state,values){
+function matchesPhase(sel,state,values,jobs){
  if(!sel)return true;
- const phase=teamPhase(state,values);
+ const phase=teamPhase(state,values,jobs);
  return sel===phase[0]||sel===phase[4];
 }
 
@@ -585,13 +586,13 @@ function currentBadge(values,count){
  if(Number(count)===0)return '-';
  const [,hint,bg,fg,current]=teamPhase('Working',values);
  if(current==='—')return '-';
- if(current==='Accepted'||current==='Assigned')return '<span class="tag team-follow"><b>'+esc(current)+'</b></span>';
+
  return '<span class="tag" style="background:'+bg+'!important;color:'+fg+'!important">'+esc(current)+'</span>';
 }
 function jobCount(t,open){
  if(!t.jobs.length)return String(t.count);
  return '<details data-team="'+t.index+'"'+(open?' open':'')+'><summary>'+t.jobs.length+'</summary>'+
- t.jobs.map(([id,status])=>'<div>'+esc(id)+' · '+esc(status)+'</div>').join('')+'</details>';
+ t.jobs.map(([id,status])=>'<div>'+esc(id)+' · '+esc(status)+' '+SC.job(id)+'</div>').join('')+'</details>';
 }
 function primaryCurrentStatus(values){
  const labels=['On-Site','Departed','Accepted','Assigned','Held'];
@@ -654,14 +655,14 @@ function render(){
  $('contactToggle').textContent=show?'ซ่อนเบอร์ติดต่อ':'แสดงเบอร์ติดต่อ';
  $('contactToggle').setAttribute('aria-pressed',show);$('free').setAttribute('aria-pressed',only);
  const q=$('q').value.toLowerCase().trim(),v=$('state').value;
- const list=slots.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(matchesPhase(v,t.state,states(t)))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone));
+ const list=SC.filter(slots.filter(t=>(!choice||group(t)===choice)&&(!only||t.state!=='ไม่พร้อมรับงาน')&&(matchesPhase(v,t.state,states(t),t.jobs))&&[t.user,t.contact,t.zone,t.area,t.remark].join(' ').toLowerCase().includes(q)).sort((a,b)=>zones.indexOf(a.zone)-zones.indexOf(b.zone)),render);
  const field=(t,k)=>'<td class="'+(k==='contact'?'phone':k)+'"><button class="cell" data-id="'+t.index+'" data-field="'+k+'" title="'+esc(t[k]||k)+'">'+esc(t[k]||({contact:'เพิ่มเบอร์',remark:'ระบุ Remark',area:'ระบุพื้นที่'})[k])+'</button></td>';
  const opened=new Set([...$('tbody').querySelectorAll('details[data-team][open]')].map(d=>d.dataset.team));
  $('tbody').innerHTML=list.map((t,j)=>{
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b>'+(t.swapNote?'<small class="cover-note">'+esc(t.swapNote)+'</small>':'')+'</td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t)))+'</td><td class="center count">'+jobCount(t,opened.has(String(t.index)))+'</td><td class="center">'+currentBadge(states(t),t.count)+'</td>'+field(t,'remark')+field(teams[t.slotIndex],'area')+'</tr>'
+ return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b>'+(t.swapNote?'<small class="cover-note">'+esc(t.swapNote)+'</small>':'')+'</td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t),t.jobs))+'</td><td class="center count">'+jobCount(t,opened.has(String(t.index)))+'</td><td class="center">'+currentBadge(states(t),t.count)+'</td><td class="scCell">'+SC.team(t.jobs,t.state,'ais:'+t.user)+'</td>'+field(t,'remark')+field(teams[t.slotIndex],'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  ทีมที่มีงาน '+list.filter(t=>t.state==='Working').length;
 }
@@ -669,7 +670,7 @@ $('zones').onclick=e=>{if(e.target.dataset.g!==undefined){choice=Number(e.target
 $('free').onclick=()=>{only=!only;if(only&&$('state').value==='ไม่พร้อมรับงาน')$('state').value='';render()};
 $('state').onchange=()=>{if($('state').value==='ไม่พร้อมรับงาน')only=false;render()};$('q').oninput=render;
 $('contactToggle').onclick=()=>{show=!show;render()};
-$('reset').onclick=()=>{choice=0;only=false;$('state').value=$('q').value='';render()};
+$('reset').onclick=()=>{SC.reset();choice=0;only=false;$('state').value=$('q').value='';render()};
 $('excelFile').onchange=()=> $('excelFile').classList.toggle('picked',!!$('excelFile').files.length);
 $('tbody').onclick=e=>{
  const b=e.target.closest('[data-field]');if(!b)return;
@@ -769,7 +770,7 @@ setInterval(
   () => {
     updateShift();
 
-    if(refreshPaused || $('edit').open || $('excelFile').files.length || $('q').value || document.activeElement===$('q') || document.querySelector('details[open]')){
+    if(document.getElementById('scHistory') || refreshPaused || $('edit').open || $('excelFile').files.length || $('q').value || document.activeElement===$('q') || document.querySelector('details[open]')){
       return;
     }
 
@@ -801,7 +802,7 @@ function snapshot(){
  const rows=table?[...table.querySelectorAll(team?'tbody tr':'tbody tr.job-row')].filter(r=>r.cells.length>1&&getComputedStyle(r).display!=='none'):[];
  if(!rows.length)throw Error('ไม่มีข้อมูลตามตัวกรอง');
  const phone=team&&!document.body.classList.contains('noPhone');
- const widths=team?[112,205,...(phone?[165]:[]),150,96,145,280,340]:[108,195,121,168,175,95,148,210,550,168];
+ const widths=team?[112,205,...(phone?[165]:[]),150,96,145,165,280,340]:[108,195,121,168,175,95,148,210,550,168];
  const headers=[...table.tHead.rows[0].cells].filter(c=>phone||!c.classList.contains('phone')).map(c=>clean(c.textContent));
  const W=widths.reduce((a,b)=>a+b,0),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)throw Error('สร้างภาพไม่ได้');
@@ -825,7 +826,7 @@ function snapshot(){
    cells=[zone,...cells.filter(c=>phone||!c.classList.contains('phone'))];
   }
   const items=cells.map((cell,i)=>{
-   const tag=cell.querySelector('.tag'),style=getComputedStyle(tag||cell);
+   const tag=cell.querySelector('.tag,.scTime'),style=getComputedStyle(tag||cell);
    let txt=clean(cell.innerText||cell.textContent);
    if(team&&cell.classList.contains('count')){
     const summary=cell.querySelector('summary');

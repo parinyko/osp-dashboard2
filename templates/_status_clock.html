@@ -1,0 +1,73 @@
+<style>
+#scBar{display:flex;align-items:center;gap:5px;flex:none;overflow:auto;white-space:nowrap;padding:5px 9px;font:12px Tahoma,sans-serif}
+#scBar button{font:inherit;border-radius:7px;border:1px solid #bfdad0;background:#fff;color:#124638;padding:5px 9px;cursor:pointer}
+#scBar button[aria-pressed=true]{background:#08654d;color:white}
+#scBar span{margin-left:auto;padding:4px 8px;border-radius:6px}
+.scCell{text-align:center!important;width:142px!important;min-width:142px!important}
+body #ais,body #staffTable,body.hideStaff #staffTable{min-width:1160px}
+#ais th.scCell,#staffTable th.scCell{width:142px!important}
+body button.scTime,body span.scTime{display:inline-block;white-space:nowrap;min-width:66px;text-align:center;font:bold 12px/17px Arial,sans-serif;font-variant-numeric:tabular-nums;border:1px solid #bdd8d1;padding:4px 7px;border-radius:7px;background:#e8f5f1;color:#114c40;opacity:1}
+body button.scTime{cursor:pointer}
+body .scTime.sc1,#scBar .sc1{background:#ffdfae;color:#733400;border-color:#edaa53}
+body .scTime.sc3{background:#fff3b1;color:#624900;border-color:#ecd353}
+body .scTime.sc2,#scBar .sc2{background:#941027;color:white;border-color:#941027}
+@keyframes scPulse{0%,100%{background-color:#941027}50%{background-color:#d02038}}
+@media(prefers-reduced-motion:no-preference){body .scTime.sc2,:is(#ais,#staffTable) .tag.team-follow>b{animation:scPulse 1.5s ease-in-out infinite;color:white;opacity:1}}
+#scHistory{width:min(470px,94vw);max-height:80vh;border:0;border-radius:14px;background:white;color:#133e36;padding:20px;font:14px/1.7 Tahoma,sans-serif}
+#scHistory::backdrop{background:#092e2966}
+#scHistory p{border-top:1px solid #ddd;padding-top:10px;white-space:pre-line}
+#scHistory button{float:right;background:#11614d;color:white;border:none;border-radius:6px;padding:6px 12px;cursor:pointer}
+body:not(.hideStaff) #staffTable{min-width:1300px}
+body:not(.hideStaff) #staffTable th:nth-child(6){width:11%}
+body #ais td.count .scTime,body #staffTable td.count .scTime{min-width:0;max-width:100%;white-space:normal;padding:2px 4px}
+#scBar{max-width:100%;min-width:0}
+</style>
+<div id="scBar"></div>
+<script>
+const SC=(()=>{
+const data={{ timers|default({})|tojson }},start=Date.now(),bar=document.getElementById('scBar');
+const now=()=>data.now+Date.now()-start,mins=t=>Math.max(0,Math.floor((now()-t)/60000));
+const fmt=m=>m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'');
+const key=id=>String(id).trim().toLowerCase(),historyOf=id=>Object.hasOwn(data.jobs,key(id))?data.jobs[key(id)]:[];
+const order=['onsite','departed','accepted','assigned','held'];
+function info(id){
+ const e=historyOf(id).at(-1);if(!e)return {id,rank:9,lv:0};
+ const m=mins(e[0]),i=order.indexOf(key(e[2]).replace(/[^a-z]/g,'').replace(/^(depart|deperted)$/,'departed')),limit=[120,40,5,5][i],warn=[90,30,4,4][i];
+ return {id,m,rank:i<0?8:i,lv:m>limit?2:m>=warn?1:0,extra:m-limit}
+}
+const level=jobs=>Math.max(0,...jobs.map(([id])=>info(id).lv));
+function badge({id,m,lv,extra}){
+ if(m==null)return '—';
+ const text=fmt(m)+(lv===2?' (+'+fmt(extra)+')':'');
+ return id?'<button type="button" class="scTime sc'+lv+'" data-clock="'+encodeURIComponent(id)+'" title="ดูประวัติสถานะ">'+text+'</button>':'<span class="scTime sc3">'+text+'</span>'
+}
+function team(jobs,state,k){
+ if(!jobs.length)return state==='ว่าง'&&data.idle[k]?badge({m:mins(data.idle[k])}):'-';
+ return badge(jobs.map(([id])=>info(id)).sort((a,b)=>a.rank-b.rank||b.m-a.m)[0])
+}
+let active=-1;
+function summary(levels,draw,teams){
+ const labels=['ทั้งหมด','ต้องติดตาม','ใกล้เกินเวลา','มีงานในเกณฑ์','ว่าง'],age=mins(data.upload);
+ bar.replaceChildren();
+ for(const k of teams?[-1,2,1,0,3]:[-1,2,1,0]){
+ const b=document.createElement('button');b.type='button';b.textContent=labels[[-1,2,1,0,3].indexOf(k)]+' '+levels.filter(v=>k===-1||v===k).length;
+ b.setAttribute('aria-pressed',active===k);b.onclick=()=>{active=k;draw()};bar.append(b)}
+ const note=document.createElement('span');note.className='sc'+(age>20?2:age>10?1:0);
+ note.textContent=data.upload?'อัปโหลดล่าสุด '+fmt(age)+' ที่แล้ว':'ไม่มีข้อมูลเวลา';bar.append(note)
+}
+function filter(rows,draw){
+ const levels=rows.map(t=>t.jobs.length?level(t.jobs):t.state==='ว่าง'?3:4);
+ summary(levels,draw,true);return rows.filter((_,i)=>active===-1||levels[i]===active)
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-clock]');if(!b)return;
+ const id=decodeURIComponent(b.dataset.clock),events=historyOf(id),dlg=document.createElement('dialog');
+ dlg.id='scHistory';dlg.innerHTML='<button type="button">ปิด</button><strong></strong><br>เริ่มนับเมื่อพบสถานะใน Job Monitor';
+ dlg.querySelector('strong').textContent=id;dlg.querySelector('button').onclick=()=>dlg.close();
+ events.forEach(([t,name,status],i)=>{
+ const p=document.createElement('p');p.textContent=status+' · '+name+' · '+fmt(Math.floor(((events[i+1]?.[0]??now())-t)/60000))+'\n'+new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'});dlg.append(p)});
+ document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal()
+});
+return {team,level,filter,summary,job:id=>badge(info(id)),allow:k=>active===-1||active===k,reset:()=>active=-1}
+})();
+</script>

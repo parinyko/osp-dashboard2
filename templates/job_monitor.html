@@ -759,7 +759,7 @@ td.col-title .site-down-alert {
     <a class="jh-tool primary" id="exportLink" href="/export_excel{% if mode == 'all' %}?mode=all&amp;network={{ network }}{% elif mode == '3bb' %}?mode=3bb{% endif %}"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export Excel</a>
   </div>
 </div>
-  <section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
+  {% if mode != 'all' %}{% include '_status_clock.html' %}{% endif %}<section class="jh-kpis" aria-label="สรุปงาน กดเพื่อกรอง">
     <button type="button" class="jh-kpi priority-filter" data-priority="" style="--c:#334155">
       <span class="t">งานทั้งหมด</span><span class="v"><span id="totalJobsCount">{{ total_jobs }}</span><small>งาน</small></span>
       <span class="jh-meter"><i style="width:100%"></i></span>
@@ -814,7 +814,7 @@ td.col-title .site-down-alert {
   Status
 </th>
 
-<th class="col-jobid">
+{% if mode != 'all' %}<th class="scCell">เวลาสถานะ</th>{% endif %}<th class="col-jobid">
   Job ID
 </th>
 
@@ -1048,7 +1048,7 @@ td.col-title .site-down-alert {
 </td>
 
 
-<td class="col-jobid reason-cell">
+{% if mode != 'all' %}<td class="scCell" data-jid="{{ row.get('Job ID','')|e }}"></td>{% endif %}<td class="col-jobid reason-cell">
 
   {{ row.get(
     'Job ID',
@@ -1307,7 +1307,7 @@ setInterval(
 
     if(refreshRemaining <= 0){
 
-      location.reload();
+      if(!document.getElementById('scHistory'))location.reload();
 
       return;
 
@@ -1651,6 +1651,7 @@ function getSubsystemGroup(value){
 
 
 function applyFilters(){
+ const scLevels=[];
   const tiles=Array.from(document.querySelectorAll('.zone-filter'),button=>({
     value:button.querySelector('.v'),token:button.dataset.zone.toLowerCase(),count:0
   }));
@@ -1693,7 +1694,13 @@ function applyFilters(){
             );
 
 
-        const matches = okPriority && okSubsystem && okSearch;
+        let matches = okPriority && okSubsystem && okSearch;
+        if(!ALL_MODE){
+          const id=row.querySelector('.scCell').dataset.jid,lv=SC.level([[id]]);
+          row.querySelector('.scCell').innerHTML=SC.job(id);
+          if(matches&&okZone)scLevels.push(lv);
+          matches=matches&&SC.allow(lv);
+        }
         if(matches){
           const zone=(row.dataset.zone||'').toLowerCase();
           for(const tile of tiles)if(zone.includes(tile.token))tile.count++;
@@ -1703,9 +1710,11 @@ function applyFilters(){
         if(show)visible.push(row);
       });
   for(const tile of tiles)tile.value.textContent=String(tile.count);
+  if(!ALL_MODE)SC.summary(scLevels,applyFilters,false);
   updateSummary(visible);
 }
 
+if(!ALL_MODE)setInterval(applyFilters,60000);
 function updateSummary(visible){
   let c = 0;
   let m = 0;
@@ -1859,7 +1868,7 @@ document
       filterState.priority = '';
       filterState.selectedGroups.clear();
       filterState.search = '';
-      if(ALL_MODE) setSubsystems(allSubsystems());
+      if(ALL_MODE) setSubsystems(allSubsystems());else SC.reset();
 
 
       document.getElementById(
@@ -2072,7 +2081,7 @@ function snapshot(){
  const rows=table?[...table.querySelectorAll(team?'tbody tr':'tbody tr.job-row')].filter(r=>r.cells.length>1&&getComputedStyle(r).display!=='none'):[];
  if(!rows.length)throw Error('ไม่มีข้อมูลตามตัวกรอง');
  const phone=team&&!document.body.classList.contains('noPhone');
- const widths=team?[112,205,...(phone?[165]:[]),150,96,145,280,340]:[108,195,121,168,175,95,148,210,550,168];
+ const widths=team?[112,205,...(phone?[165]:[]),150,96,145,280,340]:[108,195,121,...(table.querySelector("th.scCell")?[165]:[]),168,175,95,148,210,550,168];
  const headers=[...table.tHead.rows[0].cells].filter(c=>phone||!c.classList.contains('phone')).map(c=>clean(c.textContent));
  const W=widths.reduce((a,b)=>a+b,0),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)throw Error('สร้างภาพไม่ได้');
@@ -2096,7 +2105,7 @@ function snapshot(){
    cells=[zone,...cells.filter(c=>phone||!c.classList.contains('phone'))];
   }
   const items=cells.map((cell,i)=>{
-   const tag=cell.querySelector('.tag'),style=getComputedStyle(tag||cell);
+   const tag=cell.querySelector('.tag,.scTime'),style=getComputedStyle(tag||cell);
    let txt=clean(cell.innerText||cell.textContent);
    if(team&&cell.classList.contains('count')){
     const summary=cell.querySelector('summary');
@@ -2124,7 +2133,7 @@ function snapshot(){
  function paint(items,h,head=false){
   let x=0;
   items.forEach(({lines,bg,fg},i)=>{
-   const w=widths[i],left=team?(i===1||i>=widths.length-2):i===8;
+   const w=widths[i],left=team?(i===1||i>=widths.length-2):i===widths.length-2;
    ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);
    ctx.strokeStyle=head?'#427569':'#dae6e0';ctx.strokeRect(x,y,w,h);
    ctx.fillStyle=fg;ctx.font=(head?'bold ':'')+font;ctx.textAlign=left?'left':'center';
