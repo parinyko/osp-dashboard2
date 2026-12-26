@@ -420,8 +420,8 @@ html[data-team-theme=night] .rail a:hover{background:#235448}
 html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:white}
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
-@keyframes teamFreePulse{0%,100%{background-color:#ffdb29}50%{background-color:#fff6bc}}
-:is(#ais,#staffTable) .tag.team-free{background-color:#ffdb29;color:#473600!important;animation:teamFreePulse 2.5s ease-in-out infinite}
+@keyframes teamFreePulse{0%,100%{background-color:#a3e635}50%{background-color:#d9f99d}}
+:is(#ais,#staffTable) .tag.team-free{background-color:#a3e635;color:#193b08!important;font-weight:800;animation:teamFreePulse 2.5s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){:is(#ais,#staffTable) .tag.team-free{animation:none}}
 @keyframes teamFollowPulse {
   0%,49% { background-color:#c10b22; color:#fff }
@@ -659,7 +659,7 @@ function render(){
  const first=!i||list[i-1].z!==z;
  const count=jobs.length?'<details data-sc-team="'+encodeURIComponent(editKey)+'" '+(scOpen.has(encodeURIComponent(editKey))?'open':'')+'><summary>'+jobs.length+'</summary>'+jobs.map(([j,s])=>'<div>'+esc(j)+' · '+esc(s)+' '+SC.job(j)+'</div>').join('')+'</details>':hasData?'0':'—';
  const field=(k,label)=>'<td class="'+k+'"><button class="input" data-i="'+i+'" data-field="'+k+'" aria-label="'+label+'">'+esc(edits[editKey]?.[k]||label)+'</button>'+editedBy(editKey,k)+'</td>';
- return '<tr class="'+(state==='ไม่พร้อมรับงาน'?'offline':'')+'" style="--zone:'+bg+'">'+(first?'<td class="zone" rowspan="'+spans.get(z)+'"><b>'+z+'</b></td>':'')+
+ return '<tr class="'+(state==='ไม่พร้อมรับงาน'?'offline':state==='ว่าง'?'team-idle':'')+'" style="--zone:'+bg+'">'+(first?'<td class="zone" rowspan="'+spans.get(z)+'"><b>'+z+'</b></td>':'')+
  '<td class="user">'+esc(t)+'</td><td class="staff">'+(names.filter(Boolean).map(esc).join('<br>')||'—')+'<br><button type="button" class="staffEdit" data-i="'+i+'" data-field="staff">แก้ไขรายชื่อ</button>'+editedBy(editKey,'staff')+'</td>'+
  '<td class="status">'+phaseBadge(teamPhase(state,states,jobs))+'</td><td class="count">'+count+'</td><td class="status current">'+(hasData?currentBadge(states,jobs.length):"—")+'</td><td class="scCell">'+SC.team(jobs,state,'3bb:'+editKey)+'</td>'+field('remark','ระบุ Remark')+'</tr>';
  }).join('')||'<tr><td colspan="8">ไม่พบข้อมูลที่ตรงกับตัวกรอง</td></tr>';

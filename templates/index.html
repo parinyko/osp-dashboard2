@@ -459,8 +459,8 @@ html[data-team-theme=night] .rail a:hover{background:#235448}
 html[data-team-theme=night] body .rail a[aria-current]{background:#116b54;color:white}
 html[data-team-theme=night] .rail a:not([aria-current]) svg{background:#284e40;color:#b5e490;border-color:#356654}
 </style><style>
-@keyframes teamFreePulse{0%,100%{background-color:#ffdb29}50%{background-color:#fff6bc}}
-:is(#ais,#staffTable) .tag.team-free{background-color:#ffdb29;color:#473600!important;animation:teamFreePulse 2.5s ease-in-out infinite}
+@keyframes teamFreePulse{0%,100%{background-color:#a3e635}50%{background-color:#d9f99d}}
+:is(#ais,#staffTable) .tag.team-free{background-color:#a3e635;color:#193b08!important;font-weight:800;animation:teamFreePulse 2.5s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){:is(#ais,#staffTable) .tag.team-free{animation:none}}
 @keyframes teamFollowPulse {
   0%,49% { background-color:#c10b22; color:#fff }
@@ -662,7 +662,7 @@ function render(){
  const first=!j||list[j-1].zone!==t.zone,n=list.filter(r=>r.zone===t.zone).length;
  const shade=['#ffe3ca','#d5ebfc','#eceff5','#f9d1bc','#c5eac7','#fff0b5','#d6e4fa','#e9ddfb'][zones.indexOf(t.zone)%8];
  const off=t.state==='ไม่พร้อมรับงาน';
- return '<tr class="'+(off?'away':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b>'+(t.swapNote?'<small class="cover-note">'+esc(t.swapNote)+'</small>':'')+'</td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t),t.jobs))+'</td><td class="center count">'+jobCount(t,opened.has(String(t.index)))+'</td><td class="center">'+currentBadge(states(t),t.count)+'</td><td class="scCell">'+SC.team(t.jobs,t.state,'ais:'+t.user)+'</td>'+field(t,'remark')+field(teams[t.slotIndex],'area')+'</tr>'
+ return '<tr class="'+(off?'away':t.state==='ว่าง'?'team-idle':'')+'" style="--zone-color:'+shade+'">'+(first?'<td class="z" rowspan="'+n+'" style="--zone-color:'+shade+';background:'+shade+'">'+esc(t.zone)+'</td>':'')+'<td class="team-name"><b>'+esc(t.user)+'</b>'+(t.swapNote?'<small class="cover-note">'+esc(t.swapNote)+'</small>':'')+'</td>'+field(t,'contact')+'<td class="center">'+phaseBadge(teamPhase(t.state,states(t),t.jobs))+'</td><td class="center count">'+jobCount(t,opened.has(String(t.index)))+'</td><td class="center">'+currentBadge(states(t),t.count)+'</td><td class="scCell">'+SC.team(t.jobs,t.state,'ais:'+t.user)+'</td>'+field(t,'remark')+field(teams[t.slotIndex],'area')+'</tr>'
  }).join('')||'<tr><td colspan="'+(show?8:7)+'">ไม่พบทีมตามตัวกรอง</td></tr>';
  $('result').textContent=groups[choice]+' · '+list.length+' ทีม  /  ว่าง '+list.filter(t=>t.state==='ว่าง').length+'  /  ทีมที่มีงาน '+list.filter(t=>t.state==='Working').length;
 }
@@ -839,7 +839,7 @@ function snapshot(){
     bg=team&&row.classList.contains('away')?'#b1bfca':n%2?'#f3f8f6':'#fff';fg='#183e36'
    }
    if(tag?.classList.contains('team-follow')){bg='#c51c36';fg='white'}
-   if(tag?.classList.contains('team-free')){bg='#ffe047';fg='#493900'}
+   if(tag?.classList.contains('team-free')){bg='#a3e635';fg='#193b08'}
    return {lines:split(txt,widths[i]-22),bg,fg}
   });
   return {items,h:Math.max(40,...items.map(c=>c.lines.length*21+14))}

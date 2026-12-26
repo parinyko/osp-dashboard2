@@ -9,7 +9,9 @@ body #ais,body #staffTable,body.hideStaff #staffTable{min-width:1160px}
 body button.scTime,body span.scTime{display:inline-block;white-space:nowrap;min-width:66px;text-align:center;font:bold 12px/17px Arial,sans-serif;font-variant-numeric:tabular-nums;border:1px solid #bdd8d1;padding:4px 7px;border-radius:7px;background:#e8f5f1;color:#114c40;opacity:1}
 body button.scTime{cursor:pointer}
 body .scTime.sc1,#scBar .sc1{background:#ffdfae;color:#733400;border-color:#edaa53}
-body .scTime.sc3{background:#fff3b1;color:#624900;border-color:#ecd353}
+body .scTime.sc3{background:#a3e635;color:#193b08;border-color:#90ce30}
+html body :is(#ais,#staffTable) tbody tr.team-idle td:not(.z):not(.zone){background:#effcde!important}
+html[data-team-theme=night] body :is(#ais,#staffTable) tbody tr.team-idle td:not(.z):not(.zone){background:#203e30!important;color:#e5ffda!important}
 body .scTime.sc2,#scBar .sc2{background:#941027;color:white;border-color:#941027}
 @keyframes scPulse{0%,100%{background-color:#941027}50%{background-color:#d02038}}
 @media(prefers-reduced-motion:no-preference){body .scTime.sc2,:is(#ais,#staffTable) .tag.team-follow>b{animation:scPulse 1.5s ease-in-out infinite;color:white;opacity:1}}
