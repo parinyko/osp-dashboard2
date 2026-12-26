@@ -1193,13 +1193,24 @@ button.followCopy{display:inline-flex;align-items:center;gap:4px;vertical-align:
 function followText(row){
  const read=s=>(row.querySelector(s)?.textContent||'').replace(/\s+/g,' ').trim();
  const id=row.querySelector('.scCell')?.dataset.jid||row.querySelector('.col-jobid').firstChild.textContent.trim();
- const team=read('.col-assign'),status=read('.col-status'),duration=read('.scTime');
+ const team=read('.col-assign'),status=read('.col-status');
+ const phase=status.toLowerCase().replace(/[\s_-]/g,'').replace(/^(depart|deperted)$/,'departed');
+ const clock=SC.info(id),late=clock.lv===2;
+ const duration=clock.m==null?'':'มาแล้ว '+SC.fmt(clock.m)+(late?' 🔴 เกิน '+SC.fmt(clock.extra):'');
+ const request=new Map([
+  ['created','ตรวจสอบและจ่ายงานให้ทีม'],
+  ['assigned',(late?'เร่ง':'')+'รับงานและออกเดินทาง'],
+  ['accepted',(late?'เร่ง':'')+'ออกเดินทางและแจ้งเวลาที่คาดว่าจะถึงหน้างาน'],
+  ['departed','แจ้งตำแหน่งปัจจุบันและเวลาที่คาดว่าจะถึงหน้างาน'],
+  ['onsite',late?'เร่งอัปเดตผลการตรวจสอบ สาเหตุของปัญหา และเวลาที่คาดว่าจะแก้ไขแล้วเสร็จ':'อัปเดตผลการตรวจสอบและเวลาที่คาดว่าจะแก้ไขแล้วเสร็จ'],
+  ['held','แจ้งสาเหตุที่พักงานและเวลาที่จะกลับมาดำเนินการต่อ']
+ ]).get(phase)||'อัปเดตความคืบหน้าและเวลาที่คาดว่าจะแล้วเสร็จ';
  const priority=read('.col-priority'),zone=read('.col-zone'),sub=read('.col-subsystem');
  const dot=new Map([['critical','🔴'],['major','🟠'],['minor','🟡']]).get(priority.toLowerCase())||'⚪';
  const title=row.querySelector('.col-title')?.textContent.trim()||'-';
- return ['📌 ติดตามงาน '+id,(priority||sub)&&dot+' '+[priority,sub].filter(Boolean).join(' · '),
+ return [(late?'🚨 เร่งติดตาม ':'📌 ติดตามงาน ')+id,(priority||sub)&&dot+' '+[priority,sub].filter(Boolean).join(' · '),
  zone&&'📍 '+zone,team&&'👷 ทีม '+team,(status||duration)&&'⏱️ '+[status,duration].filter(Boolean).join(' '),
- '\n📝 Title\n'+title,'\n🙏 รบกวนอัปเดตความคืบหน้าและเวลาที่คาดว่าจะแล้วเสร็จด้วยครับ'].filter(Boolean).join('\n');
+ '\n📝 Title\n'+title,'\n🙏 รบกวน'+request+'ด้วยครับ'].filter(Boolean).join('\n');
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('.followCopy');if(!b)return;
