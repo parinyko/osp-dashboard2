@@ -2454,7 +2454,7 @@ def st_dates(values):
     return result
 
 def watch_matches(title):
-    return ("DWDM" in title,
+    return (bool(re.search(r"(?<![A-Z0-9])DWDM(?![A-Z0-9])", title, re.I)),
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
                  any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
                  title[:5] in ST_EVENTS)
