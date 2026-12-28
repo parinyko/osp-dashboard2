@@ -3296,6 +3296,42 @@ def eds_appointment(subsystem, title, created=""):
         return {"ms":int(when.timestamp()*1000),"text":when.strftime("%d/%m/%Y %H:%M")}
     return None
 
+def follow_booking(record):
+    fields = ("Reason by WF","Reason & Remark","Job Title")
+    day = r"(?<![\d/])(?P<day>\d{1,2})\s*/\s*(?P<month>\d{1,2})\s*/\s*(?P<year>\d{4}|\d{2})(?!\d)"
+    clock = r"(?<![\d.:])(?P<hour>[01]?\d|2[0-3])[:.](?P<minute>[0-5]\d)(?![\d.])"
+    gap = r"[\s,]*น?\.?\s*(?:(?:วันที่|เวลา|ช่วง|วัน|ที่|ตอน|at)\s*[:：]?\s*){0,3}"
+    for source in fields:
+        text = record[source]
+        if not text:
+            continue
+        if re.search(r"ยกเลิก(?:การ)?นัด|ยกเลิกนัดหมาย|appointment cancelled",text,re.I):
+            return None
+        hits = []
+        for pattern in (day+gap+clock,clock+gap+day):
+            for m in re.finditer(pattern,text,re.I):
+                context=text[max(0,m.start()-110):m.start()]
+                if not re.search(r"(?<!ไม่)นัด|สะดวก|เข้าตรวจ|เข้า\s*(?:ตรวจสอบ|ดำเนิน|ไซต์|พื้นที่|วัน|site|แก้ไข)|อนุญาต|ขอเข้า|ลูกค้า|appointment|เข้าพื้นที่",context,re.I):
+                    if source=="Job Title" or not re.search("เข้า|ตรวจสอบ|ประสาน",context):
+                        continue
+                year=int(m["year"])
+                if year<100:
+                    year+=1957 if year>=50 else 2000
+                elif year>=2400:
+                    year-=543
+                try:
+                    at=datetime(year,int(m["month"]),int(m["day"]),int(m["hour"]),int(m["minute"]),tzinfo=TZ)
+                except ValueError:
+                    continue
+                hits.append((m.start(),at))
+        if hits:
+            at=max(hits)[1]
+            return dict(ms=int(at.timestamp()*1000),text=at.strftime("%d/%m/%Y %H:%M"),source=source)
+        old=eds_appointment("EDS",text,record["created"])
+        if old:
+            return dict(old,source=source)
+    return None
+
 def follow_data(frame):
     data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
     data["signals"] = {}
@@ -3335,8 +3371,9 @@ def follow_data(frame):
             labels = [k for k in (CIN_LABEL,NIN_LABEL) if k in refs] + labels
         elif follow_eds(get("Sub System"),title):
             labels.append(EDS_LABEL)
-        appointment = eds_appointment(get("Sub System"),title,get(*CREATE_TIME_COLUMN_CANDIDATES))
-        if appointment:
+        appointment = follow_booking({"Job Title":title,"Reason by WF":get("Reason by WF","WF"),
+            "Reason & Remark":get("Reason & Remark","Remark"),"created":get(*CREATE_TIME_COLUMN_CANDIDATES)})
+        if appointment and "EDS" in get("Sub System").upper():
             labels.append(APPT_LABEL)
         if not labels:
             continue
