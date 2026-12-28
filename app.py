@@ -2143,7 +2143,7 @@ import uuid
 JR_FILE = BASE_DIR / "job_remain_all_isolated.json"
 JR_LOCK = threading.RLock()
 JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
-            ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"),("DWDM","DWDM"))
+            ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"))
 JR_PRI = ("Critical","Major","Minor")
 JR_GROUPS = ("All","EDS","FBB","MBB","DWDM")
 JR_CLEAR = {"done","close","report","accept","assign","initiate","reject"}
@@ -2170,18 +2170,22 @@ def jr_read(file, name, required, optional=()):
         raise ValueError("อ่านไฟล์ " + name + " ไม่สำเร็จ กรุณาตรวจรูปแบบไฟล์") from err
     raise ValueError(name + " ต้องมีคอลัมน์ " + ", ".join(required))
 
+def is_dwdm_title(title):
+    return bool(re.search(r"(?<![A-Z0-9])DWDM(?![A-Z0-9])", str(title), re.I))
+
 def jr_group(title, supplied):
     # Keep the same eligibility check as Shift Transfer.
     value = str(supplied[0]).strip().upper() if supplied else None
     if supplied and value not in JR_GROUPS[1:]:
         return None
     text = str(title).upper()
-    if "DWDM" in text:
+    if is_dwdm_title(text):
         return "DWDM"
     if value and value != "DWDM":
         return value
     # A DWDM label without the title keyword falls back to Map Word.
-    return next((g for term,g in JR_WORDS if term in text), "MBB")
+    fallback = "FBB" if "WDWDM" in text and re.search(r"\bPON[ _-]+DOWN\b", text) else "MBB"
+    return next((g for term,g in JR_WORDS if term in text), fallback)
 
 
 def jr_pivot(remain, income):
@@ -2454,7 +2458,7 @@ def st_dates(values):
     return result
 
 def watch_matches(title):
-    return (bool(re.search(r"(?<![A-Z0-9])DWDM(?![A-Z0-9])", title, re.I)),
+    return (is_dwdm_title(title),
                  ("SITE DOWN" in title or "3G DOWN" in title) and bool(re.search(r"SITE\s*PRIORITY\s*=\s*1(?!\d)",title)),
                  any(tag in title for tag in ("[EPL PACK+++]", "[SME PACK]", "[FOCUS AREA]")),
                  title[:5] in ST_EVENTS)
