@@ -52,7 +52,17 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 </form>
 <div class="jr-update" role="status"><strong>ยอดเช้าสำหรับวันพรุ่งนี้</strong>
 {% if morning %}<span>บันทึกแล้ว {{ morning['values']['All'][-1] }} งาน · {{ morning.source }} · {{ morning.user }}</span><time>{{ morning.stamp }} น.</time>
-{% else %}<span>ยังไม่มียอดวันนี้ · อัปโหลดช่อง 1 เวลา 07:00–09:00 น. โดยไม่ต้องใช้ JB Query</span>{% endif %}</div>
+{% else %}<span>ยังไม่มียอดวันนี้ · อัปโหลดผ่าน Job Monitor หรือช่อง 1 เวลา 07:00–09:00 น.</span>{% endif %}</div>
+<section style="padding:12px;margin:10px 0;border:1px solid #95b9ab;border-radius:10px">
+<b>ยอดเช้าสำหรับรายงานวันนี้</b>
+{% if history30[1][1] %}{% set last=history30[1][1] %}
+<span>🟢 {{ last['values']['All'][-1] }} งาน · {{ last.stamp }} น. · {{ last.user }}</span>
+{% else %}<span style="color:#bd3341">🔴 ยังไม่พบยอดเช้าวันที่ {{ yesterday }}</span> · ใช้ช่องไฟล์ย้อนหลังเมื่อคำนวณรายงานวันนี้{% endif %}
+<details><summary style="cursor:pointer;padding:9px 0">ประวัติยอดเช้า 30 วัน · เวลาไทย</summary>
+<div style="overflow:auto;max-height:340px"><table style="min-width:630px;width:100%"><thead><tr><th>วันที่</th><th>เวลา</th><th>งาน</th><th>ผู้บันทึก</th><th>ไฟล์</th></tr></thead>
+<tbody>{% for day,h in history30 %}<tr><td>{{day}}</td>{% if h %}<td>{{h.stamp[11:]}}</td><td>{{h['values']['All'][-1]}}</td><td>{{h.user}}</td><td>{{h.source}}</td>{% else %}<td colspan="4">ยังไม่มีข้อมูล</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+{% if not storage_set %}<p>จัดเก็บในโฟลเดอร์แอป โปรดตรวจว่ามีพื้นที่เก็บถาวรก่อน Deploy</p>{% endif %}
+</details></section>
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
 {% endif %}
 {% if report %}
@@ -67,6 +77,10 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <div class="jr-update"><strong>ข้อมูลล่าสุด</strong><span>อัปเดตโดย <b>{{ report.user or 'ไม่ระบุ' }}</b></span><time>{{ report.stamp }} น.</time></div>
 </div>
 {% set titles=['Job Remain (Old)','Clear Job Remain (Old)','Job Income','Clear Job Income','Job Remain (New)'] %}
+{% if report.by_id %}<p>Clear Job Remain (Old) นับงานเดิมที่ไม่อยู่ในรายการค้างล่าสุด โดยจับคู่ Job ID</p>
+{% elif report.old_stamp %}<p>ข้อมูลเก่าไม่มีรายละเอียดครบทุกงาน ใช้สูตรประมาณการ กรุณาคำนวณใหม่ด้วยไฟล์เช้าย้อนหลังหากต้องการเทียบ Job ID</p>{% endif %}
+{% if report.legacy_invalid or report.differences %}<details open><summary>⚠ ตรวจสอบยอดต่างจากสูตรเดิม</summary>ยอดที่ตรวจสอบไม่ได้แสดง — โปรดตรวจงานซ้ำ การเปลี่ยนกลุ่ม และช่วงเวลาใน JB Query
+{% if report.differences %}<div>ค่าจากสูตรเดิม · {{ report.differences|join(' · ') }}</div>{% endif %}</details>{% endif %}
 {% set total=report.counts['All'][3] %}
 <div class="stats" aria-label="ยอดรวมทุกกลุ่ม">{% for title in titles %}{% set v=total[loop.index0] %}
 <article style="--stripe:{{ ['#8cb099','#6e9ed5','#efab5f','#ca8874','#52bb84'][loop.index0] }}">{{ title }}<b>{{ v if v is not none else '—' }}</b></article>{% endfor %}</div>
@@ -81,13 +95,13 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% for val in report.counts[g][i] %}<td class="c{{ loop.index0 }}">{% if val is not none and val < 0 %}<span class="neg">{{ val }}</span>{% elif val == 0 %}-{% else %}{{ val if val is not none else '—' }}{% endif %}{% if loop.last %}<span class="meter" aria-hidden="true"><i style="width:{{ (100*val/total[4]) if total[4] else 0 }}%"></i></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>{% endfor %}
 </table></div></section>
 {% else %}<section class="empty">เลือกไฟล์ Job Monitor และ JB Query แล้วกดอัปโหลดและคำนวณ</section>{% endif %}
-<details><summary>วิธีนับตามไฟล์ค้างเช้า 27</summary>
+<details><summary>วิธีนับยอดงาน</summary>
 นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ Job Monitor นับทุกช่วงเวลา ส่วน JB Query นับจาก Start Date ตั้งแต่ 07:00 น. ของเมื่อวานถึงเวลาที่คำนวณจากไฟล์ล่าสุด ตามเวลาประเทศไทย<br>
 JB Query ตัดแถวที่ Site Access ขึ้นต้นด้วย 01, 02, 03, 04, MME_ หรือ ME_ โดยไม่แยกตัวพิมพ์เล็กและใหญ่<br>
 Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 07:00–09:00 น. New ใช้ยอดไฟล์ปัจจุบัน กรองเหมือน Shift Transfer โดยตัด Done(Not Leave), RC10-BKK, RC10-NTB, RC10-PTT, RC10-SPK, CSL Data Center, ZONE_SILA1 และ Zone ว่าง<br>
 Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
 ถ้ามีคอลัมน์ Group ให้นับเฉพาะ EDS, FBB, MBB และ DWDM หากไม่มีคอลัมน์นี้ให้ค้นจาก Job Title หรือ Title ตามลำดับ Map Word ใช้คำแรกที่ตรง หากไม่พบให้เป็น MBB<br>
-Clear Job Remain (Old) = Old + Income − Clear Job Income − New เป็นค่าคำนวณ ไม่ใช่การตรวจปิดงานจากรหัสงานรายตัว
+ยอดเช้าใหม่เทียบ Job ID โดยตัด (AT) ท้ายรหัส งานที่หายจากรายการค้างอาจย้ายออกนอกขอบเขต กรณีข้อมูลเก่าใช้สูตร Old + Income − Clear Job Income − New เฉพาะค่าที่อยู่ระหว่าง 0 กับ Old
 </details></main>
 <script>
 (()=>{
@@ -102,7 +116,7 @@ apply(root.classList.contains('night'));
 theme.onclick=()=>{apply(!root.classList.contains('night'));try{localStorage.setItem('jrMode',root.classList.contains('night')?'night':'day')}catch{}};
 const group=document.getElementById('group');
 if(!group)return;
-const blocks=[...document.querySelectorAll('.jr tbody')],btn=document.getElementById('copyImage'),note=document.getElementById('copyNote');
+const blocks=[...document.querySelectorAll('.jr tbody[data-group]')],btn=document.getElementById('copyImage'),note=document.getElementById('copyNote');
 function render(){
  blocks.forEach(b=>b.hidden=!!group.value&&b.dataset.group!=='All'&&b.dataset.group!==group.value);
  note.textContent='';
@@ -122,13 +136,13 @@ function imageBlob(){
  box(0,0,1260,canvas.height/2,color('bg'));
  text('Job Remain All',24,31,24,color('accent'),true,'left',400);
  text(group.value?'All  /  '+group.value:'ทุกกลุ่ม',1236,31,16,color('sub'),true,'right');
- document.querySelectorAll('.jr-update').forEach((el,i)=>{
+ document.querySelectorAll('.jr-updates .jr-update').forEach((el,i)=>{
   const x=24+i*612;box(x,56,600,36,color('panel'));
   text([...el.children].map(v=>v.textContent.trim()).join('   ·   '),x+12,74,14,color('fg'),false,'left',576)
  });
  const xs=[76,198,370,563,755,938,1138];
  box(24,105,1212,40,color('head'));
- document.querySelectorAll('.jr thead th').forEach((th,i)=>text(th.textContent,xs[i],125,15,'white',true));
+ document.querySelectorAll('.jr table[aria-label="Job Remain All"] thead th').forEach((th,i)=>text(th.textContent,xs[i],125,15,'white',true));
  visible.forEach((block,k)=>{
   const top=145+k*148;
   box(24,top,1212,144,color('panel'));text(block.dataset.group,76,top+72,17,color('accent'),true);
