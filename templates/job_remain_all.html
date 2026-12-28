@@ -41,26 +41,25 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <label><strong>1 · Job Monitor</strong><input type="file" name="remain" accept=".xls,.xlsx" required></label>
 <label><strong>2 · JB Query</strong><input type="file" name="income" accept=".xls,.xlsx" required></label>
 <details style="flex-basis:100%"><summary>เพิ่มยอดย้อนหลังจากไฟล์ Job Monitor เมื่อวาน (ไม่บังคับ)</summary>
-<p>เลือกไฟล์ที่บันทึกเมื่อ {{ yesterday }} เวลา 07:00–09:00 น. ตามเวลาไทย หากมีหลายรอบ ระบบใช้รอบล่าสุดเท่านั้น</p>
+<p>เลือกไฟล์ที่บันทึกเมื่อ {{ yesterday }} เวลา 06:00–07:00 น. ตามเวลาไทย ใช้เฉพาะกรณีที่ยังไม่มียอดของเมื่อวาน</p>
 <label>ไฟล์ย้อนหลัง<input type="file" name="old_monitor" accept=".xls,.xlsx"></label>
-<label>เวลาบันทึกไฟล์<input type="time" min="07:00" max="09:00" name="old_time"></label></details>
+<label>เวลาบันทึกไฟล์<input type="time" min="06:00" max="07:00" name="old_time"></label></details>
 <details style="flex-basis:100%"><summary>Shift Lead สำหรับรายงานส่งกะ (ไม่บังคับ)</summary>
 {% for k in ['AM','PM'] %}<label>{{ k }}<input type="text" maxlength="80" name="lead_{{ k }}" placeholder="ชื่อผู้รับผิดชอบกะ {{ k }}"></label>{% endfor %}</details>
 <a href="/shift_transfer" style="color:var(--accent)">Shift Transfer →</a>
 <button type="submit">อัปโหลดและคำนวณ</button>
-<button type="submit" name="morning_only" value="1" formnovalidate>บันทึกยอดเช้าเฉพาะช่อง 1</button>
 </form>
-<div class="jr-update" role="status"><strong>ยอดเช้าสำหรับวันพรุ่งนี้</strong>
+<div class="jr-update" role="status"><strong>ยอดเช้าสำหรับวันพรุ่งนี้</strong><span>ใช้ไฟล์ล่าสุดจากหน้า Job Monitor เท่านั้น · 06:00–07:00 น. เวลาไทย</span>
 {% if morning %}<span>บันทึกแล้ว {{ morning['values']['All'][-1] }} งาน · {{ morning.source }} · {{ morning.user }}</span><time>{{ morning.stamp }} น.</time>
-{% else %}<span>ยังไม่มียอดวันนี้ · อัปโหลดผ่าน Job Monitor หรือช่อง 1 เวลา 07:00–09:00 น.</span>{% endif %}</div>
+{% else %}<span>ยังไม่มียอดวันนี้ · อัปโหลดที่หน้า Job Monitor (Job AIS / Job 3BB) เวลา 06:00–07:00 น.</span>{% endif %}</div>
 <section style="padding:12px;margin:10px 0;border:1px solid #95b9ab;border-radius:10px">
 <b>ยอดเช้าสำหรับรายงานวันนี้</b>
 {% if history30[1][1] %}{% set last=history30[1][1] %}
 <span>🟢 {{ last['values']['All'][-1] }} งาน · {{ last.stamp }} น. · {{ last.user }}</span>
 {% else %}<span style="color:#bd3341">🔴 ยังไม่พบยอดเช้าวันที่ {{ yesterday }}</span> · ใช้ช่องไฟล์ย้อนหลังเมื่อคำนวณรายงานวันนี้{% endif %}
 <details><summary style="cursor:pointer;padding:9px 0">ประวัติยอดเช้า 30 วัน · เวลาไทย</summary>
-<div style="overflow:auto;max-height:340px"><table style="min-width:630px;width:100%"><thead><tr><th>วันที่</th><th>เวลา</th><th>งาน</th><th>ผู้บันทึก</th><th>ไฟล์</th></tr></thead>
-<tbody>{% for day,h in history30 %}<tr><td>{{day}}</td>{% if h %}<td>{{h.stamp[11:]}}</td><td>{{h['values']['All'][-1]}}</td><td>{{h.user}}</td><td>{{h.source}}</td>{% else %}<td colspan="4">ยังไม่มีข้อมูล</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+<div style="overflow:auto;max-height:340px"><table style="min-width:630px;width:100%"><thead><tr><th>วันที่</th><th>เวลา</th><th>งาน</th><th>ผู้บันทึก</th><th>ที่มา</th><th>ไฟล์</th></tr></thead>
+<tbody>{% for day,h in history30 %}<tr><td>{{day}}</td>{% if h %}<td>{{h.stamp[11:]}}</td><td>{{h['values']['All'][-1]}}</td><td>{{h.user}}</td><td>{{ h.origin|default("ไม่ระบุ") }}</td><td>{{h.source}}</td>{% else %}<td colspan="5">ยังไม่มีข้อมูล</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
 {% if not storage_set %}<p>จัดเก็บในโฟลเดอร์แอป โปรดตรวจว่ามีพื้นที่เก็บถาวรก่อน Deploy</p>{% endif %}
 </details></section>
 {% for kind,msg in get_flashed_messages(with_categories=true) %}<p class="{{ kind }}" role="status">{{ msg }}</p>{% endfor %}
@@ -98,7 +97,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 <details><summary>วิธีนับยอดงาน</summary>
 นับทุกแถวที่มีรหัสงานและ Priority ตรงตามตาราง รวมรหัสซ้ำ Job Monitor นับทุกช่วงเวลา ส่วน JB Query นับจาก Start Date ตั้งแต่ 07:00 น. ของเมื่อวานถึงเวลาที่คำนวณจากไฟล์ล่าสุด ตามเวลาประเทศไทย<br>
 JB Query ตัดแถวที่ Site Access ขึ้นต้นด้วย 01, 02, 03, 04, MME_ หรือ ME_ โดยไม่แยกตัวพิมพ์เล็กและใหญ่<br>
-Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 07:00–09:00 น. New ใช้ยอดไฟล์ปัจจุบัน กรองเหมือน Shift Transfer โดยตัด Done(Not Leave), RC10-BKK, RC10-NTB, RC10-PTT, RC10-SPK, CSL Data Center, ZONE_SILA1 และ Zone ว่าง<br>
+Old ใช้ยอด Job Monitor ล่าสุดของวันก่อนวันที่คำนวณ เวลา 06:00–07:00 น. New ใช้ยอดไฟล์ปัจจุบัน กรองเหมือน Shift Transfer โดยตัด Done(Not Leave), RC10-BKK, RC10-NTB, RC10-PTT, RC10-SPK, CSL Data Center, ZONE_SILA1 และ Zone ว่าง<br>
 Income นับ JB ID จาก JB Query ส่วน Clear Job Income นับสถานะ Done, Close, Report, Accept, Assign, Initiate, Reject ตาม Pivot<br>
 ถ้ามีคอลัมน์ Group ให้นับเฉพาะ EDS, FBB, MBB และ DWDM หากไม่มีคอลัมน์นี้ให้ค้นจาก Job Title หรือ Title ตามลำดับ Map Word ใช้คำแรกที่ตรง หากไม่พบให้เป็น MBB<br>
 ยอดเช้าใหม่เทียบ Job ID โดยตัด (AT) ท้ายรหัส งานที่หายจากรายการค้างอาจย้ายออกนอกขอบเขต กรณีข้อมูลเก่าใช้สูตร Old + Income − Clear Job Income − New เฉพาะค่าที่อยู่ระหว่าง 0 กับ Old
