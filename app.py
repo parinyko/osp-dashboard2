@@ -3332,7 +3332,17 @@ def follow_booking(record):
             return dict(old,source=source)
     return None
 
+def follow_primary_code(record, title):
+    explicit = next((clean_text(record.get(k)).upper() for k in
+                     ("Site Code","SITE_CODE","Site_Code","SiteCode") if clean_text(record.get(k))),"")
+    if re.fullmatch(r"[A-Z0-9]{4,5}", explicit):
+        return explicit
+    # Ignore leading flags, and never match a remote endpoint inside the title.
+    m = re.match(r"^\s*(?:\[[^\]]{1,80}\]\s*)*([A-Z0-9]{4,5})\s*[-_]\s*\[\d+\]",title.upper())
+    return m[1] if m else ""
+
 def follow_data(frame):
+    sources,targets={},[]
     data = {k:{l:[] for l in FOLLOW_LABELS} for k in ("details","site_names","wf_reasons")}
     data["signals"] = {}
     rows = []
@@ -3381,6 +3391,22 @@ def follow_data(frame):
                   get("Zone"),get("District Name"),title,get("Reason & Remark"),refs,signals,appointment]
         name,wf = get("Site Name"),get("Reason by WF")
         rows.append((fields,name,wf,[FOLLOW_NAMES[k] for k in FOLLOW_LABELS if k in labels]))
+        code=follow_primary_code(r,title)
+        if code and not event_down:
+            amount=follow_impacts(title).get(CIN_LABEL)
+            if amount is not None and amount>=10 and fields[3].casefold() not in {"done","closed","close","cancel","cancelled","canceled","done (not leave)"}:
+                sources.setdefault(code,[]).append((amount,job))
+            if WATCH_LABELS[0] in labels and amount is None:
+                targets.append((code,fields,rows[-1][3]))
+    for code,fields,tags in targets:
+        candidates=[pair for pair in sources.get(code,[]) if jr_id(pair[1])!=jr_id(fields[0])]
+        if not candidates:
+            continue
+        links,source=max(candidates)
+        fields[10][CIN_LABEL]=f"{code} · EDS {links:,} Links · จาก {source}"
+        fields[11][CIN_LABEL]=data["signals"][CIN_LABEL]="red"
+        if FOLLOW_NAMES[CIN_LABEL] not in tags:
+            tags.insert(0,FOLLOW_NAMES[CIN_LABEL])
     rows.sort(key=lambda x: (x[0][12]["ms"] if x[0][12] else float("inf"), JR_PRI.index(x[0][1])))
     for fields,name,wf,tags in rows:
         pri = fields[1]
