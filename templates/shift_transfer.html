@@ -71,7 +71,7 @@ input::file-selector-button{background:var(--total);color:var(--accent);padding:
 {% set entries = rows.items()|sort(attribute='0')|sort(attribute='1.5',reverse=true) if system else rows.items() %}
 {% for name,row in entries %}
 {% set label='Lamp Site' if name=='Lamp' else name %}
-<tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}pink{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
+<tr class="{% if tracking %}track{% elif system and label=='Lamp Site' %}pink{% elif system and label in ['EDS SW NODE-OSP','EDS-OSP','ETS-OSP','FTTB-OSP','FTTH-OSP','Splitter-OSP','Transmission-OSP'] %}gold{% elif name=='Total' %}sum{% endif %}"{% if tracking %} data-label="{{ name }}"{% endif %}>
 <td>{% if tracking %}<button type="button" class="drill">{{ label }}</button>{% else %}{{ label }}{% endif %}</td>
 {% for val in row %}<td>{% if tracking %}<button type="button" class="drill" aria-label="{{ label }} {{ columns[loop.index] }} {{ val }}">{{ "-" if val == 0 else val }}</button>{% else %}{{ "-" if val == 0 else val }}{% endif %}</td>{% endfor %}</tr>
 {% endfor %}
