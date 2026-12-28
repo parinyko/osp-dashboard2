@@ -2439,7 +2439,7 @@ def job_remain_all():
 
 
 # Shift Transfer - aggregate only, saved with the same upload as Job Remain All.
-ST_TYPES={'AIR/FAN': ['MBB', 'ISP'], 'Airnet-ISP': ['FBB', 'ISP'], 'Airnet-OSP': ['FBB', 'ISP'], 'Datacom': ['MBB', 'ISP'], 'EDS SW NODE-ISP': ['EDS', 'ISP'], 'EDS-ISP': ['EDS', 'ISP'], 'ETS-ISP': ['EDS', 'ISP'], 'Facility-Base Station': ['MBB', 'ISP'], 'FTTB-ISP': ['FBB', 'ISP'], 'FTTH-ISP': ['FBB', 'ISP'], 'FTTX-ISP': ['FBB', 'ISP'], 'Power System': ['MBB', 'ISP'], 'Radio': ['MBB', 'ISP'], 'Radio-ISP': ['MBB', 'ISP'], 'Radio-OSP': ['MBB', 'ISP'], 'Switching': ['MBB', 'ISP'], 'Transmission-ISP': ['MBB', 'ISP'], 'Value added': ['MBB', 'ISP'], 'Wifi Access-ISP': ['WIFI', 'ISP'], 'EDS-OSP': ['EDS', 'OSP'], 'FTTH-OSP': ['FBB', 'OSP'], 'Splitter-OSP': ['FBB', 'OSP'], 'Transmission-OSP': ['MBB', 'OSP'], 'FTTX-OSP': ['FBB', 'OSP'], 'Wifi Access-OSP': ['WIFI', 'ISP'], 'Data Center': ['MBB', 'ISP'], 'FTTB-OSP': ['FBB', 'OSP'], 'Investigate ISP': ['MBB', 'ISP'], 'Transmission': ['MBB', 'ISP'], 'ETS': ['EDS', 'ISP'], 'ETS-OSP': ['EDS', 'OSP'], 'EDS SW NODE-OSP': ['EDS', 'OSP'], 'EDS IPLC-OSP': ['EDS', 'OSP'], 'EDS': ['EDS', 'ISP'], 'Data Network': ['MBB', 'ISP'], 'Facility-Principle Node': ['Fac', 'ISP'], 'Lamp': ['MBB', 'ISP'], 'FBB Core and Wifi Core': ['FBB', 'ISP']}
+ST_TYPES={'AIR/FAN': ['MBB', 'ISP'], 'Airnet-ISP': ['FBB', 'ISP'], 'Airnet-OSP': ['FBB', 'ISP'], 'Datacom': ['MBB', 'ISP'], 'EDS SW NODE-ISP': ['EDS', 'ISP'], 'EDS-ISP': ['EDS', 'ISP'], 'ETS-ISP': ['EDS', 'ISP'], 'Facility-Base Station': ['MBB', 'ISP'], 'FTTB-ISP': ['FBB', 'ISP'], 'FTTH-ISP': ['FBB', 'ISP'], 'FTTX-ISP': ['FBB', 'ISP'], 'Power System': ['MBB', 'ISP'], 'Radio': ['MBB', 'ISP'], 'Radio-ISP': ['MBB', 'ISP'], 'Radio-OSP': ['MBB', 'OSP'], 'Switching': ['MBB', 'ISP'], 'Transmission-ISP': ['MBB', 'ISP'], 'Value added': ['MBB', 'ISP'], 'Wifi Access-ISP': ['WIFI', 'ISP'], 'EDS-OSP': ['EDS', 'OSP'], 'FTTH-OSP': ['FBB', 'OSP'], 'Splitter-OSP': ['FBB', 'OSP'], 'Transmission-OSP': ['MBB', 'OSP'], 'FTTX-OSP': ['FBB', 'OSP'], 'Wifi Access-OSP': ['WIFI', 'ISP'], 'Data Center': ['MBB', 'ISP'], 'FTTB-OSP': ['FBB', 'OSP'], 'Investigate ISP': ['MBB', 'ISP'], 'Transmission': ['MBB', 'ISP'], 'ETS': ['EDS', 'ISP'], 'ETS-OSP': ['EDS', 'OSP'], 'EDS SW NODE-OSP': ['EDS', 'OSP'], 'EDS IPLC-OSP': ['EDS', 'OSP'], 'EDS': ['EDS', 'ISP'], 'Data Network': ['MBB', 'ISP'], 'Facility-Principle Node': ['Fac', 'ISP'], 'Lamp': ['MBB', 'ISP'], 'FBB Core and Wifi Core': ['FBB', 'ISP']}
 ST_EVENTS=('AWBMM', 'E256A', 'E632A', 'E633A', 'E634A', 'E660A', 'E661A', 'E662A', 'E663A', 'E664A', 'E667A', 'E880A', 'E881A', 'G342A', 'KSR2A', 'MAHTP', 'MDF1A', 'MDF2A', 'MNSCM', 'NPLTP', 'NTGPP', 'QSMTB', 'RKS1M', 'RY01B', 'RY09B', 'RY21B', 'RYP2P', 'RYPHB', 'SL01A', 'SL02A', 'SL03A', 'SL04A', 'SL05A', 'SL06A', 'SL07A', 'SL08A', 'SL09A', 'SL10A', 'SL11A', 'SL12A', 'SL13A', 'SL14A', 'SL15A', 'SPK7B', 'SPK7M', 'SUCIA', 'SUCOA', 'TPATA', 'TUC1A', 'TUC2A', 'TUTCM', 'WPK1M', 'WPKFP')
 
 def st_dates(values):
@@ -3107,6 +3107,9 @@ def site_to_site():
 
 
 def shift_without_event(data):
+    radio = data.get("subs", {}).get("Radio-OSP")
+    if isinstance(radio, list) and len(radio) >= 2:
+        radio[1] = ST_TYPES["Radio-OSP"][1]
     # Filter previously saved snapshots without changing job totals or the source file.
     old = "Special Event · QUEEN SIRIKIT"
     for key in ("flags","details","site_names","wf_reasons"):
@@ -3216,7 +3219,7 @@ def st_layout(book):
                 else:
                     if j==0:align="left";bold=True
                     if j==len(row)-1:bg,bold="E3F3EC",True
-                    if name=="Sub System" and tag in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
+                    if name=="Sub System" and tag in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTB-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
                     if name=="Sub System" and tag=="Lamp Site":bg="FFE5EB"
                     if total:bg="D9ECFF";height=38
                     if v==0:fg="657B78"
@@ -3245,7 +3248,7 @@ def st_workbook(report,key):
             if row[0] in ("Total","Grand Total"):bg="D9ECFF"
             if name=="Sub System":
                 if row[0]=="Lamp Site":bg="FFE5EB"
-                elif row[0] in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
+                elif row[0] in ("EDS SW NODE-OSP","EDS-OSP","ETS-OSP","FTTB-OSP","FTTH-OSP","Splitter-OSP","Transmission-OSP"):bg="FFCB05"
             ws.row_dimensions[i].height=28 if i==1 else (72 if name in ("Job Remain","Follow Up","Critical Jobs") else 25)
             for j,v in enumerate(row,1):
                 cell=ws.cell(i,j)
