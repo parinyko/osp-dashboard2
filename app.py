@@ -2259,7 +2259,7 @@ def jr_pivot(remain, income):
     return counts, used
 
 def jr_morning(when):
-    return (7,0,0) <= (when.hour,when.minute,when.second) <= (8,0,0)
+    return (6,0,0) <= (when.hour,when.minute,when.second) <= (7,0,0)
 
 def jr_history_path(day):
     return JR_FILE.with_name("jr_all_morning_" + day.isoformat() + ".json")
@@ -2399,7 +2399,7 @@ def jr_supplement(frame, income, start, end):
         try:
             cutoff = datetime.strptime(old["stamp"], "%d/%m/%Y %H:%M:%S")
         except (ValueError, KeyError, TypeError):
-            cutoff = start.replace(hour=8)
+            cutoff = start.replace(hour=7)
         cutoff = cutoff.replace(second=59)
     extra = []
     for row in frame.to_dict("records"):
@@ -2466,7 +2466,7 @@ def jr_report(remain, income, user, names, backfill=None):
         except ValueError:
             raise ValueError("ระบุเวลาไฟล์ย้อนหลังเป็น HH:MM")
         if not jr_morning(when):
-            raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 07:00–08:00 น.")
+            raise ValueError("เวลาไฟล์ย้อนหลังต้องอยู่ในช่วง 06:00–07:00 น.")
         jr_save_monitor(frame,when,source,user,end)
     report=dict(counts=counts,used=used,group_info=group_info,received=[received_monitor,len(income)],
                 user=user,names=names,stamp=end.strftime("%d/%m/%Y %H:%M:%S"),
@@ -2494,7 +2494,7 @@ def job_remain_all():
             a=jr_read(files[0],"Job Monitor",["Job ID","Priority","Job Title","Status","Zone"],("Sub System","Create Time","Assign to","District Name","Reason & Remark","Reason by WF","Site Name"))
             user=dict(g.user or {})
             if request.form.get("morning_only")=="1":
-                raise ValueError("กรุณาอัปโหลดที่หน้า Job Monitor เวลา 07:00–08:00 น.")
+                raise ValueError("กรุณาอัปโหลดที่หน้า Job Monitor เวลา 06:00–07:00 น.")
             b=jr_read(files[1],"JB Query",["JB ID","Priority","Title","Status","Start Date","Site Access"],("Report Date","Network Group","Problem Service"))
             old_file=request.files.get("old_monitor")
             backfill=None
