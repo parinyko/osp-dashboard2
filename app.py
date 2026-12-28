@@ -2,6 +2,7 @@
 """Job Dashboard / Resource Monitor - rebuilt clean Flask application."""
 from __future__ import annotations
 
+import uuid
 import collections
 import hashlib
 import json
@@ -522,7 +523,19 @@ def admin_action(action):
     return jsonify(success=True, users=acc.list_users(), companies=acc.list_companies())
 
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_FOLDER = BASE_DIR / "uploads"
+STATE_DIR = Path(os.environ.get("OSP_DATA_DIR") or BASE_DIR).expanduser().resolve()
+STATE_DIR.mkdir(parents=True,exist_ok=True)
+UPLOAD_FOLDER = STATE_DIR / "uploads"
+if STATE_DIR != BASE_DIR:
+    import shutil
+    # Seed only an empty volume. Never overwrite newer state on restart.
+    if not (STATE_DIR / ".osp_initialized").exists():
+        for src in [BASE_DIR/"status_clock.json", BASE_DIR/"job_remain_all_isolated.json", *BASE_DIR.glob("jr_all_morning_*.json")]:
+            if src.is_file() and not (STATE_DIR/src.name).exists():
+                shutil.copy2(src,STATE_DIR/src.name)
+        if not UPLOAD_FOLDER.exists() and (BASE_DIR/"uploads").is_dir():
+            shutil.copytree(BASE_DIR/"uploads",UPLOAD_FOLDER)
+        (STATE_DIR / ".osp_initialized").touch()
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 TZ = ZoneInfo("Asia/Bangkok")
 
@@ -630,7 +643,7 @@ def load_json_file(path, default):
         return default.copy() if isinstance(default, (dict, list)) else default
 
 def atomic_save_json(path, data):
-    tmp = str(path) + ".tmp"
+    tmp = str(path) + "." + uuid.uuid4().hex + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.flush()
@@ -782,7 +795,7 @@ def apply_group_rowspans(rows):
 LAST_UPLOADER = "ไม่ระบุ"
 UPLOAD_INFO = UPLOAD_FOLDER / "last_upload.json"
 
-CLOCK_PATH = BASE_DIR / "status_clock.json"
+CLOCK_PATH = STATE_DIR / "status_clock.json"
 CLOCK_STATE = {}
 
 def clock_next(previous, records, idle, stamp, now):
@@ -1562,6 +1575,7 @@ def index():
         **build_home_summary(jobs, done, team_df, network))
 
 def upload_job_excel():
+    received=now_local().astimezone(TZ).replace(tzinfo=None)
     file=request.files.get("file")
     if not file or not file.filename:
         flash("กรุณาเลือกไฟล์ Excel ก่อน Upload","error"); return redirect(request.path)
@@ -1590,6 +1604,7 @@ def upload_job_excel():
             else:
                 uploader_label = username
             update_global_data(frame, pending=pending, destination=path, uploader=uploader_label)
+            jr_auto(frame,received,filename,uploader_label)
         finally:
             pending.unlink(missing_ok=True)
         flash(f"Upload สำเร็จ: {filename}","success")
@@ -2140,7 +2155,7 @@ def excel_response(frame, sheet, prefix):
 
 # Job Remain All is independent of the shared Job Monitor upload.
 import uuid
-JR_FILE = BASE_DIR / "job_remain_all_isolated.json"
+JR_FILE = STATE_DIR / "job_remain_all_isolated.json"
 JR_LOCK = threading.RLock()
 JR_WORDS = (("AWN","EDS"),("-EDS ","EDS"),(" EDS","EDS"),(" FBB","FBB"),
             ("FTT","FBB"),(" OLT","FBB"),("DSLAM","FBB"),("SPLITTER","FBB"))
@@ -2220,15 +2235,25 @@ def jr_morning(when):
 def jr_history_path(day):
     return JR_FILE.with_name("jr_all_morning_" + day.isoformat() + ".json")
 
-def jr_store(when, counts, source, user, updated=None, job_ids=None):
+from contextlib import contextmanager
+@contextmanager
+def jr_disk_lock():
+    with JR_LOCK, (STATE_DIR / ".jr_morning.lock").open("a") as guard:
+        if os.name=="posix":
+            import fcntl
+            fcntl.flock(guard,fcntl.LOCK_EX)
+        yield
+
+def jr_store(when, counts, source, user, updated=None, job_ids=None, entries=None):
     if not jr_morning(when):
         return
     key = when.isoformat(timespec="microseconds")
     path = jr_history_path(when.date())
-    with JR_LOCK:
-        if load_json_file(path,{}).get("key","") >= key:
+    with jr_disk_lock():
+        prior = load_json_file(path,{})
+        if prior.get("key","") >= key and not (updated and prior.get("entries") is None and prior.get("stamp")==when.strftime("%d/%m/%Y %H:%M:%S")):
             return
-        atomic_save_json(path,dict(key=key, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
+        atomic_save_json(path,dict(key=key, entries=entries, stamp=when.strftime("%d/%m/%Y %H:%M:%S"),
             **({"job_ids": job_ids} if job_ids is not None else {}), source=source,user=user,updated=(updated or when).strftime("%d/%m/%Y %H:%M:%S"),values={g:[r[4] for r in counts[g]] for g in JR_GROUPS}))
         if load_json_file(path,{}).get("key") != key:
             raise OSError("Morning snapshot verification failed")
@@ -2252,9 +2277,44 @@ def jr_save_monitor(frame, when, source, user, updated=None):
     counts,used=jr_pivot(frame[cols + (["Group"] if "Group" in frame else [])],pd.DataFrame())
     if not used[0] and len(frame):
         raise ValueError("ไม่พบรหัสงานและ Priority ที่ใช้เก็บยอดเช้า")
-    return jr_store(when,counts,source,user,updated,jr_ids(frame))
+    return jr_store(when,counts,source,user,updated,jr_ids(frame),list(jr_entries(frame)))
 
-def jr_apply_old(report, day):
+def jr_entries(frame):
+    for r in frame.to_dict("records"):
+        jid = jr_id(r.get("Job ID"))
+        pri = clean_text(r.get("Priority")).capitalize()
+        group = jr_group(r.get("Job Title",""),[r["Group"]] if "Group" in r else [])
+        if jid and group and pri in JR_PRI:
+            yield [jid,group,JR_PRI.index(pri)]
+
+def jr_auto(frame, received, filename, user):
+    if not jr_morning(received):
+        return
+    try:
+        if frame.empty:
+            raise ValueError("ไฟล์ว่าง")
+        keys = {str(c).strip().casefold():c for c in frame}
+        rename = {}
+        for k, aliases in {"Job Title":TITLE_COLUMN_CANDIDATES+["Issue Title"],"Job ID":["JobID","JB ID","JB_ID"],"Status":[],"Priority":[],"Zone":[],"Group":[]}.items():
+            source = next((keys[c.casefold()] for c in [k]+aliases if c.casefold() in keys),None)
+            if source is not None:
+                rename[source]=k
+        saved = jr_save_monitor(frame.rename(columns=rename).fillna(""), received, filename, user)
+        flash("บันทึกยอดเช้า Job Remain All แล้ว" if saved else "มียอดเช้าที่ใหม่กว่าแล้ว","success")
+    except Exception:
+        app.logger.exception("Morning snapshot failed")
+        flash("อัปโหลดสำเร็จ แต่บันทึกยอดเช้าไม่ได้ ตรวจคอลัมน์และพื้นที่จัดเก็บ","error")
+
+def jr_history():
+    today = now_local().astimezone(TZ).date()
+    for n in range(30):
+        day = today-timedelta(days=n)
+        item=load_json_file(jr_history_path(day),{})
+        yield (day.strftime("%d/%m/%Y"),item)
+
+
+def jr_apply_old(report, day, monitor):
+    active = set(jr_ids(monitor))
     snapshot=load_json_file(jr_history_path(day),{})
     report["old_day"]=day.strftime("%d/%m/%Y")
     report["old_stamp"]=snapshot.get("stamp")
@@ -2262,10 +2322,28 @@ def jr_apply_old(report, day):
     report["old_user"]=snapshot.get("user")
     report["old_updated"]=snapshot.get("updated")
     counts=report["counts"]
+    entries=snapshot.get("entries")
+    cleared=collections.Counter()
+    if entries is not None:
+        for job,group,i in entries:
+            if job not in active:
+                for k in (group,"All"):
+                    cleared[k,i]+=1
+                    cleared[k,3]+=1
+        report["by_id"]=True
+    report["differences"]=[]
     for group,rows in counts.items():
         for i,row in enumerate(rows):
             row[0]=snapshot["values"][group][i] if snapshot else None
-            row[1]=row[0]+row[2]-row[3]-row[4] if snapshot else None
+            row[1]=None
+            if snapshot:
+                estimate=row[0]+row[2]-row[3]-row[4]
+                if entries is not None:
+                    row[1]=cleared[group,i]
+                elif 0<=estimate<=row[0]:
+                    row[1]=estimate
+                if row[1]!=estimate:
+                    report["differences"].append(f"{group} {(*JR_PRI,'Total')[i]} ({estimate:+d})")
     report.pop("legacy", None)
     return report
 
@@ -2374,7 +2452,7 @@ def jr_report(remain, income, user, names, backfill=None):
             counts[group][JR_PRI.index(item["priority"])][2] += 1
             counts[group][-1][2] += 1
     report["supplemented_jobs"] = extra
-    return jr_apply_old(report,start.date())
+    return jr_apply_old(report,start.date(),monitor)
 
 @app.route("/job_remain_all", methods=["GET","POST"])
 def job_remain_all():
@@ -2437,7 +2515,13 @@ def job_remain_all():
     if report and "old_day" not in report:
         report={}
         flash("โปรดอัปโหลดข้อมูลอีกครั้งเพื่อใช้ยอดเช้าเมื่อวาน","error")
-    response=make_response(render_template("job_remain_all.html", morning=load_json_file(jr_history_path(now_local().astimezone(TZ).date()),{}), yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
+    if report and not report.get("by_id"):
+        for rows in report.get("counts",{}).values():
+            for row in rows:
+                if row[1] is not None and row[0] is not None and not 0<=row[1]<=row[0]:
+                    row[1]=None
+                    report["legacy_invalid"]=True
+    response=make_response(render_template("job_remain_all.html", history30=list(jr_history()),storage_set=STATE_DIR!=BASE_DIR, morning=load_json_file(jr_history_path(now_local().astimezone(TZ).date()),{}), yesterday=(now_local()-timedelta(days=1)).strftime("%d/%m/%Y"),report=report, groups=JR_GROUPS, priorities=JR_PRI+("Total",)))
     response.headers["Cache-Control"]="private, no-store"
     return response
 
@@ -2558,7 +2642,7 @@ def st_build(a,b,stamp,leads):
 
 CIN_LABEL = "CIN"
 NIN_LABEL = "NIN"
-FOLLOW_SITES = {'CIN': {'AFSSP': '11',
+FOLLOW_SITES = {'CIN': {'KBP2M':'ไซต์เฝ้าระวัง', 'AFSSP': '11',
          'AMATP': '14',
          'APACP': '14',
          'BBR3P': '12',
@@ -2714,9 +2798,18 @@ def follow_site_refs(title):
             result[kind] = " · ".join(code+" ("+sites[code]+")" for code in hits)
     return result
 
+def cin_evidence(title):
+    text = title.replace("_"," ")
+    explicit = re.search(r"\[\s*CIN\s*\]|\bCorporate\s+EDS\s+Fault\b",text,re.I)
+    numbers = [int(m[1]) for m in re.finditer(
+        r"(?:\bEffect\s+EDS\s+LM\s*[:=-]?\s*|(?<![\w.,]))([0-9]{1,7})\s*Links?\b",text,re.I)
+        if m[0].lower().startswith("effect") or re.match(r"[\s-]+down\b",text[m.end():],re.I)]
+    if numbers and (explicit or max(numbers)>=10):
+        return "ผลกระทบตาม Title "+str(max(numbers))+" Links"
+    return explicit[0] if explicit else ""
+
 def follow_cin(title):
-    return bool(re.search(r"(?<![A-Z0-9])Effect\s+EDS\s+LM\s*[:=-]?\s*0*[1-9][0-9]+\s*Links?(?![A-Z0-9])",
-                          title.replace("_", " "), re.I))
+    return bool(cin_evidence(title))
 
 def follow_eds(subsystem, title):
     if "EDS" not in subsystem.upper():
@@ -2796,9 +2889,10 @@ def follow_data(frame):
             refs.pop(CIN_LABEL, None)
             refs.pop(NIN_LABEL, None)
         signals = {kind:follow_signal(title) for kind in refs}
-        if not event_down and follow_cin(title):
+        evidence = cin_evidence(title)
+        if not event_down and evidence:
             signals[CIN_LABEL] = "red"
-            refs.setdefault(CIN_LABEL,"Effect EDS LM ≥ 10 Link")
+            refs[CIN_LABEL]=" · ".join(filter(None,[refs.get(CIN_LABEL),evidence]))
         for kind,signal in signals.items():
             if data["signals"].get(kind) != "red":
                 data["signals"][kind] = signal
