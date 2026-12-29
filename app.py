@@ -843,14 +843,15 @@ def clock_record(stamp):
     CLOCK_STATE = {}
     old = load_json_file(CLOCK_PATH, {})
     version = int(stamp.timestamp()*1000000)
-    if old.get("stamp")==version:
+    if old.get("stamp")==version and "ais_jobs" in old:
         CLOCK_STATE = old
         return
     if old.get("stamp",0)>version:
         return
     frame = status_monitor_frame()
     records = frame.to_dict("records")
-    busy = ais_job_details(records)
+    ais_records = status_monitor_frame(ais_only=True).to_dict("records")
+    busy = ais_job_details(ais_records)
     idle = {"ais:"+t["user"] for t in dashboard_teams() if t["user"].strip().casefold() not in busy}
     try:
         roster = team3_roster()
@@ -859,11 +860,13 @@ def clock_record(stamp):
     except Exception:
         app.logger.exception("Could not match idle 3BB teams")
     CLOCK_STATE = clock_next(old, records, idle, version, int(now_local().timestamp()*1000))
+    previous = {"jobs":old.get("ais_jobs", old.get("jobs",{}))}
+    CLOCK_STATE["ais_jobs"] = clock_next(previous,ais_records,[],version,int(now_local().timestamp()*1000))["jobs"]
     atomic_save_json(CLOCK_PATH,CLOCK_STATE)
 
-def clock_view(ids):
+def clock_view(ids, *, ais_only=False):
     state = CLOCK_STATE
-    jobs = state.get("jobs",{})
+    jobs = state.get("ais_jobs" if ais_only else "jobs",{})
     keys = {clean_text(i).lower() for i in ids}
     return dict(now=int(now_local().timestamp()*1000), upload=state.get("stamp",0)//1000,
                 jobs={k:jobs[k] for k in keys if k in jobs}, idle=state.get("idle",{}))
@@ -1066,11 +1069,14 @@ def get_request_value(name):
 AREA_FILE = BASE_DIR / "areas.json"
 AREA_LOCK = threading.Lock()
 
-def status_monitor_frame():
+def status_monitor_frame(*, ais_only=False):
     """Both team rosters use the same uploaded jobs, before network and subsystem filters."""
     frame = pd.DataFrame(ORIGINAL_DATA)
     if frame.empty:
         return frame
+    if ais_only:
+        priority = normalize_priority_series(frame).str.replace(r"[\u200b\ufeff]", "", regex=True).str.strip()
+        frame = frame.loc[priority.isin(("critical", "major", "minor"))]
     status = normalize_status_series(frame).str.replace(r"[\s\u200b\ufeff]", "", regex=True)
     frame = frame.loc[~status.str.contains("done(notleave)", regex=False)].copy()
     if "Job ID" not in frame:
@@ -1084,7 +1090,7 @@ def status_monitor_frame():
 
 def dashboard_area_rows(frame=None):
     if frame is None:
-        frame = status_monitor_frame()
+        frame = status_monitor_frame(ais_only=True)
     edits = load_json_file(AREA_FILE, {})
     return [dict(row, area=edits.get(row["user"], row.get("area", "")))
             for row in build_dashboard_data(frame)]
@@ -1665,13 +1671,13 @@ def dashboard():
         return upload_job_excel()
     if not ORIGINAL_DATA: load_latest_excel_into_memory()
     with DATA_LOCK:
-        frame = status_monitor_frame()
+        frame = status_monitor_frame(ais_only=True)
         rows = apply_group_rowspans(dashboard_area_rows(frame))
         totals = calculate_totals(frame)
         details = ais_job_details(frame.to_dict("records"))
         for row in rows:
             row["jobs"] = details.get(row["user"].strip().casefold(), [])
-        view = dict(data=rows, timers=clock_view(j for row in rows for j,s in row["jobs"]), total_jobs=totals["jobs"],
+        view = dict(data=rows, timers=clock_view((j for row in rows for j,s in row["jobs"]),ais_only=True), total_jobs=totals["jobs"],
                     total_critical=totals["critical"],total_major=totals["major"],total_minor=totals["minor"],
                     last_update=LAST_UPDATE,uploaded_by=LAST_UPLOADER)
     return render_template("index.html",**view)
