@@ -423,6 +423,25 @@ except OSError:
     _MINT_STYLE = ""
     app.logger.exception("Missing static/osp-mint.css")
 
+_WINTER_FILE = Path(app.root_path) / "templates" / "_osp_winter.html"
+_WINTER_HTML = _WINTER_FILE.read_text(encoding="utf-8") if _WINTER_FILE.is_file() else ""
+
+@app.after_request
+def osp_winter_theme(response):
+    if (not _WINTER_HTML or os.environ.get("OSP_WINTER_2027","1")=="0"
+            or request.path not in _OSP_PATHS or request.method!="GET"
+            or request.args.get("preview") or response.status_code!=200
+            or response.direct_passthrough or response.mimetype!="text/html"
+            or response.headers.get("Content-Disposition") or response.headers.get("Content-Encoding")):
+        return response
+    html=response.get_data(as_text=True)
+    pos=html.lower().rfind("</body>")
+    if pos>=0 and 'id="osp-winter-2027"' not in html:
+        response.set_data(html[:pos]+_WINTER_HTML+html[pos:])
+        if "ETag" in response.headers:
+            response.add_etag(overwrite=True)
+    return response
+
 @app.after_request
 def osp_light_theme(response):
     if (not _MINT_STYLE or response.status_code != 200 or response.mimetype != "text/html"
