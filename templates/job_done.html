@@ -509,28 +509,28 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 <div class="osp-sticky-layout"><aside class="ana-filter-shell dashboard-filter-shell" aria-label="ตัวกรองหน้าแรก"><button type="button" class="ana-filter-toggle" aria-controls="osp-filter-panel" aria-expanded="false" onclick="const open=this.parentElement.classList.toggle('filters-open');this.setAttribute('aria-expanded',String(open))">☰ ตัวกรอง</button><section id="osp-filter-panel" class="panel ana-filter-panel"><h3>ตัวกรอง</h3><label class="osp-province-field">จังหวัด <select id="osp-area-province" aria-label="จังหวัด" style="min-width:160px"><option value="">ทุกจังหวัด</option></select></label><div class="toolbar ana-filters"><label>ปี <select id="year"><option value="">ทุกปี</option></select></label><label>เดือน <select id="month"><option value="">ทุกเดือน</option></select></label><label>ZONE_BY_SITE <select id="zone"><option value="">ทุกโซน</option></select></label><label>Temp / Per. <select id="temp-per"><option value="">ทั้งหมด</option></select></label><label>WFM_COMPANY <select id="wfm-company"><option value="">ทุกบริษัท</option></select></label><label class="site-filter">SITE_CODE <input class="site-search" id="site" type="search" placeholder="เช่น SITE1, SITE2" autocomplete="off" spellcheck="false"></label><span id="filters"></span><button class="reset" id="reset">ล้างตัวกรอง</button></div><div class="osp-side-area"><h3>พื้นที่</h3><button class="reset" id="osp-area-clear" type="button">ทุกพื้นที่</button> <button class="reset" id="osp-area-metro" type="button">กรุงเทพฯ และปริมณฑล</button><details open class="osp-district-picker"><summary>เลือกเขต / อำเภอ</summary><p id="osp-area-selected" class="hint" aria-live="polite"></p><input id="osp-area-district-search" type="search" placeholder="ค้นหาพื้นที่" aria-label="ค้นหาเขต อำเภอ หรือจังหวัด"><div id="osp-area-district-options"></div></details></div></section></aside><div class="osp-sticky-content">
 <p id="status" class="status" role="status"></p>
 
-<section class="cards" aria-label="จำนวนงาน"><div class="card"><span>งานที่ตรงตัวกรอง</span><strong id="total"></strong><small>นับตาม JB_ID</small></div><div class="card"><span>ปี 2025</span><strong id="y2025"></strong><small id="coverage2025"></small></div><div class="card"><span>ปี 2026</span><strong id="y2026"></strong><small id="coverage2026"></small></div></section>
+<style>#y2027{color:#6942a7}@media(min-width:901px){section.cards:has(#y2027){grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:900px){section.cards:has(#y2027){grid-template-columns:repeat(2,minmax(0,1fr))}}</style><section class="cards" aria-label="จำนวนงาน"><div class="card"><span>งานที่ตรงตัวกรอง</span><strong id="total"></strong><small>นับตาม JB_ID</small></div><div class="card"><span>ปี 2025</span><strong id="y2025"></strong><small id="coverage2025"></small></div><div class="card"><span>ปี 2026</span><strong id="y2026"></strong><small id="coverage2026"></small></div><div class="card"><span>ปี 2027</span><strong id="y2027"></strong><small id="coverage2027"></small></div></section>
 <div class="split">
 <section class="panel"><h2>จำนวนงานตาม Main Group</h2><p class="hint">คลิกกลุ่มเพื่อดู SUBCAUSE2 จากนั้นคลิกสาเหตุย่อยเพื่อกรองงาน</p><div id="group-breadcrumb"></div><div id="bars"></div></section>
 <section class="panel"><h2>สัดส่วนตาม SUBSYSTEM</h2><p class="hint">คลิกชิ้นกราฟหรือชื่อ SUBSYSTEM เพื่อกรอง Main Group</p><div class="pie-area"><canvas width="440" height="440" id="pie" aria-hidden="true"></canvas><div class="legend" id="legend"></div></div></section>
 </div>
 <section class="panel line-panel">
-<h2>จำนวนงานตาม Main Group · 2025 เทียบกับ 2026</h2>
+<h2>จำนวนงานตาม Main Group · 2025–2027</h2>
 <p class="hint">แกน X คือ Main Group หรือ SUBCAUSE2 ของกลุ่มที่เลือก · แกน Y คือจำนวนงาน · ชี้เมาส์หรือคลิกชื่อเพื่อดูยอด</p>
-<div class="key"><span data-comparison-year="2025"><i class="swatch" style="background:#1d5ad5"></i>2025</span><span data-comparison-year="2026"><i class="swatch" style="background:#087d69"></i>2026</span><span>แสดงข้อมูลตามตัวกรองปี เดือน โซน รหัสไซต์ และกราฟด้านบน</span></div>
+<div class="key"><span data-comparison-year="2025"><i class="swatch" style="background:#1d5ad5"></i>2025</span><span data-comparison-year="2026"><i class="swatch" style="background:#087d69"></i>2026</span><span data-comparison-year="2027"><i class="swatch" style="background:#6942a7"></i>2027</span><span>แสดงข้อมูลตามตัวกรองปี เดือน โซน รหัสไซต์ และกราฟด้านบน</span></div>
 <div id="year-bars" class="matrix-wrap" tabindex="0" aria-label="กราฟแท่งเปรียบเทียบจำนวนงานตาม Main Group"></div>
 <p id="line-detail" class="detail muted" aria-live="polite"></p>
 </section>
 <section class="panel">
 <div class="heading">
-  <h2>เปรียบเทียบปี 2025 กับ 2026</h2>
+  <h2>เปรียบเทียบปี 2025–2027</h2>
   <div class="panel-controls">
     <label class="mode">แสดง <select id="scope"><option value="all">ทุก SUBCAUSE2</option><option value="15">Top 15 SUBCAUSE2</option></select></label>
     <label class="mode cause-filter">Main Group / SUBCAUSE2 <select id="monthly-cause"><option value="">ทุกกลุ่มและสาเหตุ</option></select></label>
   </div>
 </div>
 <p class="hint">แกน X คือเดือนที่สร้างงาน · แกน Y คือจำนวนงาน · ชี้เมาส์หรือคลิกชื่อเดือนเพื่อดูยอด</p>
-<div class="key"><span data-comparison-year="2025"><i class="swatch" style="background:#1d5ad5"></i>2025</span><span data-comparison-year="2026"><i class="swatch" style="background:#087d69"></i>2026</span><span>แสดงทั้งสองปี โดยปีที่ไม่ได้เลือกจะแสดงสีจางลง</span></div>
+<div class="key"><span data-comparison-year="2025"><i class="swatch" style="background:#1d5ad5"></i>2025</span><span data-comparison-year="2026"><i class="swatch" style="background:#087d69"></i>2026</span><span data-comparison-year="2027"><i class="swatch" style="background:#6942a7"></i>2027</span><span>แสดงทั้งสามปี โดยปีที่ไม่ได้เลือกจะแสดงสีจางลง</span></div>
 <div id="monthly-lines" class="matrix-wrap" tabindex="0" aria-label="กราฟเส้นเปรียบเทียบจำนวนงานรายเดือน"></div><p id="detail" class="detail muted" aria-live="polite"></p>
 </section>
 <section class="panel" aria-labelledby="wfm-title">
@@ -1993,7 +1993,7 @@ function createRepairMapView(prefix = '', autoFit = false) {
             .setLngLat(event.lngLat).setDOMContent(display).addTo(repairMap);
         });
         repairReady = true;
-        message.textContent = 'จุดสีน้ำเงิน ปี 2025 · จุดสีเขียว ปี 2026 · ช่องสีเข้มแสดงจำนวนงานมากขึ้น';
+        message.textContent = 'จุดสีน้ำเงิน ปี 2025 · จุดสีเขียว ปี 2026 · จุดสีม่วง ปี 2027 · ช่องสีเข้มแสดงจำนวนงานมากขึ้น';
         refreshRepairTable();
         mapElement('repair-metro').disabled = false;
         if (autoFit || repairDistricts.size) fitRepairMap();
@@ -2406,7 +2406,7 @@ function rebuild() {
   for (const value of companies) option(company,value,value);
   if (companies.includes(selectedCompany)) company.value = selectedCompany;
   const causes = new Set(rows.map(row=>row[2]));
-  const comparisonCauses = new Set(rows.filter(row=>row[0]===2025 || row[0]===2026).map(row=>row[2]));
+  const comparisonCauses = new Set(rows.filter(row=>[2025,2026,2027].includes(row[0])).map(row=>row[2]));
   for (const [id,values] of [['monthly-cause',comparisonCauses],['repair-cause',causes]]) {
     const select = byId(id);
     const selectedCause = select.value;
@@ -2423,7 +2423,7 @@ function rebuild() {
     }
     select.value = [...select.options].some(item=>item.value===selectedCause) ? selectedCause : '';
   }
-  for (const year of [2025,2026]) {
+  for (const year of [2025,2026,2027]) {
     const seen = new Set(rows.filter(row=>row[0]===year).map(row=>row[1]));
     byId('coverage'+year).textContent = 'มีข้อมูล '+seen.size+' เดือน';
   }
@@ -2570,7 +2570,7 @@ byId('pie').onpointerleave = event=>event.currentTarget.removeAttribute('title')
 function drawYearBars(data,selectedYears) {
   const column = state.mainGroup.size ? 2 : 13;
   const names = group(data,column).map(([name])=>name);
-  const series = [2025,2026].map(year=>{
+  const series = [2025,2026,2027].map(year=>{
     const counts = new Map(group(data.filter(row=>row[0]===year),column));
     return names.map(name=>counts.get(name) || 0);
   });
@@ -2581,7 +2581,7 @@ function drawYearBars(data,selectedYears) {
 function drawMonthlyLines(data,month,selectedYears) {
   const chosen = byId('scope').value==='15' ? new Set(group(data,2).slice(0,15).map(([name])=>name)) : null;
   const shownMonths = months.map((_,i)=>i+1).filter(value=>matches(month,String(value)));
-  const series = [2025,2026].map(year=>{
+  const series = [2025,2026,2027].map(year=>{
     const coverage = new Set(rows.filter(row=>row[0]===year).map(row=>row[1]));
     const counts = new Map();
     for (const [rowYear,rowMonth,cause] of data) {
@@ -2606,10 +2606,10 @@ function drawComparisonChart(parentId,detailId,names,series,bars,selectedYears,n
   parent.replaceChildren();
   detail.textContent = '';
   if (!names.length) return empty(parent, priorityStyle
-    ? 'ไม่มีข้อมูลช่วงเวลาที่เลือก' : 'ไม่มีข้อมูลปี 2025–2026 สำหรับตัวกรองที่เลือก');
-  const colors = priorityStyle?.colors ?? ['#1d5ad5','#087d69'];
+    ? 'ไม่มีข้อมูลช่วงเวลาที่เลือก' : 'ไม่มีข้อมูลปี 2025–2027 สำหรับตัวกรองที่เลือก');
+  const colors = priorityStyle?.colors ?? ['#1d5ad5','#087d69','#6942a7'];
   const left = 62, right = 20, top = priorityStyle ? 52 : 30, bottom = 228;
-  const width = Math.max(480,parent.clientWidth,left+right+names.length*(bars ? 112 : 72));
+  const width = Math.max(480,parent.clientWidth,left+right+names.length*(bars ? 150 : 72));
   const slot = (width-left-right)/names.length;
   const x = i=>left+(i+.5)*slot;
   const peak = Math.max(1,...visibleSeries.flatMap(([,values])=>values));
@@ -2643,7 +2643,7 @@ function drawComparisonChart(parentId,detailId,names,series,bars,selectedYears,n
   }
   const barWidth = Math.min(30,slot*0.32);
   const barGap = 6;
-  const barCenter = (i,index)=>x(i)+(visibleSeries.length===1 ? 0 : (index ? 1 : -1)*(barWidth+barGap)/2);
+  const barCenter = (i,index)=>x(i)+(visibleSeries.findIndex(([k])=>k===index)-(visibleSeries.length-1)/2)*(barWidth+barGap);
   for (const [index,values] of [...visibleSeries].sort((a,b)=>Number(priorityStyle?.labels[b[0]]==='Minor')-Number(priorityStyle?.labels[a[0]]==='Minor'))) {
     ctx.globalAlpha = yearOpacity(2025+index);
     ctx.fillStyle = ctx.strokeStyle = colors[index];
@@ -2682,8 +2682,8 @@ function drawComparisonChart(parentId,detailId,names,series,bars,selectedYears,n
   ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#fff';
-  const priorityLabelPositions = priorityStyle ? names.map((_, i) => {
-    const ordered = series.map((values, index) => ({index, position: y(values[i]) - 12}))
+  const priorityLabelPositions = (priorityStyle || !bars) ? names.map((_, i) => {
+    const ordered = series.map((values, index) => ({index, position: y(values[i]) - 12})).filter(({index})=>series[index][i]!==null)
       .sort((a, b) => a.position - b.position);
     let previous = bottom + 34;
     const positions = [];
@@ -2698,7 +2698,7 @@ function drawComparisonChart(parentId,detailId,names,series,bars,selectedYears,n
     ctx.fillStyle = priorityStyle?.labelColors[index] ?? colors[index];
     values.forEach((value,i)=>{
       if (value===null) return;
-      const other = visibleSeries.length===2 ? series[1-index][i] : null;
+      const other = visibleSeries.find(([k])=>k!==index)?.[1][i] ?? null;
       const below = !bars && other!==null && (value<other || (value===other && index===1));
       const labelX = bars ? barCenter(i,index) : x(i);
       const labelY = priorityLabelPositions?.[i][index] ?? y(value)+(below ? 13 : -12);
@@ -2770,7 +2770,7 @@ function render() {
   const selected = base.filter(row=>causeMatch(row) && systemMatch(row) && wfmMatch(row));
   setExport('osp-dashboard',selected.map(r=>r[6]));
   byId('total').textContent = fmt(selected.length);
-  for (const value of [2025,2026]) byId('y'+value).textContent = fmt(selected.filter(row=>row[0]===value).length);
+  for (const value of [2025,2026,2027]) byId('y'+value).textContent = fmt(selected.filter(row=>row[0]===value).length);
   const filters = byId('filters');
   filters.replaceChildren();
   for (const [key,label] of chartFilters) {
@@ -2784,7 +2784,7 @@ function render() {
   drawBars(base.filter(row=>systemMatch(row) && wfmMatch(row)));
   drawPie(base.filter(row=>causeMatch(row) && wfmMatch(row)),selected.length);
   drawWfmCharts(base.filter(row=>causeMatch(row) && systemMatch(row)),solutionMatch,assignToMatch);
-  const comparison = monthRows.filter(row=>(row[0]===2025 || row[0]===2026) && causeMatch(row) && systemMatch(row) && wfmMatch(row));
+  const comparison = monthRows.filter(row=>([2025,2026,2027].includes(row[0])) && causeMatch(row) && systemMatch(row) && wfmMatch(row));
   drawYearBars(comparison.filter(row=>matches(year,String(row[0]))),year);
   drawMonthlyLines(filterByCause(comparison,multiValues('monthly-cause')),month,year);
   monthlyRepair.draw(selected);
