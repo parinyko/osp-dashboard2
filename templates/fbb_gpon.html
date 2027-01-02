@@ -1,0 +1,71 @@
+<!doctype html><html lang=th><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FBB GPON · OSP BKK</title>
+<style>
+body{margin:0;background:#eff8f2;color:#153d33;font:15px/1.55 system-ui,sans-serif}
+#fiberPage{box-sizing:border-box;container-type:inline-size;max-width:1520px;margin:auto;padding:18px}
+#fiberPage *{box-sizing:border-box}
+#fiberPage header,.line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#fiberPage header{padding:16px 20px;background:linear-gradient(110deg,#fff,#dcf5e5);border:1px solid #d3e7db;border-radius:14px}
+#fiberPage h1{font-size:24px;margin:0;color:#115641}#pon h2{font-size:19px;margin:0 0 12px}
+#fiberPage .tag{font-size:11px;color:#15775d;font-weight:bold;letter-spacing:2px}
+#fiberPage button{font:inherit;border:0;background:#087557;color:white;cursor:pointer;padding:8px 15px;border-radius:9px;white-space:nowrap}
+#pon{background:white;border:1px solid #d3e7db;border-radius:14px;box-shadow:0 4px 18px #164c3110}
+#pon :is(label,p,small){color:#48675c}#pon input{display:block;width:100%;min-width:0;margin-top:4px;border:1px solid #cadecf;border-radius:8px;font:600 15px system-ui;color:#164634}
+#pon input:invalid{border-color:#bc2746}#pon :focus-visible{outline:2px solid #199b76}#pon .grid{display:grid}#pon hr{border:0;border-top:1px solid #cde1d5}
+</style>
+</head><body><div id="fiberPage"><header><div><div class=tag>OSP &nbsp; / &nbsp; FIBER TOOLS</div><h1>FBB GPON · คำนวณ Loss สาย OFC</h1></div><button onclick="location.reload()">เริ่มใหม่</button></header>
+<style>
+#pon[hidden]{display:none}#pon{padding:18px}#path{display:grid;grid-template-columns:1.1fr repeat(5,minmax(0,1fr));gap:12px;margin:14px 0}.node{background:#f1faf4;border:1px solid #cde6d7;border-radius:13px;padding:10px;position:relative}.node:nth-child(odd){background:#effaf5;border-color:#ceeadd}.node:not(:last-child):after{content:'→';position:absolute;right:-15px;top:14px;font-weight:bold;z-index:2}.node label{display:block;margin:8px 0;font-size:13px}.node output{display:block;color:#00766d;font-weight:bold}#pon select{width:100%;background:white;color:#153d33;border:1px solid #cadecf;border-radius:9px;font:inherit;padding:10px 4px;margin-top:4px}.node .grid{gap:6px}.node input{padding:9px 6px}.node b{font-size:14px}.ends{background:#104e3e;color:white;padding:10px 14px;border-radius:10px;flex-wrap:wrap}#live{color:#70efcf}#pon p{font-size:13px}body.pon #fiber label:nth-child(n+2):nth-child(-n+6),body.pon #devices label:nth-child(2){display:none}
+@media(min-width:1081px){#path .node .grid{grid-template-columns:1fr}#path .node:last-child{background:#effaf5}}@media(max-width:1080px){#path{display:block}.node{margin-bottom:17px}.node:not(:last-child):after{content:'↓';bottom:-19px;top:auto;right:50%}.node output{float:none}.node label{margin:5px 0}.node .grid{gap:12px}.node:nth-child(odd) .grid{grid-template-columns:1fr 1fr}}
+</style>
+<section id=pon style="margin-top:20px"><h2>FBB · GPON ขาลง</h2>
+<div class="line ends"><b>OLT → ขาออก Splitter ชั้น 2</b><b id=live></b></div>
+<div id=path></div>
+<p>ค่า Tx คงที่สำหรับคำนวณ • B+ +3 dBm · C+ +5 dBm · C++ +7 dBm หรือกรอกค่าเอง • เลือก “ไม่มี” เมื่อไม่ผ่าน EXT • ไม่รวม Loss หัวต่อ</p>
+<p>ค่าเริ่มต้นเป็นตัวอย่าง • เปลี่ยนอัตราแบ่งเพื่อโหลด Loss ตัวอย่างแล้วแก้ไขได้ หากไม่มี Splitter ให้เลือก “ไม่มี”</p></section>
+<style>#pon [hidden]{display:none!important}@media(min-width:591px) and (max-width:1080px){#path{display:grid;grid-template-columns:1fr 1fr}.node:after{display:none}}</style><style>#path .node:has(input[id^=d]) .grid{grid-template-columns:1fr}#path .node{display:flex;flex-direction:column;min-width:0}#path .node hr{width:100%}.watts{margin-top:auto;padding:10px 0 0}.watts div{background:#104e3e;color:#fff;padding:8px;border-radius:9px;text-align:center;font-size:12px}.watts span{display:block;font-weight:bold;font-size:17px;color:#72f1d0}</style><style>
+#pon .ends,#pon .watts div{background:#104e3e!important;color:white!important}#pon .watts span,#live{color:#baf6d5!important}
+#pon .node{background:#f1faf4!important;border-color:#cde6d7!important}
+#pon .node:last-child{background:#dff6e7!important}
+@container(max-width:1110px){#pon #path{grid-template-columns:repeat(3,minmax(0,1fr))}#pon .node:after{display:none}}
+@container(max-width:690px){#pon #path{grid-template-columns:repeat(2,minmax(0,1fr))}#fiberPage h1{font-size:18px}}
+@container(max-width:490px){#pon #path{grid-template-columns:1fr}#pon{padding:12px}#fiberPage header{padding:10px}#fiberPage button{font-size:13px}}
+</style></div><script>(()=>{
+const $=id=>document.getElementById(id),fmt=x=>x.toFixed(2)
+const stages=['Feeder','Distribution'],ratios={'ไม่มี':0,'1:2':3.8,'1:4':7.3,'1:8':10.5,'1:16':13.8,'1:32':17,'1:64':20.5}
+function num(id,title,v,int=false){return '<label>'+title+'<input required type=number min=0 step="'+(int?1:'any')+'" id="'+id+'" value="'+v+'"></label>'}
+function pick(id,title,list,v){return '<label>'+title+'<select id="'+id+'">'+list.map(x=>'<option '+(x===v?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'}
+let blocks=['<div class=node><b>OLT</b><label>Type SFP<select id=sfp><option>GPON B+</option><option>GPON C+</option><option>GPON C++</option><option>กำหนดเอง</option></select></label><small id=spec></small><div id=launch></div><hr><small>กำลังขาออกหลัง Splitter ชั้น 2</small><div id=endPower style="font-weight:bold;color:#00766d;font-size:18px"></div></div>']
+stages.forEach((name,i)=>{
+blocks.push('<div class=node><output id=o'+i+'></output><b>'+name+'</b><div class=grid>'+num('d'+i,'ระยะ (เมตร)',[10000,3000][i])+'</div>'+num('s'+i,'Splice (จุด)',[4,2][i],true)+'</div>')
+if(i===1)blocks.push('<div class=node style="background:#f1faf4;border-color:#cde6d7"><b>Splitter EXT</b><div class=grid>'+pick('r2','อัตราแบ่ง',Object.keys(ratios),'ไม่มี')+num('l2','Loss (dB)',0)+'</div></div>')
+blocks.push('<div class=node><b>Splitter L'+(i+1)+'</b><div class=grid>'+pick('r'+i,'อัตราแบ่ง',Object.keys(ratios),'1:8')+num('l'+i,'Loss (dB)',10.5)+'</div></div>')
+})
+$('path').innerHTML=blocks.join('')
+$('l2').disabled=true
+function ratio(e){if(/^r[012]$/.test(e.target.id)){let f=$('l'+e.target.id[1]);f.value=ratios[e.target.value];f.disabled=e.target.value==='ไม่มี'}}
+$('path').oninput=ratio
+$('path').onchange=e=>{ratio(e);calc()}
+$('launch').innerHTML='<label>Tx ต้นทาง (dBm)<input type=number step=any required id=tx></label>'
+const cards=[...$('path').children]
+cards.forEach((card,i)=>card.insertAdjacentHTML('beforeend','<div class=watts><div>Power ขาออก<span id=w'+i+'>—</span></div></div>'))
+function calc(){
+let p=[3,5,7][$('sfp').selectedIndex]
+$('launch').hidden=$('tx').disabled=p!=null
+$('spec').textContent=p?'Tx +'+p+' dBm':'กำหนดค่าเอง'
+let valid=!$('pon').querySelector('input:invalid'),meters=0,loss=0,segments=[]
+for(let i of [0,1]){
+let d=+$('d'+i).value,l=d*.00025+$('s'+i).value*.1
+meters+=d;segments.push(l);$('o'+i).textContent=valid?fmt(l)+' dB':'—'
+}
+let ready=true
+;[0,segments[0],+$('l0').value,segments[1],+$('l2').value,+$('l1').value].forEach((drop,i)=>{
+loss+=drop
+ready=ready&&!cards[i].querySelector('input:invalid')
+let power=(p??+$('tx').value)-loss
+$('w'+i).textContent=ready?(power>0?'+':'')+fmt(power)+' dBm':'—'
+})
+$('live').textContent=valid?meters.toLocaleString('en-US',{maximumFractionDigits:9})+' เมตร • Loss รวม '+fmt(loss)+' dB':'กรอกข้อมูลให้ครบ'
+$('endPower').textContent=valid?fmt((p??+$('tx').value)-loss)+' dBm':'—'
+}
+$('pon').addEventListener('input',calc);calc()
+})();</script></body></html>
