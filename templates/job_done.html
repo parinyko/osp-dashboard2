@@ -478,7 +478,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 <button type="button">● Express</button><button type="button">● DMP</button><button type="button">● Origin</button><button type="button">● 3BB</button><button type="button">● Fasttel</button><button type="button">● NY Cable</button>
 <label><input type="checkbox" id="cs-values" checked>แสดงค่า SLA (%)</label>
 <label><input type="checkbox" id="cs-avg" checked>เส้น AVG รายปี</label>
-<select id="cs-year" aria-label="เลือกปี"><option value="all">เทียบ 2 ปี</option><option>2026</option><option>2025</option></select></div>
+<select id="cs-year" aria-label="เลือกปี"><option value="2026,2027">2026 เทียบ 2027</option><option value="2025,2026">2025 เทียบ 2026</option><option value="2025,2027">2025 เทียบ 2027</option><option>2027</option><option>2026</option><option>2025</option></select></div>
 <div class="cs-tools" role="group" aria-label="กลุ่ม Subsystem"><label>Priority <select id="cs-priority"><option value="split" selected>แยก Critical / Major</option><option value="Critical">Critical</option><option value="Major">Major</option><option value="both">รวม Critical + Major</option></select></label><strong>Subsystem</strong>
 <label><input type="checkbox" id="cs-any" checked>ทั้งหมด</label>
 <label><input type="checkbox" id="cs-MBB">MBB</label><label><input type="checkbox" id="cs-EDS">EDS</label><label><input type="checkbox" id="cs-FBB">FBB</label><label><input type="checkbox" id="cs-Splitter">Splitter</label><label title="Subsystem ที่ยังไม่ได้จัดกลุ่มหรือค่าว่าง"><input type="checkbox" id="cs-Other">อื่น ๆ</label><small>เลือกได้หลายกลุ่ม</small></div>
@@ -493,9 +493,9 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
 #company-sla #cs-format{color:white;background:#076650}
 </style>
 <div class="cs-tools">
-<select id="cs-format" aria-label="รูปแบบกราฟ"><option value="split">1 · แยกกราฟรายบริษัท</option><option value="table">2 · กราฟรวม + ตารางรายเดือน</option><option value="focus">3 · เน้นปี 2026</option><option value="combined">4 · Before + After ในกราฟเดียว</option></select>
+<select id="cs-format" aria-label="รูปแบบกราฟ"><option value="split">1 · แยกกราฟรายบริษัท</option><option value="table">2 · กราฟรวม + ตารางรายเดือน</option><option value="focus">3 · เน้นปีล่าสุดที่เลือก</option><option value="combined">4 · Before + After ในกราฟเดียว</option></select>
 <select id="cs-waive" aria-label="ประเภท SLA"><option value="before">Before Waive</option><option value="after">After Waive</option><option value="both" selected>Before และ After Waive</option></select>
-<button id="cs-all" type="button">ทุกบริษัท</button><span>━━ 2026　┄┄ 2025</span></div>
+<button id="cs-all" type="button">ทุกบริษัท</button><span id="cs-key"></span></div>
 <div id="cs-charts"></div>
 <h3>เปรียบเทียบผลรายบริษัท</h3>
 <p>ค่าเฉลี่ยรายเดือน เฉพาะเดือนที่มีข้อมูล · ผลต่างแสดงเป็นจุดเปอร์เซ็นต์เมื่อมีข้อมูลเดือนเดียวกันครบทั้งสองค่า</p>
@@ -660,7 +660,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
       </select></label>
       <label class="access-only">ประเภทเครือข่าย <select id="access-type"><option value="">ทั้งหมด</option><option value="IPRAN">IPRAN</option><option value="WDM Access">WDM Access</option><option value="AGG">AGG</option></select></label>
       <label>Section Name <select id="dwdm-section"><option value="">ทุก Section</option></select></label>
-      <label>ปี <select id="dwdm-year"><option value="">ทุกปี</option><option>2025</option><option>2026</option></select></label>
+      <label>ปี <select id="dwdm-year"><option value="">ทุกปี</option><option>2025</option><option>2026</option><option>2027</option></select></label>
       <label>เดือน <select id="dwdm-month"><option value="">ทุกเดือน</option></select></label>
       <label>สัปดาห์ (ISO) <select id="dwdm-week"><option value="">ทุกสัปดาห์</option></select></label>
       <button type="button" id="dwdm-clear">ล้างตัวกรอง</button>
@@ -707,7 +707,7 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
     </table></div>
   </section>
   <section class="dwdm-panel">
-    <h3>รายการงาน · Data Job Done 2025–2026</h3>
+    <h3>รายการงาน · Data Job Done 2025–2027</h3>
     <div class="dwdm-scroll"><table>
       <thead><tr><th scope="col">ปี</th><th scope="col">JB_ID</th><th scope="col">Priority</th><th scope="col">TITLE</th><th scope="col" class="access-only">ประเภทเครือข่าย</th><th scope="col">Section Name ที่ตรง</th><th scope="col" class="access-only">Site to Site</th></tr></thead>
       <tbody id="dwdm-jobs"></tbody>
@@ -857,15 +857,15 @@ main.wrap :is(.panel,.dwdm-panel,.tp-panel) { box-sizing: border-box; min-width:
     </table></div>
   </section>
   <section class="panel ana-panel">
-    <h3>เปรียบเทียบจำนวนงานปี 2025 กับ 2026</h3>
+<h3>เปรียบเทียบจำนวนงานรายปี <select id="ana-pair" aria-label="คู่ปีที่เปรียบเทียบ"><option value="2026,2027">2026 เทียบ 2027</option><option value="2025,2026">2025 เทียบ 2026</option><option value="2025,2027">2025 เทียบ 2027</option></select></h3>
     <p class="hint" id="ana-comparison-hint"></p>
     <div class="matrix-wrap ana-scroll"><table class="repair-table">
-      <thead><tr><th>เขต / อำเภอ</th><th>2025</th><th>2026</th><th>เปลี่ยนแปลง</th><th>Subsystem ที่เพิ่มมากที่สุด</th></tr></thead>
+      <thead><tr><th>เขต / อำเภอ</th><th id="ana-old">2026</th><th id="ana-new">2027</th><th>เปลี่ยนแปลง</th><th>Subsystem ที่เพิ่มมากที่สุด</th></tr></thead>
       <tbody id="ana-compare"></tbody>
     </table></div>
   </section>
 </div></div>
-</main><main class="wrap" id="team-performance-page" hidden><header class="tp-hero"><h2>Team &amp; Company Performance Analysis</h2><p>ติดตามเวลาทำงานและงานเกินเกณฑ์ แยกตามทีมและบริษัท</p><div class="tp-targets"><div><span>Assign to Accept</span><strong>≤ 5 นาที</strong></div><div><span>Accept to Depart</span><strong>≤ 5 นาที</strong></div><div><span>Depart to Onsite</span><strong>≤ 40 นาที</strong></div><div><span>Onsite to Done</span><strong>≤ 120 นาที</strong></div><div><span>Total Time</span><strong>≤ 170 นาที</strong></div></div></header><div class="tp-layout"><details class="tp-panel tp-filter" id="tp-filter-panel" open><summary>ตัวกรอง</summary><p>เปิดรายการแล้วติ๊กเลือกได้หลายค่า</p><div id="tp-filters"></div><button id="tp-reset">ล้างตัวกรอง</button></details><div class="tp-content"><p id="tp-status">กำลังโหลดข้อมูล…</p><p class="tp-hint">ข้อมูลเวลาแต่ละขั้นตอนจากไฟล์ Data Job done ปี 2025 และ 2026</p><section class="tp-panel" id="tp-overall"></section><section class="tp-panel" aria-labelledby="tp-stage-heading"><h3 id="tp-stage-heading">งานเกินเกณฑ์รายขั้นตอน</h3><div id="tp-kpi" class="tp-kpi"></div></section><section class="tp-panel"><h3>ผลการทำงานรายทีม / บริษัท</h3><p class="tp-hint">คลิกชื่อทีม / บริษัทเพื่อกรอง · คลิกชื่อเดิมอีกครั้งเพื่อยกเลิก · เวลาเฉลี่ยรวมและรายขั้นตอนคิดจากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · สีเขียวอ่อน = ไม่เกินเกณฑ์ · สีแดงอ่อน = เกินเกณฑ์ · ปัญหาหลักแสดงทุกหมวดที่มีค่าเฉลี่ยรายขั้นตอนเกินเกณฑ์</p><div class="tp-controls"><label>จัดกลุ่ม <select id="tp-group"><option value="3">ทีม</option><option value="2">บริษัท</option></select></label> <label>เรียงตาม <select id="tp-sort"><option value="bad">จำนวนงานเกินเกณฑ์</option><option value="rate">สัดส่วนงานเกินเกณฑ์</option><option value="n">จำนวนงาน</option><option value="timeAsc">เวลารวม น้อย → มาก</option><option value="timeDesc">เวลารวม มาก → น้อย</option></select></label></div><div class="tp-scroll" id="tp-table"></div></section><details class="tp-panel" open><summary>เวลาเฉลี่ยรายขั้นตอน · Top 15</summary>
+</main><main class="wrap" id="team-performance-page" hidden><header class="tp-hero"><h2>Team &amp; Company Performance Analysis</h2><p>ติดตามเวลาทำงานและงานเกินเกณฑ์ แยกตามทีมและบริษัท</p><div class="tp-targets"><div><span>Assign to Accept</span><strong>≤ 5 นาที</strong></div><div><span>Accept to Depart</span><strong>≤ 5 นาที</strong></div><div><span>Depart to Onsite</span><strong>≤ 40 นาที</strong></div><div><span>Onsite to Done</span><strong>≤ 120 นาที</strong></div><div><span>Total Time</span><strong>≤ 170 นาที</strong></div></div></header><div class="tp-layout"><details class="tp-panel tp-filter" id="tp-filter-panel" open><summary>ตัวกรอง</summary><p>เปิดรายการแล้วติ๊กเลือกได้หลายค่า</p><div id="tp-filters"></div><button id="tp-reset">ล้างตัวกรอง</button></details><div class="tp-content"><p id="tp-status">กำลังโหลดข้อมูล…</p><p class="tp-hint">ข้อมูลเวลาแต่ละขั้นตอนจากไฟล์ Data Job done ปี 2025–2027</p><section class="tp-panel" id="tp-overall"></section><section class="tp-panel" aria-labelledby="tp-stage-heading"><h3 id="tp-stage-heading">งานเกินเกณฑ์รายขั้นตอน</h3><div id="tp-kpi" class="tp-kpi"></div></section><section class="tp-panel"><h3>ผลการทำงานรายทีม / บริษัท</h3><p class="tp-hint">คลิกชื่อทีม / บริษัทเพื่อกรอง · คลิกชื่อเดิมอีกครั้งเพื่อยกเลิก · เวลาเฉลี่ยรวมและรายขั้นตอนคิดจากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · สีเขียวอ่อน = ไม่เกินเกณฑ์ · สีแดงอ่อน = เกินเกณฑ์ · ปัญหาหลักแสดงทุกหมวดที่มีค่าเฉลี่ยรายขั้นตอนเกินเกณฑ์</p><div class="tp-controls"><label>จัดกลุ่ม <select id="tp-group"><option value="3">ทีม</option><option value="2">บริษัท</option></select></label> <label>เรียงตาม <select id="tp-sort"><option value="bad">จำนวนงานเกินเกณฑ์</option><option value="rate">สัดส่วนงานเกินเกณฑ์</option><option value="n">จำนวนงาน</option><option value="timeAsc">เวลารวม น้อย → มาก</option><option value="timeDesc">เวลารวม มาก → น้อย</option></select></label></div><div class="tp-scroll" id="tp-table"></div></section><details class="tp-panel" open><summary>เวลาเฉลี่ยรายขั้นตอน · Top 15</summary>
 <div class="tp-controls">
   <button type="button" id="tp-cut-blocked" aria-pressed="false">ตัดงานที่ไม่สามารถทำงานได้ทันที</button>
   <span id="tp-cut-count" class="tp-hint" role="status"></span>
@@ -3210,7 +3210,7 @@ const monthlyReady = (async()=>{
   }
   rebuild();
   const years=new Set(Object.values(jobs).map(row=>row[0]));
-  for(const y of [2025,2026])if(!years.has(y))warnings.push('ไม่พบข้อมูล REPORT_DATE ปี '+y);
+  for(const y of [2025,2026,2027])if(!years.has(y))warnings.push('ไม่พบข้อมูล REPORT_DATE ปี '+y);
   status.textContent=['Monthly Report',hits?'Cache '+hits+'/'+files.length+' ไฟล์':(!cache?'ไม่ได้ใช้ Cache':''),...loaded,updated?new Date(updated).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'',skipped?'ข้ามวันที่ไม่ถูกต้อง '+skipped+' แถว':'',...warnings].filter(Boolean).join(' · ');
   if(warnings.length)status.style.color='#ffdc87';
   return jobs;
@@ -3229,6 +3229,13 @@ function rect(x,y,w,h,c,r=12){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" he
 function svg(w,h,s){return '<svg xmlns="http://www.w3.org/2000/svg" font-family="Tahoma, Noto Sans Thai, sans-serif" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'">'+s+'</svg>'}
 const page=byId('company-sla'),showValues=byId('cs-values'),year=byId('cs-year'),buttons=[...page.querySelectorAll('button:not(#cs-all)')]
 const selected=new Set(companies.map((_,i)=>i))
+let latest=2027, previous=2026
+function yearMode(){return year.value.includes(',')?'all':year.value}
+function syncYears(){
+ const pair=year.value.split(',').map(Number)
+ latest=pair.at(-1);previous=pair.length===2?pair[0]:null
+ byId('cs-key').textContent='━━ '+latest+(previous?'　┄┄ '+previous:'')
+}
 let data,after,jobIds,bins
 const priorityView=byId('cs-priority'),cache=new Map()
 const normalize=v=>String(v??'').trim().toUpperCase().replace(/[\s._-]/g,'')
@@ -3267,7 +3274,7 @@ function avgLines(post,years,ids,y,mini){
  for(const yr of years){
   const val=annual(post,yr,ids)
   if(val===null)continue
-  const old=yr===2025,color=old?'#905521':'#253e5a',dash=old?' stroke-dasharray="5 4"':''
+  const old=yr===previous,color=old?'#905521':'#253e5a',dash=old?' stroke-dasharray="5 4"':''
   const x=mini?(old?321:155):(old?660:426),top=mini?22:32
   const label='AVG '+yr+' · '+val.toFixed(2)+'%'
   out+='<g data-avg="'+yr+'"><title>'+label+'</title><path d="M'+(mini?43:76)+' '+y(val)+'h'+(mini?569:1238)+'" stroke="'+color+'" opacity=".78" stroke-width="1.6"'+dash+'/><path d="M'+x+' '+top+'h22" stroke="'+color+'" stroke-width="2"'+dash+'/>'+txt(x+27,top+4,showValues.checked?label:'AVG '+yr,mini?12:15,color,700)+'</g>'
@@ -3287,7 +3294,7 @@ function activate(key){
  const active=new Set(filters.filter(g=>byId('cs-'+g).checked))
 
 
- for(const yr of [2025,2026]){
+ for(const yr of [2025,2026,2027]){
   bins[yr]=companies.map(()=>months.map(()=>[0,0,0,0]))
   jobIds[yr]=companies.map(()=>[])
  }
@@ -3311,7 +3318,7 @@ function activate(key){
   if(['PASS','NOTWAIVE','รอDEFEND'].includes(w))v[3]++
   jobIds[yr][k].push(id)
  }
- for(const yr of [2025,2026]){
+ for(const yr of [2025,2026,2027]){
   const rates=n=>bins[yr].map(line=>line.map(v=>v[n+1]?100*v[n]/v[n+1]:null))
   data[yr]=rates(0);after[yr]=rates(2)
  }
@@ -3322,7 +3329,7 @@ function together(k,years){
  let s=txt(20,33,companies[k],21,colors[k],700),labels=''
  const series=[]
  for(const post of [false,true])for(const yr of years){
-  const d=(post?after:data)[yr][k],old=yr===2025
+  const d=(post?after:data)[yr][k],old=yr===previous
   const color=post?(old?'#328676':'#006349'):(old?'#557ec9':'#1749a5')
   const name=(post?'After ':'Before ')+yr
   const dash=old?' stroke-dasharray="8 5"':''
@@ -3350,7 +3357,7 @@ function together(k,years){
   s+=txt(x(i),425,m,15,muted,500,'middle')
   if(!showValues.checked)return
   for(const yr of years){
-   const dir=yr===2025?-1:1
+   const dir=yr===previous?-1:1
    const points=series.filter(l=>l.name.endsWith(String(yr))&&l.d[i]!==null).sort((a,b)=>b.d[i]-a.d[i])
    points.forEach((l,j)=>{
     const v=l.d[i],close=points.length===2&&Math.abs(y(points[0].d[i])-y(points[1].d[i]))<20
@@ -3373,11 +3380,11 @@ function smallChart(post,k,years){
  s+=avgLines(post,years,[k],y,true)
  let labels=''
  for(const yr of [...years].reverse()){
-  const d=lines[yr][k],old=yr===2025
+  const d=lines[yr][k],old=yr===previous
   s+='<path fill="none" stroke="'+c+'" stroke-width="2.5" '+(old?'stroke-dasharray="6 4" opacity=".6"':'')+' d="'+d.map((v,i)=>v===null?'':(i&&d[i-1]!==null?'L':'M')+x(i)+','+y(v)).join(' ')+'"/>'
   d.forEach((v,i)=>{
    if(v===null)return
-   const other=lines[old?2026:2025][k][i],below=years.length===2&&other!==null&&(v<other||(v===other&&old))
+   const other=(years.length===2?lines[old?latest:previous][k][i]:null),below=years.length===2&&other!==null&&(v<other||(v===other&&old))
    const tip=companies[k]+' · '+months[i]+' '+yr+' · '+pct(v)
    s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3.4" stroke="'+c+'" fill="'+(old?'white':c)+'"><title>'+tip+'</title></circle>'
    if(showValues.checked)labels+='<g style="paint-order:stroke;stroke:white;stroke-width:3"><title>'+tip+'</title>'+txt(x(i),y(v)+(below?17:-9),pct(v),11.5,c,old?400:700,'middle')+'</g>'
@@ -3387,17 +3394,17 @@ function smallChart(post,k,years){
 }
 function monthlyTable(post,ids,years){
  return '<table><thead><tr><th>บริษัท</th><th>ปี</th>'+months.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead>'
- const body='<tbody><tr><th colspan="'+(1+3*years.length)+'">'+name+'</th></tr>'+ids.map(k=>years.map(yr=>'<tr style="color:'+colors[k]+';font-weight:'+(yr===2026?700:400)+'"><td>'+companies[k]+'</td><td>'+yr+'</td>'+(post?after:data)[yr][k].map(v=>'<td>'+(v===null?'—':pct(v))+'</td>').join('')+'</tr>').join('')).join('')+'</tbody></table>'
+ const body='<tbody><tr><th colspan="'+(1+3*years.length)+'">'+name+'</th></tr>'+ids.map(k=>years.map(yr=>'<tr style="color:'+colors[k]+';font-weight:'+(yr===latest?700:400)+'"><td>'+companies[k]+'</td><td>'+yr+'</td>'+(post?after:data)[yr][k].map(v=>'<td>'+(v===null?'—':pct(v))+'</td>').join('')+'</tr>').join('')).join('')+'</tbody></table>'
 }
 function chart(post=false,year='all',ids=companies.map((_,i)=>i)){
 let s=rect(0,0,1344,456,'white',17)+txt(26,37,post?'SLA After Waive (%)':'SLA Before Waive (%)',19,ink,700)
 const x=i=>146+i*98,y=v=>75+(100-v)*324/(step*6)
 for(let v=100-step*6;v<=100;v+=step)if(v>=0)s+=txt(62,y(v)+5,v+'%',15,muted,400,'end')+rect(76,y(v),1238,1,'#deeae5',0)
-s+=avgLines(post,year==='all'?[2026,2025]:[+year],ids,y,false)
+s+=avgLines(post,year==='all'?[latest,previous]:[+year],ids,y,false)
 months.forEach((m,i)=>s+=txt(x(i),435,m,16,muted,500,'middle'))
-for(const yr of [2025,2026]){
+for(const yr of (previous?[previous,latest]:[latest])){
 if(year!='all'&&yr!=year)continue
-const old=yr==2025,offset=old?1154:984,dash=old?' stroke-dasharray="9 6"':''
+const old=yr==previous,offset=old?1154:984,dash=old?' stroke-dasharray="9 6"':''
 s+='<path d="M'+offset+' 31h46" stroke="'+ink+'" stroke-width="3"'+dash+'/>'+txt(offset+56,37,yr+(old?' เส้นประ':' เส้นทึบ'),16,ink,600)
 ids.forEach(k=>{
 const d=(post?after:data)[yr][k],c=colors[k]
@@ -3405,10 +3412,10 @@ s+='<path d="'+d.map((v,i)=>v===null?'':(i&&d[i-1]!==null?'L':'M')+x(i)+','+y(v)
 d.forEach((v,i)=>v!==null&&(s+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(old?4:5)+'" stroke="'+(old?c:'white')+'" stroke-width="2" fill="'+(old?'white':c)+'"><title>'+companies[k]+' · '+months[i]+' '+yr+' · '+pct(v)+'</title></circle>'))
 })}
 if(showValues.checked&&layout.value==='focus')for(let i=0;i<12;i++){
- if(year==='all')year='2026'
- for(const yr of [2025,2026]){
+ if(year==='all')year=String(latest)
+ for(const yr of (previous?[previous,latest]:[latest])){
  if(year!='all'&&year!=yr)continue
- const old=yr===2025,dir=old?-1:1
+ const old=yr===previous,dir=old?-1:1
  const vals=ids.map(k=>({k,v:(post?after:data)[yr][k][i]})).filter(a=>a.v!==null).sort((a,b)=>b.v-a.v)
  let prev=48
  vals.forEach(a=>{a.cy=Math.max(prev+19,y(a.v));prev=a.cy})
@@ -3424,6 +3431,7 @@ if(showValues.checked&&layout.value==='focus')for(let i=0;i<12;i++){
 return svg(1344,456,s)}
 priorityView.onchange=refresh
 function draw(){
+  syncYears()
  const keys=priorityView.value==='split'?['Critical','Major']:[priorityView.value||'both']
  const groups=keys.map(key=>{activate(key);return renderGroup(key)})
  setExport('company-sla',groups.flatMap(g=>g.jobs))
@@ -3434,7 +3442,7 @@ function draw(){
 function renderGroup(key){
  const name=key==='both'?'Critical + Major':key
  const heading='<h3 style="border-left:5px solid '+(key==='Critical'?'#d83b52':key==='Major'?'#e87932':'#086650')+';padding-left:10px">'+name+'</h3>'
- const ids=[...selected].sort(),years=year.value==='all'?[2026,2025]:[+year.value]
+ const ids=[...selected].sort(),years=yearMode()==='all'?[latest,previous]:[+yearMode()]
  buttons.forEach((b,i)=>{b.style.color=colors[i];b.setAttribute('aria-pressed',selected.has(i));b.disabled=selected.size===1&&selected.has(i)})
  const jobs=years.flatMap(y=>ids.flatMap(k=>jobIds[y][k]))
 
@@ -3445,7 +3453,7 @@ function renderGroup(key){
  ? '<div class="cs-grid cs-paired">'+ids.map(k=>metrics.map(p=>'<article>'+smallChart(p,k,years)+'</article>').join('')).join('')+'</div>'
  : metrics.map(p=>{
   if(layout.value==='split')return '<div class="cs-grid">'+ids.map(k=>'<article>'+smallChart(p,k,years)+'</article>').join('')+'</div><br>'
-  return '<article>'+chart(p,year.value,ids)+(layout.value==='table'&&showValues.checked?monthlyTable(p,ids,years):'')+'</article>'
+  return '<article>'+chart(p,yearMode(),ids)+(layout.value==='table'&&showValues.checked?monthlyTable(p,ids,years):'')+'</article>'
  }).join('')
 
  const fmt=v=>v===null?'—':v.toFixed(2)+'%'
@@ -5059,19 +5067,21 @@ function dwdmRows(records,access=false){
       if(pct>0){stops.push(`${color} ${angle}% ${angle+pct}%`);if(pct>=7){const mid=(angle+pct/2)*Math.PI/50,t=el('span','nw-pct',label);t.style.left=(50+38.5*Math.sin(mid))+'%';t.style.top=(50-38.5*Math.cos(mid))+'%';pie.append(t);}angle+=pct;}
     });
     if(total){pie.style.background='conic-gradient('+stops.join(',')+')';const hitAt=e=>{const b=pie.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;if(Math.hypot(x,y)<=b.width*.27||Math.hypot(x,y)>b.width*.5)return null;const a=(Math.atan2(x,-y)*180/Math.PI+360)%360/3.6;let sum=0;return rows.find(r=>{sum+=100*r.items.length/total;return a<sum;});};pie.onmousemove=e=>{const r=hitAt(e);pie.title=r?describe(r):fmt(total)+' งาน';pie.style.cursor=r?'pointer':'default';};pie.onclick=e=>{const r=hitAt(e);if(r)choose(r.name);};}
-    const months25 = new Set(data.filter(j=>j.year===2025).map(j=>j.month));
-    const months26 = new Set(data.filter(j=>j.year===2026).map(j=>j.month));
+    const [oldYear,newYear]=get('pair').value.split(',').map(Number);
+    get('old').textContent=oldYear;get('new').textContent=newYear;
+    const months25 = new Set(data.filter(j=>j.year===oldYear).map(j=>j.month));
+    const months26 = new Set(data.filter(j=>j.year===newYear).map(j=>j.month));
     const common = [...months25].filter(m=>months26.has(m) && inMonth(m)).sort((a,b)=>a-b);
     const commonSet = new Set(common);
     get('comparison-hint').textContent = common.length
       ? 'เทียบเดือนที่มีข้อมูลทั้งสองปี · '+common.map(m=>months[m-1]).join(', ')+' · คงการเปรียบเทียบสองปีเมื่อเลือกตัวกรองปี · คลิกชื่อเขตเพื่อกรองทั้งหน้า คลิกซ้ำเพื่อยกเลิก'
       : 'ไม่มีเดือนที่มีข้อมูลทั้งสองปีในช่วงที่เลือก';
-    const comparison = bucket(scope.filter(j=>selected(j) && (j.year===2025 || j.year===2026) && commonSet.has(j.month)),j=>j.key);
+    const comparison = bucket(scope.filter(j=>selected(j) && (j.year===oldYear || j.year===newYear) && commonSet.has(j.month)),j=>j.key);
     const comparisonRows = [];
     for (const jobs of comparison.values()) {
       const {province:p,key} = jobs[0];
-      const prior = jobs.filter(j=>j.year===2025).length, current = jobs.length-prior;
-      const drivers = [...bucket(jobs,j=>j.system)].map(([name,list])=>[name,list.reduce((sum,j)=>sum+(j.year===2026?1:-1),0)])
+      const prior = jobs.filter(j=>j.year===oldYear).length, current = jobs.length-prior;
+      const drivers = [...bucket(jobs,j=>j.system)].map(([name,list])=>[name,list.reduce((sum,j)=>sum+(j.year===newYear?1:-1),0)])
         .filter(([,delta])=>delta>0).sort((a,b)=>b[1]-a[1] || sortThai(a[0],b[0]));
       const best = drivers.filter(([,delta])=>delta===drivers[0]?.[1]);
       comparisonRows.push({province:p,key,name:(p || 'ไม่ทราบจังหวัด')+' / '+(areaLabels.get(key) || 'ไม่ทราบเขต / อำเภอ'),prior,current,
@@ -5091,6 +5101,7 @@ function dwdmRows(records,access=false){
     if (!comparisonRows.length) appendRow(compare,['ไม่มีงานในช่วงเปรียบเทียบ','—','—','—','—']);
   }
 
+  get('pair').onchange=render;
   function refresh() {
     if (page.hidden) return;
     if (!data) {
@@ -5493,7 +5504,7 @@ function renderFirstOnsite() {
   }
 }
 
-function render(){if(!ready)return;updateFilterControls(filterJobs());setExport('team-performance-page',active.map(r=>r[0]));const sets=selected;let s=stats(active);let t=s.total;const completeStages=stats(active.filter(row=>totalTime(row)!==null)).s;$('tp-overall').innerHTML=`<h3>ภาพรวมเวลา Job ≤ ${totalLimit} นาที</h3><div class="tp-kpi"><div class="tp-panel"><b>ไม่เกิน ${totalLimit} นาที</b><strong style="color:#166534">${num(t.ok)} งาน</strong><div>${t.n?num(pct(t.ok,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เกิน ${totalLimit} นาที</b><strong style="color:#b91c1c">${num(t.over)} งาน</strong><div>${t.n?num(pct(t.over,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เวลาเฉลี่ยรวม</b><strong>${num(t.avg)} นาที</strong><div>ข้อมูลครบ ${num(t.n)} งาน</div></div></div><p class="tp-hint">เวลารวม = ${names.join(' + ')} · คิด % จากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · ข้อมูลไม่ครบ ${num(t.missing)} งาน</p>`;$('tp-status').textContent=num(active.length)+' Jobs · ข้อมูลปี 2025–2026';$('tp-kpi').innerHTML=s.s.map((v,i)=>`<div class="tp-panel" style="--tp-stage-color:${colors[i]}"><b>${names[i]}</b><small>เกิน ${lim[i]} นาที</small><strong style="color:${v.over?'#a52626':'#21623b'}">${num(v.over)} งาน</strong><div>${v.n?num(pct(v.over,v.n))+'% เกินเกณฑ์ จาก '+num(v.n)+' งาน':'ไม่มีข้อมูลเวลา'}</div><small>เฉลี่ย ${num(completeStages[i].avg)} นาที · เวลาครบ 4 ขั้นตอน ${num(t.n)} งาน</small></div>`).join('');$('tp-status').textContent=`ทั้งหมด ${num(s.n)} งาน · มีปัญหาอย่างน้อยหนึ่งขั้นตอน ${num(s.bad)} งาน · SLA Before ${num(s.b)}% / After ${num(s.c)}%`;let ix=+$('tp-group').value,g=group(active,r=>r[ix]);let sort=$('tp-sort').value;const compareGroups=(a,b)=>sort.startsWith('time')?timeCmp(a,b,sort):sort==='rate'?(b.bad/b.n-a.bad/a.n):b[sort]-a[sort];g.sort(compareGroups);$('tp-table').innerHTML=table(['ทีม / บริษัท','งานรวม','เวลาเฉลี่ยรวม (นาที)\nเกณฑ์ '+totalLimit,...names.map((name,i)=>name+'\nเกณฑ์ '+lim[i]+' นาที'),'ปัญหาหลัก'],g.map((x,i)=>{return '<tr><td><button aria-pressed="'+sets[ix===3?3:2].has(x.k)+'" style="'+(sets[ix===3?3:2].has(x.k)?'background:#166534;color:white;font-weight:bold':'')+'" data-tp="'+i+'">'+esc(x.k)+'</button></td>'+td(num(x.n))+averageTimeCell(x.total,totalLimit)+x.complete.map((stage,i)=>averageTimeCell(stage,lim[i])).join('')+performanceIssueCell(x.complete)+'</tr>'}));$('tp-table').querySelectorAll('button').forEach(b=>b.onclick=()=>{toggleFilter(ix,g[+b.dataset.tp].k)});renderTop15(ix,g);renderMonthlyTrend();renderFirstOnsite();renderCreateHourChart($('tp-create-hour'),active,row=>row[17],row=>row[16] ? Number(row[16].slice(11,13)) : null);let delayed=active.filter(r=>bad(r)||totalTime(r)>totalLimit);renderDelayCauses(delayed);page=Math.min(page,Math.max(0,Math.ceil(delayed.length/50)-1));$('tp-detail').innerHTML=table(['Job ID','วันที่','บริษัท','ทีม','Priority','เวลารวม (นาที)',...names,'SUBCAUSE2','Over Due'],delayed.slice(page*50,page*50+50).map(r=>'<tr>'+[r[0],r[1],r[2],r[3],r[6]].map(v=>td(v)).join('')+td(num(totalTime(r)),totalTime(r)>totalLimit?'tp-bad':'')+lim.map((l,i)=>td(num(r[11+i]),r[11+i]>l?'tp-bad':'')).join('')+td(r[7])+td(delayCause(r))+'</tr>'));$('tp-page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(delayed.length/50));$('tp-prev').disabled=page===0;$('tp-next').disabled=(page+1)*50>=delayed.length}async function init(){if(ready||root.hidden)return;try{data=Object.entries(await monthlyReady).map(([id,r])=>[id,r[8].split('/').reverse().join('-'),r[12],r[13],r[4],r[3],r[14][0],r[2],r[14][11],r[14][1],r[14][12]||r[14][10],...r[18],r[19],r[20],r[15]]);data=data.filter(r=>!['Ex-Press Data Network','Ex-Press Data Network (Old)'].includes(r[2])||String(r[3]||'').trim().startsWith('Ex'));filterKeys = data.map(row=>fields.map(([,getValue])=>getValue(row)||'ไม่ระบุ'));
+function render(){if(!ready)return;updateFilterControls(filterJobs());setExport('team-performance-page',active.map(r=>r[0]));const sets=selected;let s=stats(active);let t=s.total;const completeStages=stats(active.filter(row=>totalTime(row)!==null)).s;$('tp-overall').innerHTML=`<h3>ภาพรวมเวลา Job ≤ ${totalLimit} นาที</h3><div class="tp-kpi"><div class="tp-panel"><b>ไม่เกิน ${totalLimit} นาที</b><strong style="color:#166534">${num(t.ok)} งาน</strong><div>${t.n?num(pct(t.ok,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เกิน ${totalLimit} นาที</b><strong style="color:#b91c1c">${num(t.over)} งาน</strong><div>${t.n?num(pct(t.over,t.n))+'%':'—'}</div></div><div class="tp-panel"><b>เวลาเฉลี่ยรวม</b><strong>${num(t.avg)} นาที</strong><div>ข้อมูลครบ ${num(t.n)} งาน</div></div></div><p class="tp-hint">เวลารวม = ${names.join(' + ')} · คิด % จากงานที่มีเวลาครบทั้ง 4 ขั้นตอน · ข้อมูลไม่ครบ ${num(t.missing)} งาน</p>`;$('tp-status').textContent=num(active.length)+' Jobs · ข้อมูลปี 2025–2027';$('tp-kpi').innerHTML=s.s.map((v,i)=>`<div class="tp-panel" style="--tp-stage-color:${colors[i]}"><b>${names[i]}</b><small>เกิน ${lim[i]} นาที</small><strong style="color:${v.over?'#a52626':'#21623b'}">${num(v.over)} งาน</strong><div>${v.n?num(pct(v.over,v.n))+'% เกินเกณฑ์ จาก '+num(v.n)+' งาน':'ไม่มีข้อมูลเวลา'}</div><small>เฉลี่ย ${num(completeStages[i].avg)} นาที · เวลาครบ 4 ขั้นตอน ${num(t.n)} งาน</small></div>`).join('');$('tp-status').textContent=`ทั้งหมด ${num(s.n)} งาน · มีปัญหาอย่างน้อยหนึ่งขั้นตอน ${num(s.bad)} งาน · SLA Before ${num(s.b)}% / After ${num(s.c)}%`;let ix=+$('tp-group').value,g=group(active,r=>r[ix]);let sort=$('tp-sort').value;const compareGroups=(a,b)=>sort.startsWith('time')?timeCmp(a,b,sort):sort==='rate'?(b.bad/b.n-a.bad/a.n):b[sort]-a[sort];g.sort(compareGroups);$('tp-table').innerHTML=table(['ทีม / บริษัท','งานรวม','เวลาเฉลี่ยรวม (นาที)\nเกณฑ์ '+totalLimit,...names.map((name,i)=>name+'\nเกณฑ์ '+lim[i]+' นาที'),'ปัญหาหลัก'],g.map((x,i)=>{return '<tr><td><button aria-pressed="'+sets[ix===3?3:2].has(x.k)+'" style="'+(sets[ix===3?3:2].has(x.k)?'background:#166534;color:white;font-weight:bold':'')+'" data-tp="'+i+'">'+esc(x.k)+'</button></td>'+td(num(x.n))+averageTimeCell(x.total,totalLimit)+x.complete.map((stage,i)=>averageTimeCell(stage,lim[i])).join('')+performanceIssueCell(x.complete)+'</tr>'}));$('tp-table').querySelectorAll('button').forEach(b=>b.onclick=()=>{toggleFilter(ix,g[+b.dataset.tp].k)});renderTop15(ix,g);renderMonthlyTrend();renderFirstOnsite();renderCreateHourChart($('tp-create-hour'),active,row=>row[17],row=>row[16] ? Number(row[16].slice(11,13)) : null);let delayed=active.filter(r=>bad(r)||totalTime(r)>totalLimit);renderDelayCauses(delayed);page=Math.min(page,Math.max(0,Math.ceil(delayed.length/50)-1));$('tp-detail').innerHTML=table(['Job ID','วันที่','บริษัท','ทีม','Priority','เวลารวม (นาที)',...names,'SUBCAUSE2','Over Due'],delayed.slice(page*50,page*50+50).map(r=>'<tr>'+[r[0],r[1],r[2],r[3],r[6]].map(v=>td(v)).join('')+td(num(totalTime(r)),totalTime(r)>totalLimit?'tp-bad':'')+lim.map((l,i)=>td(num(r[11+i]),r[11+i]>l?'tp-bad':'')).join('')+td(r[7])+td(delayCause(r))+'</tr>'));$('tp-page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(delayed.length/50));$('tp-prev').disabled=page===0;$('tp-next').disabled=(page+1)*50>=delayed.length}async function init(){if(ready||root.hidden)return;try{data=Object.entries(await monthlyReady).map(([id,r])=>[id,r[8].split('/').reverse().join('-'),r[12],r[13],r[4],r[3],r[14][0],r[2],r[14][11],r[14][1],r[14][12]||r[14][10],...r[18],r[19],r[20],r[15]]);data=data.filter(r=>!['Ex-Press Data Network','Ex-Press Data Network (Old)'].includes(r[2])||String(r[3]||'').trim().startsWith('Ex'));filterKeys = data.map(row=>fields.map(([,getValue])=>getValue(row)||'ไม่ระบุ'));
 createFilters();
 $('tp-onsite-sort').onchange = $('tp-onsite-time-sort').onchange = renderFirstOnsite;
 $('tp-reset').onclick=()=>{
