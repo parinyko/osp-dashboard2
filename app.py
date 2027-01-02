@@ -155,6 +155,7 @@ html.ospTeam .mintMain,html.ospTeam .panel .table-wrap,html.ospTeam .panel table
 <a class="ospCard" href="/job_done" target="_blank" rel="noopener noreferrer" aria-label="Job Done Dashboard (เปิดในแท็บใหม่)" title="Job Done Dashboard — วิเคราะห์งานที่ปิดแล้วและแนวทางปรับปรุง"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-5 3 3 6-7M16 6h5v5"/></svg></div><div class="ospLabel">Job Done Dashboard</div></div></a>
 <a class="ospCard" href="https://osp-waive-ai.onrender.com/" target="_blank" rel="noopener noreferrer" aria-label="OSP Waive AI (เปิดในแท็บใหม่)" title="OSP Waive AI — ตรวจสอบและวิเคราะห์การ Waive งาน OSP"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7l-5-5v5h5M8 14l3 3 5-6"/></svg></div><div class="ospLabel">OSP Waive AI</div></div></a>
 <a class="ospCard" href="/site_to_site" target="_blank" rel="noopener noreferrer" aria-label="Site to Site (เปิดในแท็บใหม่)" title="Site to Site — ค้นหาพิกัดและดูเส้นทางระหว่างไซต์ A และ B"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg></div><div class="ospLabel">Site to Site</div></div></a>
+<a class="ospCard" href="/fbb_gpon" target="_blank" rel="noopener noreferrer" aria-label="FBB GPON (เปิดในแท็บใหม่)" title="FBB GPON — คำนวณ Loss และ Power สาย OFC"><div><div class="ospIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M7 6h10v3H7zM7 13h2m2 0h2m2 0h2M7 17h2m2 0h2m2 0h2"/></svg></div><div class="ospLabel">FBB GPON</div></div></a>
 </div></div></div></aside>
 <script>
 (()=>{
@@ -279,7 +280,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 _OSP_PATHS = frozenset(("/job_follow_up","/", "/dashboard", "/status_team_3bb", "/job_monitor", "/job_3bb",
     "/all_jobs", "/map", "/resource_monitor", "/daily_osp_remain", "/team_done", "/job_history",
-    "/job_remain_all", "/shift_transfer", "/job_done", "/site_to_site"))
+    "/job_remain_all", "/shift_transfer", "/job_done", "/site_to_site", "/fbb_gpon"))
 
 _OSP_FIT = r'''<style id="osp-responsive">
 @media screen{
@@ -3723,6 +3724,12 @@ def job_done_workbook():
 @app.route("/site_to_site", methods=["GET"])
 def site_to_site():
     response = make_response((Path(app.root_path) / "templates" / "site_to_site.html").read_text(encoding="utf-8"))
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+@app.route("/fbb_gpon", methods=["GET"])
+def fbb_gpon():
+    response = make_response((Path(app.root_path) / "templates" / "fbb_gpon.html").read_text(encoding="utf-8"))
     response.headers["Cache-Control"] = "private, no-store"
     return response
 
